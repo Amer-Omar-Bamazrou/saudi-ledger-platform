@@ -212,6 +212,42 @@ describeDb("19B 19.18 — the audit trail of reports", () => {
     for (const e of all) expect([e.entity_type, e.action, e.after_state.companyId, !!e.request_id]).toEqual([e.entity_type, e.action, companyId, true]);
   });
 
+  // Owner, 2026-11-29: "Audit entries: no filter values, ever. Record that a filter was used and its type or field …
+  // never the value, free text, or an account or customer identifier."
+  it("🔴 a filter is recorded by its field, never its value: not the account's id, not the chosen type, not free text — on a run and on a saved report", async () => {
+    /** Every leaf of an entry's state, so a value is looked for as a VALUE and not as a substring of some id. */
+    const leaves = (v: unknown): unknown[] => (v == null ? [] : Array.isArray(v) ? v.flatMap(leaves) : typeof v === "object" ? Object.values(v as object).flatMap(leaves) : [v]);
+    const listOf = (b: any): any[] => (Array.isArray(b.rows) ? b.rows : b.rows.journal_lines);
+    const SOURCE = String(listOf(ok(await h.api("accountant", "GET", `/reports/datasets/journal_lines/rows?${WINDOW}&account_id=${accountId}&columns=date,sourceType`)))[0].sourceType);
+    expect(SOURCE.length).toBeGreaterThan(2);
+    const idle = (await pool.query(`SELECT id FROM categories WHERE organization_id = $1 AND system_code = 'AP' AND is_posting`, [orgId])).rows[0].id;
+    // the filter DID select by that account and type (so the absence below is not of a filter that did nothing)
+    const run = await h.api("accountant", "GET", `/reports/datasets/journal_lines/rows?${WINDOW}&account_id=${accountId}&source_type=${SOURCE}`);
+    expect(ok(run).total).toBeGreaterThan(0);
+    expect(ok(await h.api("accountant", "GET", `/reports/datasets/journal_lines/rows?${WINDOW}&account_id=${idle}&source_type=${SOURCE}`)).total).toBe(0);
+    const [r] = await byRequest(run);
+    expect(r!.after_state.filters).toEqual(["account_id", "source_type"]);
+    const report = (filters: Record<string, string>) => ({
+      name: `${REPORT_NAME}-filtered`, dataset: "journal_lines", columns: ["date", "accountName", "debit"], period: { kind: "fixed", from: "2026-10-01", to: "2026-10-31" }, filters, sort: null, groupBy: null,
+    });
+    const saved = await h.api("accountant", "POST", "/report-definitions", report({ account_id: String(accountId), source_type: SOURCE }));
+    ok(saved, 201);
+    const [s] = await byRequest(saved);
+    expect(s!.after_state.filters).toEqual(["account_id", "source_type"]);
+    const changed = await h.api("accountant", "PUT", `/report-definitions/${saved.body.id}`, report({ account_id: String(accountId) }));
+    ok(changed);
+    const [c] = await byRequest(changed);
+    expect([c!.before_state.filters, c!.after_state.filters]).toEqual([["account_id", "source_type"], ["account_id"]]);
+    for (const e of [r!, s!, c!]) {
+      const held = [...leaves(e.before_state), ...leaves(e.after_state)];
+      for (const value of [accountId, String(accountId), SOURCE]) expect([e.entity_type, e.action, value, held.includes(value)]).toEqual([e.entity_type, e.action, value, false]);
+    }
+    // free text in a request is refused before anything is recorded
+    const n = (await entries()).length;
+    expect((await h.api("accountant", "GET", `/reports/datasets/journal_lines/rows?${WINDOW}&sort=${encodeURIComponent("free text here")}`)).status).toBe(400);
+    expect((await entries()).length).toBe(n);
+  });
+
   it("🔴 a retry does not record twice: the same request cannot write the same act again — the database's own key, whatever the caller does", async () => {
     const { reportAuditService } = await import("../services/reporting/reportAudit.service");
     const { auditContext } = await import("../lib/auditContext");
