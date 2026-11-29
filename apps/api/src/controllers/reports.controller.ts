@@ -4,7 +4,7 @@ import { exportReport } from "../services/reporting/reportExport.service";
 import { BadRequestError } from "../lib/errors";
 import { peekPermissions } from "../lib/rbac";
 import { deciderFor } from "../lib/fieldClasses/seam";
-import { DATASETS, JOURNAL_LINES } from "../lib/reports/datasets";
+import { BOX10_CAVEAT, DATASETS, JOURNAL_LINES } from "../lib/reports/datasets";
 import type { Has } from "../lib/reports/decide";
 import { reportDatasetsService } from "../services/reporting/reportDatasets.service";
 
@@ -146,6 +146,7 @@ export const reportsController = {
   }),
   vatReturn: withReportError(async (req, res) => {
     const { period_from, period_to } = q(req);
-    res.json(await reportsService.vatReturn(period_from, period_to));
+    // the box 10 note (owner, 2026-11-29): the VAT lines' own words, served with the return they describe
+    res.json({ ...(await reportsService.vatReturn(period_from, period_to)), caveat: BOX10_CAVEAT.label, caveatAr: BOX10_CAVEAT.labelAr });
   }),
 };

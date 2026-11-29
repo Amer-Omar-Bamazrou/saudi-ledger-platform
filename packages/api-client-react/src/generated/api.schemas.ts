@@ -3862,6 +3862,9 @@ export interface VatReturn {
   vatRefund: number;
   invoiceCount: number;
   billCount: number;
+  /** A known limitation of the boxes, said beside them until the VAT batch fixes it (the box 10 finding) — the VAT lines report data's own words */
+  caveat: string;
+  caveatAr: string;
 }
 
 export interface VatTransaction {

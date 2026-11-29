@@ -230,6 +230,10 @@ export default function VatReport() {
                   "بنية خانات إقرار ضريبة القيمة المضافة، محتسبة من مستنداتك.",
                 )}
               </CardDescription>
+              {/* the box 10 note: the server's words, the same as the VAT lines report data's, until the VAT batch fixes it */}
+              {vatReturn?.caveat && (
+                <p className="text-xs text-attention pt-2" data-testid="vat-return-caveat">{t(vatReturn.caveat, vatReturn.caveatAr)}</p>
+              )}
             </div>
             <Badge variant="outline" className="text-sm py-1 px-3">
               {t("Invoices", "الفواتير")}: {vatReturn?.invoiceCount ?? 0} · {t("Bills", "المشتريات")}: {vatReturn?.billCount ?? 0}

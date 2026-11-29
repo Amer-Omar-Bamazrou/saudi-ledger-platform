@@ -287,6 +287,17 @@ export const CASH_MOVEMENTS: DatasetDef = {
 };
 
 /**
+ * 🔴 THE BOX 10 NOTE — ONE definition, said wherever a return box is shown: the VAT lines report data (its screen and
+ * its files) and the VAT return itself (owner, 2026-11-26 and 2026-11-29). It names an open finding (findings file,
+ * "THE VAT RETURN'S BOX 10 TAKES EVERY ZERO-VAT PURCHASE") and leaves in the commit that closes it, at both places;
+ * tests/s7-vat-lines-box10-note.test.ts goes red then.
+ */
+export const BOX10_CAVEAT: { label: string; labelAr: string } = {
+  label: "Known limitation: a purchase recorded with no VAT is shown in box 10 (zero-rated purchases) whatever its kind, and box 11 (exempt purchases) is always empty. Exempt and out-of-scope purchases are therefore in box 10 here, as on the VAT return. Review those lines before relying on box 10.",
+  labelAr: "قيد معروف: تظهر المشتريات المسجّلة بلا ضريبة في الخانة 10 (المشتريات الخاضعة لنسبة الصفر) أيّاً كان نوعها، وتبقى الخانة 11 (المشتريات المعفاة) فارغة دائماً. لذلك تظهر المشتريات المعفاة وغير الخاضعة للضريبة في الخانة 10 هنا، كما في إقرار ضريبة القيمة المضافة. راجع تلك السطور قبل الاعتماد على الخانة 10.",
+};
+
+/**
  * 🔴 19B S5 (§7.1 item 5) — VAT LINES: documents FILE. Each row is one ADDEND of the VAT return for the window — an
  * invoice or bill line (S/Z/E/O), a header-only document, an advance adjustment, a bad-debt relief — with the box it
  * joins, recorded by the return itself in the branch that adds it (`reportsService.vatReturnWithLines`). No new
@@ -319,10 +330,7 @@ export const VAT_LINES: DatasetDef = {
     text("vatBox", "Box (VAT)", "الخانة (الضريبة)", { kind: "int", groupable: true }),
   ],
   filters: DOC_FILTERS,
-  caveat: {
-    label: "Known limitation: a purchase recorded with no VAT is shown in box 10 (zero-rated purchases) whatever its kind, and box 11 (exempt purchases) is always empty. Exempt and out-of-scope purchases are therefore in box 10 here, as on the VAT return. Review those lines before relying on box 10.",
-    labelAr: "قيد معروف: تظهر المشتريات المسجّلة بلا ضريبة في الخانة 10 (المشتريات الخاضعة لنسبة الصفر) أيّاً كان نوعها، وتبقى الخانة 11 (المشتريات المعفاة) فارغة دائماً. لذلك تظهر المشتريات المعفاة وغير الخاضعة للضريبة في الخانة 10 هنا، كما في إقرار ضريبة القيمة المضافة. راجع تلك السطور قبل الاعتماد على الخانة 10.",
-  },
+  caveat: BOX10_CAVEAT,
   totals: ["taxable", "vat"],
   // sales and purchases sit side by side: a total over both sides is neither the VAT due nor a turnover
   grandTotal: false,

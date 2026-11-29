@@ -77,6 +77,18 @@ describeDb("19B — the VAT lines report data says it inherits the box 10 findin
     expect((ok(await h.api("viewer", "GET", "/reports/datasets")).items as Array<{ name: string }>).some((i) => i.name === "vat_lines")).toBe(false);
   });
 
+  // Owner, 2026-11-29 (item 8): "The VAT return page: show the box 10 note there too, until the VAT batch fixes it."
+  it("🔴 the VAT return says so too: it is served with the return's own figures, the same words in English and Arabic", async () => {
+    const ret = ok(await h.api("admin", "GET", "/reports/vat-return?period_from=2026-10&period_to=2026-10"));
+    const vat = (ok(await h.api("accountant", "GET", "/reports/datasets")).items as Array<{ name: string; caveat: string | null; caveatAr: string | null }>).find((i) => i.name === "vat_lines")!;
+    // one note, not two that can drift: the return's is the VAT lines' own
+    expect([ret.caveat, ret.caveatAr]).toEqual([vat.caveat, vat.caveatAr]);
+    expect(ret.caveat).toMatch(/box 10/);
+    expect(ret.caveatAr).toMatch(/الخانة 10/);
+    // and it is beside a return that does put the no-VAT purchase in box 10 (the finding it names)
+    expect(Object.entries(ret.purchasesSection as Record<string, number>).find(([k]) => /^box10_/.test(k))?.[1]).toBe(750);
+  });
+
   it("🔴 the file says so too: the CSV's notes carry it, in the file's language", async () => {
     const en = await h.api("accountant", "GET", `/reports/datasets/vat_lines/export?${WINDOW}`);
     const ar = await h.api("accountant", "GET", `/reports/datasets/vat_lines/export?${WINDOW}&lang=ar`);
