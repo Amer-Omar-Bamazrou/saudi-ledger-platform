@@ -63,6 +63,7 @@ When in doubt, favor evolving the existing system over replacing it.
 **2026-09-27** — 🔴 **PHASE 13 13A/13C/13E BUILT, accountant X1–X5 APPLIED** ([`pack`](docs/product/phase-13-expenses-decision-pack.md) §9); 13D waits on P13-N1.
 **2026-10-03 → 11-19** — 🔴 **MERGED: PHASES 14+15 (#189), 16+17 (#190), RATE LIMITING (#191); PHASE 18 #192–#306, CLOSED 11-06; CARRY-OVER #309–#318; AUDIT ROUND #319–#337; OWNER DECISIONS #339–#347**. Record: [`standing check`](docs/history/phase-18-standing-check.md).
 **2026-11-20** — 🔴 **19A BUILT** (#352–#354): sessions, MFA, security settings; production MFA needs C3 (§5).
+**2026-11-29** — 🔴 **19B BUILT, AWAITING ACCEPTANCE** (#364–#408): builder, field permissions (default deny on), exports, in-app schedules, report audit; email waits on B1 ([`policies`](docs/product/phase-19b-reporting-policies.md)).
 **2026-09-29** — 🔴 **13B-3 BUILT (+13B-4 backfill/gate)**: VAT EVENTS are the source, bill columns a checked cache ([`arch`](docs/product/phase-13b-vat-claim-ledger-architecture.md) §26).
 **2026-09-23** — 🔴 **PHASE 12 BANKING 12A–12E BUILT** ([`pack`](docs/product/phase-12-banking-reconciliation-decision-pack.md) §7 names what stays open); invariant §4.
 
@@ -227,7 +228,7 @@ doing the thing it governs rather than only once you know its name.
 - **A CONSUMER with no producer is worse** — a missing consumer yields a dead column nobody sees; a missing producer yields **a confident zero, which reads as an answer**. Check writers as well as readers, and treat "nothing writes it" as a claim needing part 5's search shape.
 - **A stub is the part that needed testing** — test the branch you did NOT write, by injecting a failing implementation. A method that cannot do the thing must THROW: a no-op reporting success is a false statement the caller builds on. Audit every `resolve*Store` / `get*Provider` seam.
 - **A flag's scope drifts past its name** when the thing it gates becomes shared infrastructure — move the gate WITH the thing the flag names.
-- **🔴 ASSUME ANY COMPLETED BACKEND IS UNREACHABLE UNTIL SOMEONE HAS CLICKED IT** — a correct backend with no working surface is outside what any service test can see; six read-only audits missed what one browser pass found in seconds. P5 (`apps/web/e2e`) is the countermeasure. *(4 instances.)*
+- **🔴 ASSUME ANY COMPLETED BACKEND IS UNREACHABLE UNTIL SOMEONE HAS CLICKED IT** — a correct backend with no working surface is outside what any service test can see. P5 (`apps/web/e2e`) is the countermeasure. *(4 instances.)*
 - **🔴 A TEST THAT EXERCISES THE CODE BUT NOT THE ARTIFACT IS TESTING A DIFFERENT PROGRAM** (owner-named 2026-09-04) — tests import source; dev and prod run the BUNDLE, whose `import.meta.dirname`, assets and externals differ. Anything read at runtime by path is proven through the built artifact — which only P5 runs. *(2 instances.)*
 - **A hand-written `apiFetch<T>` interface is a claim nobody checks** — TypeScript checks it against the COMPONENT, never the response. Prefer the generated client, and treat a page as working only once it has been RENDERED.
 - **GENERATED TYPES CANNOT CATCH WHAT WAS NEVER GENERATED** — `tests/hand-written-interface-ratchet.test.ts` stops new pairings; its 20 pinned files are a deliberate STOP, not a backlog; a `type` alias satisfying the detector is the ratchet GAMED (findings file, "THE STOP").
@@ -240,7 +241,7 @@ doing the thing it governs rather than only once you know its name.
 - **🔴 A NARROWER VERIFICATION REPORTED AS A BROADER ONE** — the vacuous-green family aimed at the REPORTER rather than the guard ("the tests pass" does not cover "the typecheck passes"). 🔴 **`pnpm run verify` IS the verification step**; a filtered command never stands in for it.
 - **Assert the property, not the number** — change one thing, prove the figure does not move, and prove something else DID.
 - **🔴 When the CORRECT answer equals the BROKEN one, the test proves nothing** — assert presence AND absence, and that the figure MOVES.
-- **🔴 A PASSING SUITE SAYS NOTHING ABOUT DATA VALIDITY UNLESS SOMETHING ASSERTS A FIGURE** (owner-named 2026-09-15) — 219/219 passed on rows the product cannot write, and 219/219 on real ones; only a test comparing one figure computed two ways, non-zero, proves the data is real. Seed a fixture, write that test. *(1 instance.)*
+- **🔴 A PASSING SUITE SAYS NOTHING ABOUT DATA VALIDITY UNLESS SOMETHING ASSERTS A FIGURE** (owner-named 2026-09-15) — only a test comparing one figure computed two ways, non-zero, proves the data is real. Seed a fixture, write that test. *(1 instance.)*
 - **A verdict line must carry its evidence count** — "all inputs failed" is a case an instrument must NAME, not score; an unmeasured row reads NOT MEASURED, never zero.
 - **A claim inside a measuring instrument is still a claim** — a benchmark's "hard" flags and its headline verdict were both authored, and both were wrong until measured.
 - **🔴 A UI-AUTOMATION SET THAT SKIPS THE FRAMEWORK'S EVENT TESTS A STATE THE APP NEVER HAS** — a DOM-only value reverts on re-render and reads as a bug; reproduce by real keystrokes before filing. *(2 instances.)*
@@ -557,7 +558,6 @@ advisor · mail provider · R1 design · deployment + Groq.
 | **Deletion after retention** | Tax adviser or ZATCA; decide before 2032. |
 | **Controller or processor** | PDPL adviser. If confirmed: tenant DPA (IR 17), sub-processor list. |
 | **Official identity documents** | PDPL adviser: destroy verification copies after approval, or only limit access? |
-| **Read-only roles** | Field- and export-level permissions (P5). |
 | **GOSI enquiry** | Two open questions: `owner-actions.md` 6. |
 | **QR tags 1, 3** | Q-J, Q-K: tax adviser. |
 | **C10** (Block C) | 🔴 Zakat base content — M17.3/M17.4 HELD on it. Ask C1 (the minimum-base rule) FIRST: the one answer that changes architecture, not arithmetic. |
@@ -591,7 +591,7 @@ paint. **Do not delete it as an oddity**; a test fails on its removal.
 
 Arabic is a **launch requirement**, MEASURED by `scripts/arabic-sweep.mjs`,
 believed only after a HELD-OUT round (§3): 2026-09-15 (frame: 105 files), **30
-untranslated sites, UNFIXED**, one round; re-run with a fresh hold-out before
+untranslated sites, UNFIXED**; held-out rounds 09-15, 11-27, 11-29; re-run with a fresh hold-out before
 launch (findings file, "THE HELD-OUT VALIDATION"). 🔴 **English-only refusal reasons** reach Arabic
 readers labelled English (#346): each needs real Arabic.
 
@@ -609,9 +609,7 @@ readers labelled English (#346): each needs real Arabic.
 
 ### What the audits could NOT see (so it is not mistaken for a clean bill)
 
-🔴 **SAME-ORG CROSS-COMPANY ISOLATION — CLOSED AT THE ROW (N1; known-issues
-file, "N1 — SAME-ORG CROSS-COMPANY").** Operating: the company-blind
-repository list in `tests/cross-company-isolation.test.ts` (6) is pinned
+🔴 **Same-org cross-company:** the company-blind repository list in `tests/cross-company-isolation.test.ts` (6) is pinned
 and can only SHRINK.
 
 Still unaudited: **runtime-order test vacuity** (only execution reveals it).
