@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { periodKeyText } from "@/lib/readerWords";
 
 const SELECT = "w-full mt-1 h-8 text-sm rounded-md border border-input bg-background px-3 py-1";
 export const ROLE_WORDS: Record<string, [string, string]> = {
@@ -120,7 +121,7 @@ export function ScheduleList() {
             </p>
             <p className="text-xs text-muted-foreground mt-0.5" data-testid={`schedule-last-${s.id}`}>
               {s.lastRun
-                ? t(`Last run ${s.lastRun.periodKey}: ${RUN_WORDS[s.lastRun.status]?.[0] ?? s.lastRun.status} — ${s.lastRun.deliveredCount} delivered, ${s.lastRun.skippedCount} skipped`, `آخر تشغيل ${s.lastRun.periodKey}: ${RUN_WORDS[s.lastRun.status]?.[1] ?? s.lastRun.status} — سُلّم ${s.lastRun.deliveredCount}، وتُخطّي ${s.lastRun.skippedCount}`)
+                ? t(`Last run ${periodKeyText(s.lastRun.periodKey, t)}: ${RUN_WORDS[s.lastRun.status]?.[0] ?? s.lastRun.status} — ${s.lastRun.deliveredCount} delivered, ${s.lastRun.skippedCount} skipped`, `آخر تشغيل ${periodKeyText(s.lastRun.periodKey, t)}: ${RUN_WORDS[s.lastRun.status]?.[1] ?? s.lastRun.status} — سُلّم ${s.lastRun.deliveredCount}، وتُخطّي ${s.lastRun.skippedCount}`)
                 : t("Not run yet.", "لم يُشغَّل بعد.")}
             </p>
           </div>

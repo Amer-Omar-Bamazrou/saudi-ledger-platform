@@ -28,6 +28,8 @@ import { reportAuditService } from "./reportAudit.service";
 import type { DefinitionActor } from "./reportDefinitions.service";
 
 const MAX_ID = 2_147_483_647;
+/** 19.17: a copy that is not there, or not this reader's — one answer, in Arabic too. */
+const NOT_FOUND_AR = "لم يُعثر على هذه النسخة.";
 const isExpired = (row: { expiredAt: Date | null; expiresAt: Date }, now: Date) => row.expiredAt != null || row.expiresAt.getTime() <= now.getTime();
 
 const facts = (row: Pick<ReportDeliveryRow, "id" | "reportName" | "dataset" | "windowFrom" | "windowTo" | "rowCount" | "createdAt" | "expiresAt" | "expiredAt">, now: Date) => ({
@@ -48,7 +50,7 @@ export const reportDeliveriesService = {
 
   async open(id: number, actor: DefinitionActor, has: Has, now: Date = new Date()) {
     const row = Number.isSafeInteger(id) && id > 0 && id <= MAX_ID ? await reportDeliveriesRepository.findMine(id, actor.userId) : null;
-    if (!row) throw new NotFoundError("Delivery not found");
+    if (!row) throw new NotFoundError("Delivery not found", NOT_FOUND_AR);
     const empty = { columns: [], rows: {}, total: 0, withheld: [], groupedBy: null, groups: null, grandTotal: null };
 
     // 2. expired: a message, no data — whether or not the job has cleared the content yet
@@ -75,7 +77,7 @@ export const reportDeliveriesService = {
     if (!ds || !d || !d.allowed) {
       await refused(d && !d.allowed ? d.code : "report_dataset_not_granted");
       if (d && !d.allowed) throw refusalError(d);
-      throw new NotFoundError("Delivery not found");
+      throw new NotFoundError("Delivery not found", NOT_FOUND_AR);
     }
 
     // 4. integrity: the content as stored, against the hash taken at delivery

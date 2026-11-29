@@ -141,7 +141,7 @@ export const securityAuditService = {
   async listForOrg(actorUserId: number, orgId: string, page: { limit?: number; offset?: number } = {}) {
     const role = await membersRepository.activeRole(actorUserId, orgId);
     if (role !== "admin") {
-      throw new ForbiddenError("You must be an admin of this organization to view its security events.");
+      throw new ForbiddenError("You must be an admin of this organization to view its security events.", "يجب أن تكون مسؤولاً في هذه المنشأة لعرض أحداثها الأمنية.");
     }
     const limit = Number.isInteger(page.limit) && page.limit! > 0 ? Math.min(page.limit!, MAX_PAGE) : DEFAULT_PAGE;
     const offset = Number.isInteger(page.offset) && page.offset! > 0 ? page.offset! : 0;

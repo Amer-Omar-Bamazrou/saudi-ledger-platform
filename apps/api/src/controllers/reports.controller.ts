@@ -26,6 +26,8 @@ export const withReportError =
   };
 
 const q = (req: Request) => req.query as Record<string, string>;
+/** 19.17: the file language refusal, in Arabic too. */
+const LANG_AR = "يجب أن تكون لغة الملف en أو ar.";
 
 /** 19B S4: the role's grants, as decide() asks them — from the one matrix, the cache `requirePermission` just read. */
 export const hasFor = (req: Request): Has => {
@@ -44,7 +46,7 @@ export const reportsController = {
   }),
   journalLinesExport: withReportError(async (req, res) => {
     const lang = String(req.query.lang ?? "en");
-    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.");
+    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.", LANG_AR);
     const t = req.tenant!;
     const out = await reportDatasetsService.journalLinesExport(JOURNAL_LINES, hasFor(req), { userId: t.userId, organizationId: t.organizationId, companyId: t.companyId }, q(req), lang, deciderFor(t.role, peekPermissions()));
     // never cached: an export is report data, and the browser's cache is no place to keep it
@@ -62,7 +64,7 @@ export const reportsController = {
   /** 19B S5: a remaining dataset's CSV, by name — recorded before it is sent, never cached. */
   datasetExport: (name: string) => withReportError(async (req, res) => {
     const lang = String(req.query.lang ?? "en");
-    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.");
+    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.", LANG_AR);
     const t = req.tenant!;
     const out = await reportDatasetsService.export(DATASETS[name]!, hasFor(req), { userId: t.userId, organizationId: t.organizationId, companyId: t.companyId }, q(req), lang, deciderFor(t.role, peekPermissions()));
     res.setHeader("Cache-Control", "no-store");
@@ -80,8 +82,8 @@ export const reportsController = {
   export: withReportError(async (req, res) => {
     const format = String(req.query.format ?? "csv");
     const lang = String(req.query.lang ?? "en");
-    if (format !== "csv" && format !== "pdf") throw new BadRequestError("format must be 'csv' or 'pdf'.");
-    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.");
+    if (format !== "csv" && format !== "pdf") throw new BadRequestError("format must be 'csv' or 'pdf'.", "يجب أن تكون صيغة الملف csv أو pdf.");
+    if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.", LANG_AR);
     const out = await exportReport(String(req.params.report), q(req), format, lang, deciderFor(req.tenant?.role, peekPermissions()));
     res
       .status(200)

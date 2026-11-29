@@ -74,7 +74,7 @@ export const reportSchedulesService = {
     }
     const recipientIds = raw as number[];
     const ds = DATASETS[definition.dataset];
-    if (!ds) throw new NotFoundError("Report not found");
+    if (!ds) throw new NotFoundError("Report not found", "لم يُعثر على هذا التقرير المحفوظ. ربما أُزيل أو أنه غير مشترك مع دورك.");
 
     // the acts: schedule, and deliver when anyone but the member is named — refused by name, and recorded (D6)
     for (const act of recipientIds.some((u) => u !== actor.userId) ? (["schedule", "deliver"] as const) : (["schedule"] as const)) {
@@ -111,7 +111,7 @@ export const reportSchedulesService = {
   /** Ended by its owner: it runs no more. Its runs and the copies already delivered stay. */
   async end(id: number, actor: DefinitionActor): Promise<void> {
     const row = isId(id) ? await reportSchedulesRepository.findMine(id, actor.userId) : null;
-    if (!row) throw new NotFoundError("Schedule not found");
+    if (!row) throw new NotFoundError("Schedule not found", "لم يُعثر على هذه الجدولة. ربما أُوقفت أو أنها ليست لك.");
     await reportSchedulesRepository.end(row.id);
     await reportAuditService.record({ action: "end", entityType: "report_schedule", entityId: row.id, before: { definitionId: row.definitionId, cadence: row.cadence } });
   },

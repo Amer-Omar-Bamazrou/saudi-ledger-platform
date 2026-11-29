@@ -332,11 +332,11 @@ export async function buildReportDocument(report: string, q: Q, lang: ExportLang
       // Phase 15 (D15-14): the screen's own call — budgetsService.vsActual — laid out as a table.
       const int = (v: string | undefined, name: string) => {
         if (v == null || v === "") return undefined;
-        if (!/^\d+$/.test(v) || Number(v) > MAX_ID) throw new BadRequestError(`${name} must be a positive whole number.`);
+        if (!/^\d+$/.test(v) || Number(v) > MAX_ID) throw new BadRequestError(`${name} must be a positive whole number.`, `يجب أن يكون ${name} عدداً صحيحاً موجباً.`);
         return Number(v);
       };
       const budgetId = int(q.budget_id, "budget_id");
-      if (budgetId == null) throw new BadRequestError("budget_id is required to export a budget.");
+      if (budgetId == null) throw new BadRequestError("budget_id is required to export a budget.", "اختر الموازنة المراد تصديرها (budget_id).");
       const vs = await budgetsService.vsActual(budgetId, { version_id: int(q.version_id, "version_id"), through_period: int(q.through_period, "through_period") });
       const pct = (x: number | null) => (x == null ? "—" : `${x.toFixed(2)}%`);
       const judged = (fav: boolean | null) => (fav == null ? "—" : fav ? pick(L("Favourable", "ملائم"), lang) : pick(L("Unfavourable", "غير ملائم"), lang));
@@ -387,7 +387,7 @@ export async function buildReportDocument(report: string, q: Q, lang: ExportLang
     case "wht-return": {
       // Phase 16 (pack §2.5): the screen's own call — whtService.monthlyReturn — as Form 06 laid out.
       const period = q.period ?? "";
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequestError("period (YYYY-MM) is required to export a WHT return.");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequestError("period (YYYY-MM) is required to export a WHT return.", "اختر شهر الإقرار (YYYY-MM) لتصدير إقرار ضريبة الاستقطاع.");
       const r = await whtService.monthlyReturn(period);
       const REASONS: Record<string, ReturnType<typeof L>> = {
         goods: L("Payment for goods (IR Art. 63(7))", "دفعة مقابل سلع (المادة 63(7))"),
@@ -454,16 +454,16 @@ export async function buildReportDocument(report: string, q: Q, lang: ExportLang
     case "tax-computation": {
       const int = (v: string | undefined, name: string) => {
         if (v == null || v === "") return undefined;
-        if (!/^\d+$/.test(v) || Number(v) > MAX_ID || Number(v) === 0) throw new BadRequestError(`${name} must be a positive whole number.`);
+        if (!/^\d+$/.test(v) || Number(v) > MAX_ID || Number(v) === 0) throw new BadRequestError(`${name} must be a positive whole number.`, `يجب أن يكون ${name} عدداً صحيحاً موجباً.`);
         return Number(v);
       };
       const id = int(q.computation_id, "computation_id");
-      if (id == null) throw new BadRequestError("computation_id is required to export a tax computation.");
+      if (id == null) throw new BadRequestError("computation_id is required to export a tax computation.", "اختر الاحتساب الضريبي المراد تصديره (computation_id).");
       const d = await taxComputationsService.detail(id, int(q.version_id, "version_id"));
       // an APPROVED version exports its frozen working paper — the figure that was approved, never a recomputation
       const frozen = (d.approvedSnapshot as { computation?: typeof d.live } | null)?.computation ?? null;
       const comp = frozen ?? d.live;
-      if (!comp) throw new BadRequestError("This computation has no version to export.");
+      if (!comp) throw new BadRequestError("This computation has no version to export.", "لا توجد نسخة من هذا الاحتساب لتصديرها.");
       const isZakat = d.kind === "zakat";
       const v = d.version;
       const stepRows = (steps: { key: string; article: string; amount: number }[]): Row[] => steps.map((s) => ({ kind: "row" as const, cells: [s.key.replace(/_/g, " "), s.article, s.amount] }));
@@ -535,7 +535,7 @@ export async function buildReportDocument(report: string, q: Q, lang: ExportLang
       };
     }
     default:
-      throw new BadRequestError(`"${report}" cannot be exported. Exportable reports: ${EXPORTABLE_REPORTS.join(", ")}.`);
+      throw new BadRequestError(`"${report}" cannot be exported. Exportable reports: ${EXPORTABLE_REPORTS.join(", ")}.`, `لا يمكن تصدير «${report}». التقارير القابلة للتصدير: ${EXPORTABLE_REPORTS.join("، ")}.`);
   }
 }
 
