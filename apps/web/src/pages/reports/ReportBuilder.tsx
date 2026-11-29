@@ -23,6 +23,7 @@ import {
 import { REPORT_PERIOD_KINDS, REPORT_PERIOD_LABELS, businessToday, resolveReportPeriod, type ReportPeriod, type ReportPeriodKind } from "@workspace/shared";
 import { apiDownload, fmtNum } from "@/lib/api";
 import { askedColumns, valueText } from "@/lib/reportValue";
+import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -355,7 +356,7 @@ function Results({ applied, offset, setOffset, needs, names }: { applied: { data
   return (
     <Card className="border-border bg-card">
       <CardContent className="pt-4 overflow-x-auto" data-testid="builder-results">
-        {refusal && <p className="text-sm text-attention" data-testid="builder-refusal">{lang === "ar" ? refusal.errorAr ?? refusal.error : refusal.error}</p>}
+        {refusal && <p className="text-sm text-attention" data-testid="builder-refusal">{refusalWords(error)}</p>}
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
         ) : data && data.rows.length === 0 ? (

@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useListReportDatasets, useListReportDeliveries, useOpenReportDelivery, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { fmtNum } from "@/lib/api";
 import { askedColumns, valueText } from "@/lib/reportValue";
+import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -100,7 +101,7 @@ function Opened({ id }: { id: number }) {
     <Card className="border-border bg-card">
       <CardContent className="pt-4 overflow-x-auto" data-testid="delivery-opened">
         {isLoading && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
-        {error != null && <p className="text-sm text-attention" data-testid="delivery-refusal">{refusal ? (lang === "ar" ? refusal.errorAr ?? refusal.error : refusal.error) : t("This copy was not found.", "لم يُعثر على هذه النسخة.")}</p>}
+        {error != null && <p className="text-sm text-attention" data-testid="delivery-refusal">{refusal ? refusalWords(error) : t("This copy was not found.", "لم يُعثر على هذه النسخة.")}</p>}
         {data?.status === "expired" && <p className="text-sm text-muted-foreground" data-testid="delivery-expired">{lang === "ar" ? data.messageAr ?? data.message : data.message}</p>}
         {data?.status === "available" && (
           <>

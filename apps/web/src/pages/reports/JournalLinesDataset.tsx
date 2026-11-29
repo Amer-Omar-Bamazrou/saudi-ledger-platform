@@ -11,6 +11,7 @@ import { Download } from "lucide-react";
 import { useListReportDatasets, useRunJournalLinesDataset, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
 import { shownColumns, valueText } from "@/lib/reportValue";
+import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,7 +117,7 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
       </Card>
 
       {refusal && (
-        <p className="text-sm text-attention" data-testid="journal-lines-refusal">{lang === "ar" ? refusal.errorAr ?? refusal.error : refusal.error}</p>
+        <p className="text-sm text-attention" data-testid="journal-lines-refusal">{refusalWords(error)}</p>
       )}
 
       {data && data.withheld.length > 0 && (

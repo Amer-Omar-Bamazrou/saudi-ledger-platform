@@ -261,7 +261,7 @@ export const mfaService = {
    */
   async operatorReset(operator: MfaActor, input: { email?: unknown; identityVerified?: unknown; basis?: unknown }) {
     const email = String(input.email ?? "").trim().toLowerCase();
-    if (!email || !email.includes("@") || email.length > 320 || hasNul(email)) throw new BadRequestError("A user email is required.");
+    if (!email || !email.includes("@") || email.length > 320 || hasNul(email)) throw new BadRequestError("A user email is required.", "أدخل البريد الإلكتروني للمستخدم.");
     const basis = typeof input.basis === "string" ? input.basis.trim() : "";
     if (input.identityVerified !== true || basis.length < 10 || basis.length > 500 || hasNul(basis)) refuse(MFA_REFUSALS.identityUnverified);
     const target = await userAdminRepository.findByEmail(email);

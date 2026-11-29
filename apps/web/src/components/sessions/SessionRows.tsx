@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DualDate } from "@/components/DualDate";
 import { businessInstant } from "@/lib/businessTime";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { clientText } from "@/lib/readerWords";
 
 const KIND: Record<string, [string, string]> = {
   sign_in: ["Signed in", "تسجيل دخول"],
@@ -43,7 +44,7 @@ export function SessionRows({
           <li key={s.id} className="py-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between" data-testid={`${testIdPrefix}-${s.id}`}>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-foreground" dir="ltr">{s.client ?? t("Unknown device", "جهاز غير معروف")}</span>
+                <span className="text-sm font-medium text-foreground" dir="auto">{clientText(s.client, t) ?? t("Unknown device", "جهاز غير معروف")}</span>
                 {s.current && (
                   <Badge variant="secondary" data-testid={`${testIdPrefix}-current`}>{t("This session", "هذه الجلسة")}</Badge>
                 )}

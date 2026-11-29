@@ -52,10 +52,13 @@ export class BankAccountRequiredError extends BusinessRuleError {
   }
 }
 
-/** 400 — malformed/invalid request input. */
+/**
+ * 400 — malformed/invalid request input. `errorAr` (19.17): the refusal's own Arabic sentence. Without it an Arabic reader
+ * gets the generic sentence with this English appended (middleware/errorBodies.ts).
+ */
 export class BadRequestError extends AppError {
-  constructor(message = "Bad request") {
-    super(400, message);
+  constructor(message = "Bad request", errorAr?: string) {
+    super(400, message, errorAr ? { error: message, errorAr } : undefined);
   }
 }
 
@@ -68,15 +71,15 @@ export class UnauthorizedError extends AppError {
 
 /** 403 — authenticated but not allowed. */
 export class ForbiddenError extends AppError {
-  constructor(message = "Access denied.") {
-    super(403, message);
+  constructor(message = "Access denied.", errorAr?: string) {
+    super(403, message, errorAr ? { error: message, errorAr } : undefined);
   }
 }
 
 /** 404 — resource not found. */
 export class NotFoundError extends AppError {
-  constructor(message = "Not found") {
-    super(404, message);
+  constructor(message = "Not found", errorAr?: string) {
+    super(404, message, errorAr ? { error: message, errorAr } : undefined);
   }
 }
 
