@@ -3128,6 +3128,17 @@ invoice form states each line's category and chooses the reason from the list in
 (`@workspace/shared` `invoiceFormLines.ts`, whose request builder the live ZATCA pass uses). Not covered: a quotation
 converted into an invoice carries no reason (its lines have none) — the invoice's approval then names the missing one.
 
+## READ-ONLY ROLES: FIELD- AND EXPORT-LEVEL PERMISSIONS (P5) — CLOSED BY PHASE 19B (2026-11-29)
+
+Status (2026-11-29): built, awaiting the owner's acceptance of 19B. Current state authority: CLAUDE.md §2.
+
+The advisor-package row "Read-only roles — field- and export-level permissions (P5)" left CLAUDE.md §5 in the commit
+that recorded 19B's status. What closed it: field classes on every response with each role's grants (19.20), default
+deny ON (an unclassified field is withheld from every non-admin and a test-lane 500), and the export act decided per
+dataset with the same withholding in CSV and PDF (19.15, 19.21) — PRs #366–#406. Policies:
+`docs/product/phase-19b-reporting-policies.md`. The decision record and the exit report live in the owner's evidence
+folder (`2026-11-17-phase19-research/`).
+
 ## PAYROLL IGNORED THE END DATE — CLOSED IN PART 2026-11-23 (owner item 3)
 
 **Found** 2026-11-22 by the S2a pre-removal review's probe (19B): a run took every `active` employee and nobody else,
