@@ -397,7 +397,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   SalesDocumentsDatasetRows: { standard: "dataset total limit offset groupedBy" },
   PurchaseDocumentsDatasetRow: { standard: "documentId documentNumber supplierReference documentType date dueDate status vendorId vendorName currency subtotal vatAmount total sign signedSubtotal signedVat signedTotal outstanding inputVat isOpening" },
   PurchaseDocumentsDatasetRows: { standard: "dataset total limit offset groupedBy" },
-  CashMovementsDatasetRow: { resource: "transactions", standard: "transactionId date type kind amount signedAmount vatAmount reviewStatus bankAccountId categoryId categoryName countsInAggregates", bank_narrative: "description" },
+  CashMovementsDatasetRow: { resource: "transactions", standard: "transactionId date type kind amount signedAmount vatAmount reviewStatus bankAccountId categoryId categoryName categoryNameAr countsInAggregates", bank_narrative: "description" },
   CashMovementsDatasetRows: { standard: "dataset total limit offset groupedBy" },
   VatLinesDatasetRow: { standard: "lineNo side source documentId documentNumber documentType date taxCategory taxable vat taxableBox vatBox" },
   VatLinesDatasetRows: { standard: "dataset total limit offset groupedBy" },
@@ -547,7 +547,8 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   RecognitionSchedule: { standard: "id reference kind description descriptionAr vendorId expenseAccountId balanceAccountId totalAmount periods startPeriod status recognisedAmount remainingAmount postedPeriods plannedPeriods nextPeriod notes cancelReason createdAt" },
   RecognitionScheduleRow: { standard: "id period sequence amount journalEntryId postedAt" },
   // 🔴 19B S4: a dataset's description and refusals — names, labels and levels, no data.
-  ReportDatasetColumn: { standard: "key label labelAr kind class level conditional filterable sortable" },
+  ReportDatasetColumn: { standard: "key label labelAr kind class level conditional filterable sortable values nameAr companionOf" },
+  ReportDatasetColumnValue: { standard: "value labelAr" },
   // 19B S6 — a saved report: its own shape and its owner's NAME (never an email); nothing here is a business value
   ReportPeriod: { standard: "kind from to" },
   ReportDatasetFilter: { standard: "param column" },
@@ -555,7 +556,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   // (tests/s7-report-grouping.test.ts holds every dataset to that), and a column the role may not read is never summed.
   ReportDatasetTotal: { standard: "column total" },
   ReportDatasetTotals: { standard: "count mixedCurrency" },
-  ReportDatasetGroup: { standard: "key label count mixedCurrency" },
+  ReportDatasetGroup: { standard: "key label labelAr count mixedCurrency" },
   ReportDefinitionInput: { standard: "name dataset columns filters sort groupBy" },
   ReportDefinitionShareInput: { standard: "roles" },
   // 19B S6 — schedules and stored copies: a recipient is a NAME and a ROLE; a copy's rows are its dataset's own nodes

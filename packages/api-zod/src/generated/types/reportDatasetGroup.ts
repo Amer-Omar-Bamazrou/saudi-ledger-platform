@@ -12,6 +12,8 @@ export interface ReportDatasetGroup {
   key: string | null;
   /** A name for the key where the dataset has one (an account's name beside its id) */
   label: string | null;
+  /** 19.17 — the group's name in Arabic where the row has one (the key's own Arabic name, or the label's) */
+  labelAr?: string | null;
   count: number;
   totals: ReportDatasetTotal[];
   mixedCurrency: boolean;

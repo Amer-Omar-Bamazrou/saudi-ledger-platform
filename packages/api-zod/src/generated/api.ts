@@ -6579,7 +6579,13 @@ export const OpenReportDeliveryResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.object({
   "journal_lines": zod.array(zod.object({
@@ -6653,6 +6659,7 @@ export const OpenReportDeliveryResponse = zod.object({
   "bankAccountId": zod.number().nullish(),
   "categoryId": zod.number().nullish(),
   "categoryName": zod.string().nullish(),
+  "categoryNameAr": zod.string().nullish().describe('19.17 — the account\'s own Arabic name'),
   "countsInAggregates": zod.boolean().nullish()
 }).describe('19B S5 — one row of the cash_movements dataset. Only the shown columns are present; a withheld column\'s key is absent (D4).\n')).optional(),
   "vat_lines": zod.array(zod.object({
@@ -6681,6 +6688,7 @@ export const OpenReportDeliveryResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),
@@ -6720,7 +6728,13 @@ export const ListReportDatasetsResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "filters": zod.array(zod.object({
   "param": zod.string().describe('The query parameter'),
@@ -6768,7 +6782,13 @@ export const RunJournalLinesDatasetResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.array(zod.object({
   "textOrigin": zod.enum(['bank_line', 'unknown', 'document']).optional().describe('19B (review follow-up, 2026-11-24): where an entry\'s text came from — a bank line (the bank\'s own text), unknown (written before the source tag, or a mirror of such an entry), or a document\'s own text. A mirror takes its original\'s origin. The bank\'s text is withheld from a role without bank_narrative on journal entries.\n'),
@@ -6799,6 +6819,7 @@ export const RunJournalLinesDatasetResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),
@@ -6867,7 +6888,13 @@ export const RunSalesDocumentsDatasetResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.array(zod.object({
   "documentId": zod.number().nullish(),
@@ -6902,6 +6929,7 @@ export const RunSalesDocumentsDatasetResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),
@@ -6968,7 +6996,13 @@ export const RunPurchaseDocumentsDatasetResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.array(zod.object({
   "documentId": zod.number().nullish(),
@@ -7005,6 +7039,7 @@ export const RunPurchaseDocumentsDatasetResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),
@@ -7071,7 +7106,13 @@ export const RunCashMovementsDatasetResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.array(zod.object({
   "transactionId": zod.number().nullish(),
@@ -7086,6 +7127,7 @@ export const RunCashMovementsDatasetResponse = zod.object({
   "bankAccountId": zod.number().nullish(),
   "categoryId": zod.number().nullish(),
   "categoryName": zod.string().nullish(),
+  "categoryNameAr": zod.string().nullish().describe('19.17 — the account\'s own Arabic name'),
   "countsInAggregates": zod.boolean().nullish()
 }).describe('19B S5 — one row of the cash_movements dataset. Only the shown columns are present; a withheld column\'s key is absent (D4).\n')),
   "total": zod.number(),
@@ -7101,6 +7143,7 @@ export const RunCashMovementsDatasetResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),
@@ -7167,7 +7210,13 @@ export const RunVatLinesDatasetResponse = zod.object({
   "level": zod.enum(['read', 'last4', 'none']),
   "conditional": zod.string().nullish().describe('When the class applies only to some rows: which (e.g. a line built from a bank line)'),
   "filterable": zod.boolean(),
-  "sortable": zod.boolean()
+  "sortable": zod.boolean(),
+  "values": zod.array(zod.object({
+  "value": zod.string(),
+  "labelAr": zod.string()
+})).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
+  "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
+  "companionOf": zod.string().nullish().describe('19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own')
 }).describe('19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).')),
   "rows": zod.array(zod.object({
   "lineNo": zod.number().nullish(),
@@ -7196,6 +7245,7 @@ export const RunVatLinesDatasetResponse = zod.object({
   "groups": zod.array(zod.object({
   "key": zod.string().nullable().describe('The group\'s value (a date groups by its month); null for the rows that have none'),
   "label": zod.string().nullable().describe('A name for the key where the dataset has one (an account\'s name beside its id)'),
+  "labelAr": zod.string().nullish().describe('19.17 — the group\'s name in Arabic where the row has one (the key\'s own Arabic name, or the label\'s)'),
   "count": zod.number(),
   "totals": zod.array(zod.object({
   "column": zod.string(),

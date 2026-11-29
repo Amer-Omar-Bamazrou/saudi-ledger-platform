@@ -11,6 +11,7 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useListReportDatasets, type ReportDatasetColumn, type ReportDatasetWithheld } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
+import { shownColumns, valueText } from "@/lib/reportValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,11 +94,12 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
     if (v == null || v === "") return "—";
     if (typeof v === "boolean") return v ? t("yes", "نعم") : t("no", "لا");
     if (c.kind === "money") return fmtNum(Number(v));
-    return String(v);
+    // 19.17: a stored value in the reader's language (the response's words)
+    return valueText(c, row, lang) ?? "—";
   };
 
-  // ids are for linking, not for reading: the number and the name are shown
-  const columns = (data?.columns ?? []).filter((c) => !/Id$/.test(c.key) && c.key !== "lineNo");
+  // ids are for linking, not for reading: the number and the name are shown (an Arabic name in its column's place)
+  const columns = shownColumns(data?.columns ?? []).filter((c) => !/Id$/.test(c.key) && c.key !== "lineNo");
 
   return (
     <div className="space-y-6" data-testid={`${slug}-page`}>

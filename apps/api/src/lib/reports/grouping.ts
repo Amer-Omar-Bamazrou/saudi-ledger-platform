@@ -20,7 +20,8 @@ import type { DecidedColumn } from "./decide";
 
 export interface ColumnTotal { column: string; total: number }
 export interface GroupTotals { count: number; totals: ColumnTotal[]; mixedCurrency: boolean }
-export interface Group extends GroupTotals { key: string | null; label: string | null }
+/** `labelAr` (19.17): the group's name in Arabic where the row has one — the key's own (an account's name grouped by it) or the label's. */
+export interface Group extends GroupTotals { key: string | null; label: string | null; labelAr: string | null }
 export interface Grouped {
   groupedBy: string;
   groups: Group[];
@@ -55,8 +56,10 @@ export function groupRows(ds: DatasetDef, groupKey: string, shown: readonly Deci
   const withheldTotals = candidates.filter((c) => !totalled.includes(c.column.key));
   const hasCurrency = ds.columns.some((c) => c.key === "currency");
 
-  type Acc = { count: number; halalas: number[]; currencies: Set<string>; label: string | null };
-  const fresh = (): Acc => ({ count: 0, halalas: totalled.map(() => 0), currencies: new Set(), label: null });
+  // 19.17: where the group's name is in Arabic — the key column's own Arabic name, or the label column's
+  const nameArKey = column.nameAr ?? (column.groupLabel ? ds.columns.find((c) => c.key === column.groupLabel)?.nameAr : undefined);
+  type Acc = { count: number; halalas: number[]; currencies: Set<string>; label: string | null; labelAr: string | null };
+  const fresh = (): Acc => ({ count: 0, halalas: totalled.map(() => 0), currencies: new Set(), label: null, labelAr: null });
   const add = (acc: Acc, row: DatasetRow) => {
     acc.count += 1;
     // 🔴 only the totalled columns are read; a withheld column's cell is never touched
@@ -77,11 +80,13 @@ export function groupRows(ds: DatasetDef, groupKey: string, shown: readonly Deci
       acc = fresh();
       const label = column.groupLabel ? row[column.groupLabel] : null;
       acc.label = label == null || label === "" ? null : String(label);
+      const labelAr = nameArKey ? row[nameArKey] : null;
+      acc.labelAr = labelAr == null || labelAr === "" ? null : String(labelAr);
       byKey.set(key, acc);
     }
     add(acc, row);
     add(grand, row);
   }
-  const groups = [...byKey.entries()].sort(([a], [b]) => compareGroupKeys(a, b)).map(([key, acc]) => ({ key, label: acc.label, ...out(acc) }));
+  const groups = [...byKey.entries()].sort(([a], [b]) => compareGroupKeys(a, b)).map(([key, acc]) => ({ key, label: acc.label, labelAr: acc.labelAr, ...out(acc) }));
   return { groupedBy: groupKey, groups, grandTotal: ds.grandTotal ? out(grand) : null, withheldTotals };
 }

@@ -9469,6 +9469,19 @@ components:
         conditional: { type: string, nullable: true, description: "When the class applies only to some rows: which (e.g. a line built from a bank line)" }
         filterable: { type: boolean }
         sortable: { type: boolean }
+        values:
+          type: array
+          nullable: true
+          description: "19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored"
+          items: { $ref: "#/components/schemas/ReportDatasetColumnValue" }
+        nameAr: { type: string, nullable: true, description: "19.17 — the column of the same row holding this value's Arabic name (an account's), shown in Arabic in its place" }
+        companionOf: { type: string, nullable: true, description: "19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own" }
+    ReportDatasetColumnValue:
+      type: object
+      required: [value, labelAr]
+      properties:
+        value: { type: string }
+        labelAr: { type: string }
     ReportDatasetSummary:
       type: object
       required: [name, title, titleAr, acts, columns, filters, groupBy, totals, grandTotal, caveat, caveatAr]
@@ -9523,6 +9536,7 @@ components:
       properties:
         key: { type: string, nullable: true, description: "The group's value (a date groups by its month); null for the rows that have none" }
         label: { type: string, nullable: true, description: "A name for the key where the dataset has one (an account's name beside its id)" }
+        labelAr: { type: string, nullable: true, description: "19.17 — the group's name in Arabic where the row has one (the key's own Arabic name, or the label's)" }
         count: { type: integer }
         totals: { type: array, items: { $ref: "#/components/schemas/ReportDatasetTotal" } }
         mixedCurrency: { type: boolean }
@@ -9683,6 +9697,7 @@ components:
         bankAccountId: { type: ["integer", "null"] }
         categoryId: { type: ["integer", "null"] }
         categoryName: { type: ["string", "null"] }
+        categoryNameAr: { type: ["string", "null"], description: "19.17 — the account's own Arabic name" }
         countsInAggregates: { type: ["boolean", "null"] }
     CashMovementsDatasetRows:
       type: object

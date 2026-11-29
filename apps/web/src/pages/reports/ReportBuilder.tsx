@@ -22,6 +22,7 @@ import {
 } from "@workspace/api-client-react";
 import { REPORT_PERIOD_KINDS, REPORT_PERIOD_LABELS, businessToday, resolveReportPeriod, type ReportPeriod, type ReportPeriodKind } from "@workspace/shared";
 import { apiDownload, fmtNum } from "@/lib/api";
+import { askedColumns, valueText } from "@/lib/reportValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -347,8 +348,10 @@ function Results({ applied, offset, setOffset, needs, names }: { applied: { data
     if (v == null || v === "") return "—";
     if (typeof v === "boolean") return v ? t("yes", "نعم") : t("no", "لا");
     if (c.kind === "money") return fmtNum(Number(v));
-    return String(v);
+    // 19.17: a stored value in the reader's language (the response's words)
+    return valueText(c, row, lang) ?? "—";
   };
+  const columns = askedColumns(data?.columns ?? []);
   return (
     <Card className="border-border bg-card">
       <CardContent className="pt-4 overflow-x-auto" data-testid="builder-results">
@@ -364,7 +367,7 @@ function Results({ applied, offset, setOffset, needs, names }: { applied: { data
             <table className="w-full text-sm" data-testid="builder-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
-                  {data.columns.map((c) => (
+                  {columns.map((c) => (
                     <th key={c.key} className="text-start py-2 pe-3 font-medium align-bottom" data-testid={`builder-col-${c.key}`} data-level={c.level}>
                       {lang === "ar" ? c.labelAr : c.label}
                       {c.level !== "read" && <span className="block text-[10px] font-normal text-attention">{needs(c)}</span>}
@@ -375,7 +378,7 @@ function Results({ applied, offset, setOffset, needs, names }: { applied: { data
               <tbody>
                 {data.rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50" data-testid="builder-row">
-                    {data.columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r as Record<string, unknown>)}</td>)}
+                    {columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r as Record<string, unknown>)}</td>)}
                   </tr>
                 ))}
               </tbody>

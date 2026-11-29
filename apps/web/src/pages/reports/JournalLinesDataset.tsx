@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { useListReportDatasets, useRunJournalLinesDataset, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
+import { shownColumns, valueText } from "@/lib/reportValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,11 +80,11 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
     const v = row[c.key];
     if (v == null || v === "") return "—";
     if (c.kind === "money") return fmtNum(Number(v));
-    if (c.key === "accountName" && lang === "ar" && row.accountNameAr) return String(row.accountNameAr);
-    return String(v);
+    // 19.17: a stored value in the reader's language — the account by its Arabic name, a status and a source by their labels
+    return valueText(c, row, lang) ?? "—";
   };
 
-  const columns = (data?.columns ?? []).filter((c) => c.key !== "accountNameAr" && c.key !== "lineId" && c.key !== "accountId" && c.key !== "textOrigin");
+  const columns = shownColumns(data?.columns ?? []).filter((c) => c.key !== "lineId" && c.key !== "accountId" && c.key !== "textOrigin");
 
   return (
     <div className="space-y-6">

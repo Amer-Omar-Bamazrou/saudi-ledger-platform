@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { useListReportDatasets, useListReportDeliveries, useOpenReportDelivery, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { fmtNum } from "@/lib/api";
+import { askedColumns, valueText } from "@/lib/reportValue";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -90,8 +91,10 @@ function Opened({ id }: { id: number }) {
     if (v == null || v === "") return "—";
     if (typeof v === "boolean") return v ? t("yes", "نعم") : t("no", "لا");
     if (c.kind === "money") return fmtNum(Number(v));
-    return String(v);
+    // 19.17: a stored value in the reader's language (the copy's words, served with it)
+    return valueText(c, row, lang) ?? "—";
   };
+  const columns = askedColumns(data?.columns ?? []);
 
   return (
     <Card className="border-border bg-card">
@@ -107,7 +110,7 @@ function Opened({ id }: { id: number }) {
             <table className="w-full text-sm" data-testid="delivery-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
-                  {data.columns.map((c) => (
+                  {columns.map((c) => (
                     <th key={c.key} className="text-start py-2 pe-3 font-medium align-bottom" data-testid={`delivery-col-${c.key}`} data-level={c.level}>
                       {lang === "ar" ? c.labelAr : c.label}
                       {c.level !== "read" && <span className="block text-[10px] font-normal text-attention">{needs(c)}</span>}
@@ -118,7 +121,7 @@ function Opened({ id }: { id: number }) {
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50" data-testid="delivery-row">
-                    {data.columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r)}</td>)}
+                    {columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r)}</td>)}
                   </tr>
                 ))}
               </tbody>

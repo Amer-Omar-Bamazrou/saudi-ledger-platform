@@ -847,6 +847,7 @@ export * from './replaceBudgetLinesInputLinesItem';
 export * from './reportDatasetColumn';
 export * from './reportDatasetColumnKind';
 export * from './reportDatasetColumnLevel';
+export * from './reportDatasetColumnValue';
 export * from './reportDatasetFilter';
 export * from './reportDatasetGroup';
 export * from './reportDatasetList';

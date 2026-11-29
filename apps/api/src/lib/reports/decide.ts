@@ -42,6 +42,8 @@ export interface DecidedColumn {
   level: ColumnLevel;
   /** The class applies on these rows only (the class table's rowConditions). */
   rowCondition?: RowCondition;
+  /** 19.17 — carried for that column (its Arabic name), not asked for: never a column of a screen or a file. */
+  companionOf?: string;
 }
 
 export type Decision =
@@ -150,6 +152,12 @@ export function decide(has: Has, ds: DatasetDef, act: ReportAct, use: Use): Deci
     const by = levels.get(k)!.rowCondition?.by;
     if (by && levels.get(k)!.level !== "read" && !keys.includes(by)) keys.push(by);
   }
-  const shown = keys.map((k) => levels.get(k)!);
+  const shown: DecidedColumn[] = keys.map((k) => levels.get(k)!);
+  // 19.17 — a shown column with an Arabic name elsewhere in its row brings that column, as its COMPANION (same class; the
+  // test checks), so the screen and a stored copy can show the name in Arabic. Not shown as a column of its own.
+  for (const c of [...shown]) {
+    const ar = c.column.nameAr;
+    if (ar && !keys.includes(ar)) { keys.push(ar); shown.push({ ...levels.get(ar)!, companionOf: c.column.key }); }
+  }
   return { allowed: true, columns: shown, withheld: shown.filter((c) => c.level !== "read") };
 }
