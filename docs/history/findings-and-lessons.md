@@ -6679,6 +6679,28 @@ unclassified user-facing English" is RETRACTED (a pointer is placed on that
 entry). §5's Arabic line now states the measured position and cites this
 entry; its "PROVISIONAL" marker leaves.
 
+### 2026-11-27 and 2026-11-29 — two more held-out rounds, and the probe that measured nothing
+
+Status (2026-11-29): the script refuses a run with no files and fails a run that cannot see its built-in
+known-present case; detection is unchanged. Current state authority: CLAUDE.md §5 (Arabic coverage).
+
+- **🔴 A NEGATIVE FROM A PROBE THAT READ NOTHING.** On 2026-11-26 and 11-27 "the Arabic sweep prints TOTAL: 0" was
+  reported before two PRs. The script scans only the files it is given, and it was given none. The guards now make that
+  run impossible to mistake: no files is exit 2 with no TOTAL line, and every run first scans `KNOWN_PRESENT` (a JSX
+  text, a string literal, a display list it must find; a translated pair it must not), failing at exit 3 if it cannot.
+  Held by `tests/arabic-sweep-instrument.test.ts`.
+- **2026-11-27, the 31 Phase 19 files:** 1 borderline true site (`placeholder="name@example.com"`), found 0 of 1; 6
+  hits, all false positives.
+- **2026-11-29, 16 fresh files** (added after 2026-09-15, drawn by hash order, 219k chars, two readers): 0 certain
+  sites; 2 borderline (`placeholder="YYYY-MM"`, the `v` before a version number), found 0 of 2; 2 hits, both false
+  positives. No rate from certain sites (0 of 0).
+- **Why, from the code:** a single token (an email, a format mask, a one-letter abbreviation) is invisible by
+  construction — the string pass needs a space; TypeScript's angle brackets (`}) as Record<`, `): Promise<`) are read
+  as JSX text; and any literal holding `export`, `import`, `return`, `const`, `await`, `function`, `interface` or
+  `typeof` is dropped as code ("The export could not be produced" is never reported — found while building the
+  known-present case).
+- Both sets are spent. Record: `saudi-ledger-phase18-evidence/2026-11-17-phase19-research/r12-sweep/`.
+
 ## 2026-09-15 — THE DATE-COLUMN AUDIT, and the floor under three application guards (migration 0071)
 
 **Why.** `journal_entries.date = ""` had passed THREE application guards —
