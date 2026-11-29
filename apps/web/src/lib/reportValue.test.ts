@@ -1,0 +1,43 @@
+/**
+ * 🔴 19B 19.17 — a stored value on a report screen, in the reader's language (owner, 2026-11-29). The words are the
+ * response's: a coded column's `values`, a name column's `nameAr`. A value with no Arabic is shown as stored.
+ */
+import { describe, expect, it } from "vitest";
+import type { ReportDatasetColumn } from "@workspace/api-client-react";
+import { askedColumns, groupText, shownColumns, valueText } from "./reportValue";
+
+const col = (key: string, extra: Partial<ReportDatasetColumn> = {}): ReportDatasetColumn =>
+  ({ key, label: key, labelAr: key, kind: "text", class: "standard", level: "read", filterable: false, sortable: false, ...extra }) as ReportDatasetColumn;
+const status = col("status", { values: [{ value: "posted", labelAr: "مرحّل" }] });
+const account = col("accountName", { nameAr: "accountNameAr" });
+
+describe("valueText", () => {
+  it("in Arabic: a coded value by its label, a name by the row's Arabic name; otherwise, and in English, as stored", () => {
+    expect(valueText(status, { status: "posted" }, "ar")).toBe("مرحّل");
+    expect(valueText(status, { status: "posted" }, "en")).toBe("posted");
+    expect(valueText(status, { status: "nobody_labelled_me" }, "ar")).toBe("nobody_labelled_me");
+    expect(valueText(account, { accountName: "Cash", accountNameAr: "النقد" }, "ar")).toBe("النقد");
+    expect(valueText(account, { accountName: "Cash", accountNameAr: null }, "ar")).toBe("Cash");
+    expect(valueText(account, { accountName: "Cash", accountNameAr: "النقد" }, "en")).toBe("Cash");
+    expect(valueText(status, { status: null }, "ar")).toBeNull();
+  });
+});
+
+describe("groupText", () => {
+  it("a coded key by its label and the name beside a key in Arabic; a name grouped by itself by its Arabic name", () => {
+    expect(groupText(col("documentType", { values: [{ value: "invoice", labelAr: "فاتورة" }] }), { key: "invoice", label: null }, "ar")).toEqual({ key: "فاتورة", label: null });
+    expect(groupText(col("accountId"), { key: "7", label: "Cash", labelAr: "النقد" }, "ar")).toEqual({ key: "7", label: "النقد" });
+    expect(groupText(col("accountId"), { key: "7", label: "Cash", labelAr: "النقد" }, "en")).toEqual({ key: "7", label: "Cash" });
+    expect(groupText(col("categoryName", { nameAr: "categoryNameAr" }), { key: "Office rent", label: null, labelAr: "إيجار المكتب" }, "ar")).toEqual({ key: "إيجار المكتب", label: null });
+    expect(groupText(col("accountId"), { key: null, label: null }, "ar")).toEqual({ key: null, label: null });
+  });
+});
+
+describe("shownColumns", () => {
+  it("never a companion, and never a column that another shown column names in Arabic", () => {
+    const keys = shownColumns([account, col("accountNameAr"), col("cName", { nameAr: "cNameAr" }), col("cNameAr", { companionOf: "cName" }), status]).map((c) => c.key);
+    expect(keys).toEqual(["accountName", "cName", "status"]);
+    // where the reader chose the columns, a chosen Arabic-name column stays; only a companion goes
+    expect(askedColumns([account, col("accountNameAr"), col("cNameAr", { companionOf: "cName" })]).map((c) => c.key)).toEqual(["accountName", "accountNameAr"]);
+  });
+});

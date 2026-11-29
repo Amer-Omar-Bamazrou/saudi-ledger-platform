@@ -706,7 +706,9 @@ function toHtml(doc: ReportDocument, lang: ExportLang, companyName: string, stam
   const fitCss = !fit ? "" : `
   table { table-layout: auto; }
   th, th.money, th.int { white-space: normal; }
-  th, td { overflow-wrap: anywhere; }
+  /* 19.17: a word breaks only when it cannot fit its column on its own — never mid-word to narrow a column (with
+     "anywhere", an Arabic status or header split into single letters: الحال / ة) */
+  th, td { overflow-wrap: break-word; word-break: normal; }
   body { font-size: ${widest > 16 ? 6 : widest > 12 ? 7 : widest > 8 ? 8 : 10}pt; }
   th, td { padding: ${widest > 12 ? "2px 3px" : "3px 6px"}; }`;
   const tables = doc.tables.map((t) => `

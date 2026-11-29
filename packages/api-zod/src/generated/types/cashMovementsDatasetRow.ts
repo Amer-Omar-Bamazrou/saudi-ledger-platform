@@ -34,6 +34,11 @@ export interface CashMovementsDatasetRow {
   categoryId?: number | null;
   /** @nullable */
   categoryName?: string | null;
+  /**
+     * 19.17 — the account's own Arabic name
+     * @nullable
+     */
+  categoryNameAr?: string | null;
   /** @nullable */
   countsInAggregates?: boolean | null;
 }

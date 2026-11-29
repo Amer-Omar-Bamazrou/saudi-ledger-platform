@@ -339,6 +339,11 @@ export interface CashMovementsDatasetRow {
   categoryId?: number | null;
   /** @nullable */
   categoryName?: string | null;
+  /**
+     * 19.17 — the account's own Arabic name
+     * @nullable
+     */
+  categoryNameAr?: string | null;
   /** @nullable */
   countsInAggregates?: boolean | null;
 }
@@ -411,6 +416,11 @@ export const ReportDatasetColumnLevel = {
   none: 'none',
 } as const;
 
+export interface ReportDatasetColumnValue {
+  value: string;
+  labelAr: string;
+}
+
 /**
  * 19B S4 — one column of a dataset, with the level THIS role reads it at (decide()).
  */
@@ -426,6 +436,12 @@ export interface ReportDatasetColumn {
   conditional?: string | null;
   filterable: boolean;
   sortable: boolean;
+  /** 19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored */
+  values?: ReportDatasetColumnValue[] | null;
+  /** 19.17 — the column of the same row holding this value's Arabic name (an account's), shown in Arabic in its place */
+  nameAr?: string | null;
+  /** 19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own */
+  companionOf?: string | null;
 }
 
 export type ReportDatasetWithheldLevel = typeof ReportDatasetWithheldLevel[keyof typeof ReportDatasetWithheldLevel];
@@ -457,6 +473,8 @@ export interface ReportDatasetGroup {
   key: string | null;
   /** A name for the key where the dataset has one (an account's name beside its id) */
   label: string | null;
+  /** 19.17 — the group's name in Arabic where the row has one (the key's own Arabic name, or the label's) */
+  labelAr?: string | null;
   count: number;
   totals: ReportDatasetTotal[];
   mixedCurrency: boolean;

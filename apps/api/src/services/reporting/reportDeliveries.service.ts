@@ -23,7 +23,7 @@ import { columnLevel, decide, NO_USE, type Has } from "../../lib/reports/decide"
 import { contentSha256, type DeliveryContent, type DeliveryWithheld } from "../../lib/reports/deliveryContent";
 import { reportDeliveriesRepository } from "../../repositories/reportDeliveries.repository";
 import { refusalEventsService } from "../refusalEvents.service";
-import { refusalError } from "./reportDatasets.service";
+import { refusalError, valuesOut } from "./reportDatasets.service";
 import { reportAuditService } from "./reportAudit.service";
 import type { DefinitionActor } from "./reportDefinitions.service";
 
@@ -123,7 +123,12 @@ export const reportDeliveriesService = {
       const n = content.rows.filter((r) => l.key in r && l.applies(r)).length;
       if (n > 0 && !withheld.some((w) => w.path === `rows[].${l.key}`)) withheld.push({ path: `rows[].${l.key}`, class: l.cls, level: "none", rows: n });
     }
-    const columns = content.columns.map((c) => (lostKeys.has(c.key) ? { ...c, level: "none" } : c));
+    // 19.17 — the Arabic labels are the dataset's NOW (a copy stored before them reads in Arabic too); they hold no row's value
+    const columns = content.columns.map((c) => {
+      const column = byKey.get(c.key);
+      const words = { values: column ? valuesOut(column) : null, nameAr: column?.nameAr ?? null, companionOf: c.companionOf ?? null };
+      return lostKeys.has(c.key) ? { ...c, ...words, level: "none" } : { ...c, ...words };
+    });
     // 19.12 — the stored subtotals, at the level this reader holds NOW: a total of a column lost since delivery is
     // dropped and listed; a grouping BY a lost column goes whole (its keys are that column's values)
     let grouped = content.grouped ?? null;

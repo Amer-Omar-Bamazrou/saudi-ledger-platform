@@ -6,6 +6,7 @@
 import type { ReportDatasetColumn, ReportDatasetGroup, ReportDatasetTotals, ReportDatasetWithheld } from "@workspace/api-client-react";
 import { fmtNum } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { groupText } from "@/lib/reportValue";
 
 const TOTAL_PATH = "groups[].totals.";
 
@@ -54,7 +55,11 @@ export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, 
           {groups.map((g, i) => (
             <tr key={i} className="border-b border-border/50" data-testid={`${testId}-group`}>
               <td className="py-2 pe-3">
-                {g.key == null ? <span className="text-muted-foreground">{t("(none)", "(بدون قيمة)")}</span> : <><span dir="ltr">{g.key}</span>{g.label ? <span className="text-muted-foreground"> · {g.label}</span> : null}</>}
+                {g.key == null ? <span className="text-muted-foreground">{t("(none)", "(بدون قيمة)")}</span> : (() => {
+                  // 19.17: a coded key by its label, a name by its Arabic name — in the reader's language
+                  const w = groupText(by, g, lang);
+                  return <><span dir={w.key === g.key ? "ltr" : undefined}>{w.key}</span>{w.label ? <span className="text-muted-foreground"> · {w.label}</span> : null}</>;
+                })()}
               </td>
               <td className="py-2 pe-3"><span dir="ltr">{g.count}</span></td>
               {keys.map((k) => <td key={k} className="py-2 pe-3 font-mono">{figure(g, k)}</td>)}

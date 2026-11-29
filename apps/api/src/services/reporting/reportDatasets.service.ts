@@ -13,7 +13,7 @@
 import { REPORT_ACTS, reportDatasetResource } from "@workspace/db";
 import { BusinessRuleError } from "../../lib/errors";
 import type { ReadDecider } from "../../lib/fieldClasses/walk";
-import type { DatasetDef, DatasetRow } from "../../lib/reports/datasets";
+import type { DatasetColumn, DatasetDef, DatasetRow } from "../../lib/reports/datasets";
 import { rowConditionApplies } from "../../lib/fieldClasses/classTable";
 import { decide, NO_USE, type DecidedColumn, type Has, type Use } from "../../lib/reports/decide";
 import { reportDatasetsRepository, type JournalLinesFilter, type JournalLinesSortKey, type JournalLineRow } from "../../repositories/reportDatasets.repository";
@@ -82,7 +82,32 @@ const columnOut = (c: DecidedColumn) => ({
   conditional: c.rowCondition ? (c.column.conditionLabel?.label ?? `rows whose ${c.rowCondition.by} is ${c.rowCondition.in.join(" or ")}`) : null,
   filterable: c.column.filterable,
   sortable: c.column.sortable,
+  // 19.17 — what an Arabic reader is shown for each stored value, and where the row holds the value's Arabic name
+  values: valuesOut(c.column),
+  nameAr: c.column.nameAr ?? null,
+  companionOf: c.companionOf ?? null,
 });
+
+/** 19.17 — a column's Arabic labels as served: one entry per stored value; null for a column with none. */
+export const valuesOut = (column: DatasetColumn) =>
+  column.valuesAr ? Object.entries(column.valuesAr).map(([value, labelAr]) => ({ value, labelAr })) : null;
+
+/**
+ * 19.17 — a cell as a reader of `lang` is shown it in a FILE: a coded value by its Arabic label, a name by the row's Arabic
+ * name, a yes/no in words; otherwise the value as stored. The one place a file turns a stored value into words.
+ */
+export function displayValue(column: DatasetColumn, row: DatasetRow, lang: "en" | "ar"): string | number | null {
+  const v = row[column.key];
+  if (v == null) return null;
+  if (typeof v === "boolean") return lang === "ar" ? (v ? "نعم" : "لا") : v ? "yes" : "no";
+  if (lang === "ar") {
+    const label = column.valuesAr?.[String(v)];
+    if (label) return label;
+    const name = column.nameAr ? row[column.nameAr] : null;
+    if (name != null && name !== "") return String(name);
+  }
+  return v as string | number;
+}
 
 /** A cell the role may see on this row: read, or a conditional class that does not apply to this row. */
 function visible(c: DecidedColumn, row: DatasetRow): boolean {
@@ -206,7 +231,7 @@ export const reportDatasetsService = {
       action: "run", entityType: "report_run", entityId: ds.name,
       after: {
         dataset: ds.name,
-        columns: d.columns.map((c) => c.column.key),
+        columns: d.columns.filter((c) => !c.companionOf).map((c) => c.column.key),
         window: { from: filter.dateFrom ?? null, to: filter.dateTo ?? null },
         filters: Object.keys(ds.filters).filter((p) => p !== "date_from" && p !== "date_to" && q[p] != null && q[p] !== "").sort(),
         sort: q.sort?.trim() || null,
@@ -276,19 +301,19 @@ type Allowed = Extract<ReturnType<typeof decide>, { allowed: true }>;
  * group's rows, its subtotal, and the grand total; a total the role is not given is not in the file, and is named.
  */
 export function buildDatasetDocument(ds: DatasetDef, d: Allowed, groupKey: string | null, rows: readonly DatasetRow[], window: { from?: string; to?: string }, lang: "en" | "ar"): DatasetDocument {
-  const inFile = d.columns.filter((c) => c.level === "read" || c.rowCondition != null);
-  const absent = d.columns.filter((c) => !inFile.includes(c));
+  // a companion (19.17) is read for its column's Arabic name, never a column of the file
+  const asked = d.columns.filter((c) => !c.companionOf);
+  const inFile = asked.filter((c) => c.level === "read" || c.rowCondition != null);
+  const absent = asked.filter((c) => !inFile.includes(c));
   const columns: ExportColumn[] = inFile.map((c) => ({
     label: { en: c.column.label, ar: c.column.labelAr },
     kind: c.column.kind,
     class: c.cls === "standard" ? "standard" : { cls: c.cls, resource: c.resource! },
   }));
-  const yesNo = lang === "ar" ? ["نعم", "لا"] : ["yes", "no"];
-  const cellOf = (v: unknown): string | number | null => (v == null ? null : typeof v === "boolean" ? (v ? yesNo[0]! : yesNo[1]!) : (v as string | number));
   const fileRow = (row: DatasetRow): ExportRow => {
     const subjectTo: Record<number, boolean> = {};
     inFile.forEach((c, i) => { if (c.rowCondition) subjectTo[i] = rowConditionApplies(c.rowCondition, row); });
-    return { kind: "row", cells: inFile.map((c) => cellOf(row[c.column.key])), subjectTo };
+    return { kind: "row", cells: inFile.map((c) => displayValue(c.column, row, lang)), subjectTo };
   };
   const notes: DatasetDocument["notes"] = absent.length
     ? [{
@@ -315,11 +340,19 @@ export function buildDatasetDocument(ds: DatasetDef, d: Allowed, groupKey: strin
       kind,
       cells: inFile.map((c, i) => (i === labelAt ? label : (totals.find((t) => t.column === c.column.key)?.total ?? null))),
     });
-    const groupName = (key: string | null, label: string | null) => (key === null ? (lang === "ar" ? "بدون قيمة" : "(none)") : label ? `${key} — ${label}` : key);
+    // 19.17: in Arabic a coded key reads as its label, a name as its Arabic name, and the label beside a key in Arabic
+    const groupName = (key: string | null, label: string | null, labelAr: string | null) => {
+      if (key === null) return lang === "ar" ? "بدون قيمة" : "(none)";
+      if (lang !== "ar") return label ? `${key} — ${label}` : key;
+      if (column.nameAr) return labelAr ?? key;
+      const k = column.valuesAr?.[key] ?? key;
+      const l = labelAr ?? label;
+      return l ? `${k} — ${l}` : k;
+    };
     fileRows = [];
     for (const grp of g.groups) {
       for (const row of ordered) if (groupKeyOf(column, row) === grp.key) fileRows.push(fileRow(row));
-      fileRows.push(totalRow("subtotal", `${lang === "ar" ? "المجموع الفرعي" : "Subtotal"}: ${groupName(grp.key, grp.label)} (${grp.count})`, grp.totals));
+      fileRows.push(totalRow("subtotal", `${lang === "ar" ? "المجموع الفرعي" : "Subtotal"}: ${groupName(grp.key, grp.label, grp.labelAr)} (${grp.count})`, grp.totals));
     }
     if (g.grandTotal) fileRows.push(totalRow("total", `${lang === "ar" ? "الإجمالي" : "Total"} (${g.grandTotal.count})`, g.grandTotal.totals));
     notes.push({ en: `Grouped by ${column.label}${column.groupAs === "month" ? " (month)" : ""}.`, ar: `مجمَّع حسب ${column.labelAr}${column.groupAs === "month" ? " (الشهر)" : ""}.` });

@@ -159,6 +159,8 @@ export const documentDatasetsRepository = {
         transactionId: transactionsTable.id, date: transactionsTable.date, description: transactionsTable.description, type: transactionsTable.type,
         kind: transactionsTable.kind, amount: transactionsTable.amount, vatAmount: transactionsTable.vatAmount, reviewStatus: transactionsTable.reviewStatus,
         bankAccountId: transactionsTable.bankAccountId, categoryId: transactionsTable.categoryId, categoryName: categoriesTable.name,
+        // 19.17: the account's own Arabic name, for an Arabic reader
+        categoryNameAr: categoriesTable.nameAr,
         countsInAggregates: sql<boolean>`(${acceptedOnly()} AND ${operatingOnly()})`,
       })
       .from(transactionsTable)

@@ -7,7 +7,8 @@
  */
 import { createHash } from "node:crypto";
 
-export interface DeliveryColumn { key: string; label: string; labelAr: string; kind: string; class: string; level: string; conditional: string | null; filterable: boolean; sortable: boolean }
+/** `values`, `nameAr`, `companionOf` (19.17): absent from a copy stored before them; the open serves them from the dataset. */
+export interface DeliveryColumn { key: string; label: string; labelAr: string; kind: string; class: string; level: string; conditional: string | null; filterable: boolean; sortable: boolean; values?: { value: string; labelAr: string }[] | null; nameAr?: string | null; companionOf?: string | null }
 export interface DeliveryWithheld { path: string; class: string; level: string; rows: number | null }
 export interface DeliveryContent {
   dataset: string;
@@ -19,7 +20,7 @@ export interface DeliveryContent {
   grouped?: DeliveryGrouped;
 }
 export interface DeliveryTotals { count: number; totals: { column: string; total: number }[]; mixedCurrency: boolean }
-export interface DeliveryGrouped { groupedBy: string; groups: (DeliveryTotals & { key: string | null; label: string | null })[]; grandTotal: DeliveryTotals | null }
+export interface DeliveryGrouped { groupedBy: string; groups: (DeliveryTotals & { key: string | null; label: string | null; labelAr?: string | null })[]; grandTotal: DeliveryTotals | null }
 
 /** JSON with every object's keys in sorted order; arrays keep their order. `undefined` is dropped, as JSON drops it. */
 export function canonicalJson(value: unknown): string {
