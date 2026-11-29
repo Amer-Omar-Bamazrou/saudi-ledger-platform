@@ -105,14 +105,65 @@ export function scan(src) {
   return [...new Set(out)];
 }
 
-const files = process.argv.slice(2);
-let total = 0;
-for (const f of files) {
-  const hits = scan(fs.readFileSync(f, "utf8"));
-  total += hits.length;
-  if (hits.length) {
-    console.log(`== ${f} (${hits.length})`);
-    for (const h of hits) console.log("   ", h);
+/**
+ * 🔴 THE KNOWN-PRESENT CASE (owner, 2026-11-29). Two rounds reported "TOTAL: 0" from a run given no files — a negative
+ * from a probe that measured nothing (CLAUDE.md §3). Every run first scans this source, which holds untranslated copy of
+ * each kind the sweep claims to find (JSX text, a string literal, a display list) beside a translated pair it must NOT
+ * report; a run that cannot see all of it, or reports the translated pair, fails before reading any file.
+ * tests/arabic-sweep-instrument.test.ts holds it.
+ */
+export const KNOWN_PRESENT = {
+  source: [
+    'const MONTHS = ["January", "February", "March"];',
+    "export function Canary() {",
+    // (not "export": a sentence holding export/import/return/const/await/function/interface/typeof is read as code — a
+    // known blind spot, recorded in the 19B exit report, left as is so the held-out measurement counts it)
+    '  toast({ description: "The file could not be produced" });',
+    '  return <div><p>Nothing was saved for this period</p><span>{t("Report saved", "حُفظ التقرير")}</span></div>;',
+    "}",
+  ].join("\n"),
+  expect: ["list: MONTHS", "text: Nothing was saved for this period", "str: The file could not be produced"],
+  expectNot: ["Report saved"],
+};
+
+/** Throws unless `scanFn` finds every known-present hit and none of the known-absent ones; answers how many it found. */
+export function selfCheck(scanFn) {
+  const hits = scanFn(KNOWN_PRESENT.source);
+  const missed = KNOWN_PRESENT.expect.filter((e) => !hits.some((h) => h.includes(e)));
+  const wrong = KNOWN_PRESENT.expectNot.filter((e) => hits.some((h) => h.includes(e)));
+  if (missed.length || wrong.length) {
+    throw new Error(`INSTRUMENT FAILED: it cannot see its known-present case (missed: ${missed.join(" | ") || "none"}; reported a translated pair: ${wrong.join(" | ") || "none"})`);
   }
+  return KNOWN_PRESENT.expect.length - missed.length;
 }
-console.log(`TOTAL: ${total}`);
+
+function main() {
+  const files = process.argv.slice(2);
+  // 🔴 no files is not a clean result: it is no result
+  if (files.length === 0) {
+    console.error("REFUSED: no files given. Name the files to scan, e.g. node scripts/arabic-sweep.mjs $(git ls-files 'apps/web/src/**/*.tsx')");
+    process.exit(2);
+  }
+  let found = 0;
+  try {
+    found = selfCheck(scan);
+  } catch (e) {
+    console.error(String(e.message ?? e));
+    process.exit(3);
+  }
+  // what the check FOUND, never a constant
+  console.log(`known-present case: found ${found} of ${KNOWN_PRESENT.expect.length}`);
+  let total = 0;
+  for (const f of files) {
+    const hits = scan(fs.readFileSync(f, "utf8"));
+    total += hits.length;
+    if (hits.length) {
+      console.log(`== ${f} (${hits.length})`);
+      for (const h of hits) console.log("   ", h);
+    }
+  }
+  console.log(`TOTAL: ${total} in ${files.length} files`);
+}
+
+// run only when invoked as a script (the test imports `scan`, `KNOWN_PRESENT` and `selfCheck`)
+if (process.argv[1] && import.meta.url === new URL(`file:///${process.argv[1].replace(/\\/g, "/").replace(/^\//, "")}`).href) main();
