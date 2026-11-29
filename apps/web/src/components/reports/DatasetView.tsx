@@ -12,6 +12,7 @@ import { Download } from "lucide-react";
 import { useListReportDatasets, type ReportDatasetColumn, type ReportDatasetWithheld } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
 import { shownColumns, valueText } from "@/lib/reportValue";
+import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,7 +134,7 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
       </Card>
 
       {refusal && (
-        <p className="text-sm text-attention" data-testid={`${slug}-refusal`}>{lang === "ar" ? refusal.errorAr ?? refusal.error : refusal.error}</p>
+        <p className="text-sm text-attention" data-testid={`${slug}-refusal`}>{refusalWords(error)}</p>
       )}
 
       {data && data.withheld.length > 0 && (

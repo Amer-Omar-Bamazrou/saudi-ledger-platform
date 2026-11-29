@@ -146,7 +146,7 @@ export const sessionsService = {
   /** An operator ends every session of the account with this email (audited). */
   async operatorEndUser(actor: SessionActor, email: unknown) {
     const cleaned = String(email ?? "").trim().toLowerCase();
-    if (!cleaned || !cleaned.includes("@") || cleaned.length > 320 || hasNul(cleaned)) throw new BadRequestError("A user email is required.");
+    if (!cleaned || !cleaned.includes("@") || cleaned.length > 320 || hasNul(cleaned)) throw new BadRequestError("A user email is required.", "أدخل البريد الإلكتروني للمستخدم.");
     const target = await userAdminRepository.findByEmail(cleaned);
     if (!target) refuse(SESSION_REFUSALS.userNotFound);
     const ids = (await sessionRecordsRepository.activeForUser(target.id)).filter((r) => r.id !== actor.currentRecordId).map((r) => r.id);

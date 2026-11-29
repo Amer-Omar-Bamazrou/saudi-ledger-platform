@@ -120,7 +120,7 @@ async function one(row: ReportDefinitionRow, actor: DefinitionActor) {
 /** A definition this member may see: theirs, or shared with their role AND on a dataset their role may run. */
 async function visible(id: number, actor: DefinitionActor, has: Has): Promise<ReportDefinitionRow> {
   const row = Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? await reportDefinitionsRepository.findVisible(id, actor.userId, actor.role) : null;
-  if (!row || (row.ownerUserId !== actor.userId && !runnable(has, row.dataset))) throw new NotFoundError("Report not found");
+  if (!row || (row.ownerUserId !== actor.userId && !runnable(has, row.dataset))) throw new NotFoundError("Report not found", "لم يُعثر على هذا التقرير المحفوظ. ربما أُزيل أو أنه غير مشترك مع دورك.");
   return row;
 }
 
