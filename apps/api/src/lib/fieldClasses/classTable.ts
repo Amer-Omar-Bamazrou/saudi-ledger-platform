@@ -723,7 +723,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   VatEvidencePreviewInput: { standard: "documentType supplierDocumentKind vendorId vendorReference date subtotal vatAmount total expenseAccountId capitalisesAssetId captureId commercialSupplyReason" },
   VatEvidenceVerdict: { standard: "status basis" },
   VatFilingClearing: { standard: "entryId entryNumber outputVat inputVat net" },
-  VatReturn: { standard: "netVatDue vatPayable vatRefund invoiceCount billCount" },
+  VatReturn: { standard: "netVatDue vatPayable vatRefund invoiceCount billCount caveat caveatAr" },
   "VatReturn.depositReview": { standard: "asOf needsReviewCount needsReviewAmount overdueCount" },
   "VatReturn.period": { standard: "from to" },
   VatReturnBadDebtRelief: { standard: "invoiceId invoiceNumber claimedOn writtenOffAmount reliefVat" },

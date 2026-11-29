@@ -5607,7 +5607,9 @@ export const GetVatReturnResponse = zod.object({
   "vatPayable": zod.number(),
   "vatRefund": zod.number(),
   "invoiceCount": zod.number(),
-  "billCount": zod.number()
+  "billCount": zod.number(),
+  "caveat": zod.string().describe('A known limitation of the boxes, said beside them until the VAT batch fixes it (the box 10 finding) — the VAT lines report data\'s own words'),
+  "caveatAr": zod.string()
 })
 
 

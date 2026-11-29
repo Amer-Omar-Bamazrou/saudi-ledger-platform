@@ -12421,7 +12421,7 @@ components:
     VatReturn:
       type: object
       required:
-        [period, depositReview, salesSection, purchasesSection, netVatDue, vatPayable, vatRefund, invoiceCount, billCount]
+        [period, depositReview, salesSection, purchasesSection, netVatDue, vatPayable, vatRefund, invoiceCount, billCount, caveat, caveatAr]
       properties:
         period:
           type: object
@@ -12452,6 +12452,11 @@ components:
           type: integer
         billCount:
           type: integer
+        caveat:
+          type: string
+          description: "A known limitation of the boxes, said beside them until the VAT batch fixes it (the box 10 finding) — the VAT lines report data's own words"
+        caveatAr:
+          type: string
 
     VatReturnSalesSection:
       type: object
