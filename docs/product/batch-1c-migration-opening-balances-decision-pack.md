@@ -4,6 +4,8 @@
 
 🔴 **Reading order for a future session:** §15.1 (the decisions A1–A5), §15.5–§15.6 (the model and the gates, as amended 2026-09-20), §16.12 (the correction policy as decided). Everything in §16.7–§16.9 that §16.12 contradicts is history, kept for the reasoning.
 
+🔴 **Open since 2026-11-30: §17.7.** A correction of a migrated amount is still accepted after a fiscal year is closed, and it moves that closed year's documents (not its ledger). Recorded only; the question is the owner's and the accountant's.
+
 **Scope of this pack.** Deliberately narrow. It answers the one architectural question that determines most of Batch 1C — *detailed historical AR/AP items or aggregate opening balances per party?* — and the four questions that hang off it (the ZATCA boundary of a migrated document, the opening journal's date, the reconciliation that gates "migration complete", and source-row identity). Everything already decided is referenced, never re-argued: ~~the temporary landing account `OPENING_BALANCE_EQUITY`, its explicit clearing by the accountant to retained earnings by a dated journal~~ *(🔴 superseded 2026-09-20 by A5, §16.12.2 — there is no such account and no clearing)*, the refusal to post an unbalanced opening, and the three-way reconciliation ([`accounting-architecture-decision-pack.md`](accounting-architecture-decision-pack.md) §D-1, confirmed with the accountant); the six-step migration shape ([`batch-1b-decision-pack.md`](batch-1b-decision-pack.md) §5); the pending accountant question on opening AR items as non-tax-invoices (that pack §10, item 3 — **preserved here as the open gate, not re-researched**).
 
 **Classification used on every conclusion:** `AUTHORITATIVE REQUIREMENT` (an accounting / tax / regulatory source) · `ACCOUNTING PRACTICE` (standards or established practice) · `PRODUCT DESIGN DECISION` (our architecture) · `UNRESOLVED` (needs the accountant / owner). Vendor behaviour is product-design evidence only and is labelled as such. Where no authoritative text answers a point: `No authoritative source located.`
@@ -1306,3 +1308,36 @@ A second correction chains on the replacement; three rows for one item are three
 ## 17.6 What this did not do
 
 The partly-settled correction (§16.12.5) — still the accountant's; the ZATCA enquiry on BillingReference to a previous-system number (§16.14.9 item 3) — still ZATCA's; a payable's e-invoicing identity — none exists (the supplier issued it); the historical VAT of a correction — the delta moves AR against retained earnings only, because the previous system's VAT was filed there (§16.12 A5's reasoning); if a corrected amount changes a FILED VAT figure, that is a return correction, not a migration act, and is recorded as such by the accountant.
+
+## 17.7 OPEN — a correction after a fiscal year is closed (recorded 2026-11-30; RECORD ONLY, not built)
+
+**The comparison (owner, 2026-11-30).** ERPNext refuses a new opening entry once the first year-end close (its Period
+Closing Voucher) is submitted (`accounts/services/gl_validator.py:123–134`; the owner's citation, not re-read here).
+
+**What ours does, OBSERVED.** A throwaway probe on the product's own paths, run 2026-11-30 and not committed; its
+output is kept with the round's evidence. The setup:
+
+- A migration with cut-over 2025-07-01 and one receivable of 100,000 (issued 2025-05-10).
+- FY2025 closed the product's way: every month locked (the opening month already locked by the commit) and the
+  year's statements recorded as authorised on 2026-03-15 (DR-30).
+
+What happened:
+
+1. A correction dated in a closed month (2025-11-15) is **refused** (423 `period_closed`).
+2. A correction dated in the next, open year (2026-02-10) is **accepted**.
+   - Its entry, Dr retained earnings / Cr AR 10,000, is dated 2026-02-10. FY2025's trial balance is unchanged.
+   - FY2026 shows the correction in its opening, and in the equity statement on its own line (the D14-03 amendment,
+     Phase 14–15 pack).
+3. 🔴 **But the DOCUMENTS change inside the closed, authorised year.** The original receivable (dated 2025-05-10) is
+   marked reversed, and its replacement `OPEN-<batch>-<seq>` carries the original's date (§17.2). So, read after
+   the correction:
+   - the AR ageing as of 2025-12-31 reads **90,000**, while the GL's AR at that date is still **100,000**: the
+     receivable's subledger and the GL disagree at a closed year-end, by the correction;
+   - the sales documents of FY2025 read 90,000 where they read 100,000.
+
+   The ledger side is date-bounded; the document side is not.
+
+**The open question** (owner and accountant; nothing is decided here): once a year after the opening is closed, should
+a correction of a migrated amount be **refused** (ERPNext's rule)? Or should it still be accepted, with the document
+side's change dated on the correction day rather than carried back into the closed year? Until answered, the behaviour
+above stands and is recorded, not changed.
