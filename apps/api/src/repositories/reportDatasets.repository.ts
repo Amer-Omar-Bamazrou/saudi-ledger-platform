@@ -8,7 +8,7 @@ import { db, billsTable, categoriesTable, customersTable, invoicesTable, journal
 import { and, asc, desc, eq, gte, inArray, lte, sql, type AnyColumn } from "drizzle-orm";
 import { companyScoped } from "./companyScope";
 import { JE_IN_BOOKS, approvedBillsOnly, approvedInvoicesOnly, documentSign } from "./reports.repository";
-import { billIsPayableSql, billOutstandingSql } from "./billPosition";
+import { billIsPayableSql, billOpenBalanceSql, billOutstandingSql } from "./billPosition";
 // Policy C: a reversed opening item is out of every money figure — stated here as well as inside the reports' predicate.
 import { billNotReversed, invoiceNotReversed } from "./openingReversal";
 import { acceptedOnly, operatingOnly } from "./summary.repository";
@@ -144,6 +144,8 @@ export const documentDatasetsRepository = {
         currency: billsTable.currency, subtotal: billsTable.subtotal, vatAmount: billsTable.vatAmount, total: billsTable.total,
         // a supplier credit note owes nothing (it is the supplier's credit, shown by the aging beside the payables)
         outstanding: sql<string>`CASE WHEN ${billIsPayableSql("bills")} THEN greatest(round(${billOutstandingSql("bills")}, 2), 0) ELSE 0 END`,
+        // 19B GAP B: signed — a bill or debit note its outstanding, a credit note minus what it still has to give
+        openBalance: sql<string>`round(${billOpenBalanceSql("bills")}, 2)`,
         inputVat: billsTable.inputVatState, isOpening: billsTable.isOpening,
       })
       .from(billsTable)
@@ -157,7 +159,7 @@ export const documentDatasetsRepository = {
       rows: raw.map((r) => {
         const sign = documentSign(r.documentType);
         const subtotal = n2(r.subtotal), vatAmount = n2(r.vatAmount), total = n2(r.total);
-        return { ...r, date: String(r.date), subtotal, vatAmount, total, sign, signedSubtotal: sign * subtotal, signedVat: sign * vatAmount, signedTotal: sign * total, outstanding: n2(r.outstanding) };
+        return { ...r, date: String(r.date), subtotal, vatAmount, total, sign, signedSubtotal: sign * subtotal, signedVat: sign * vatAmount, signedTotal: sign * total, outstanding: n2(r.outstanding), openBalance: n2(r.openBalance) };
       }),
     };
   },

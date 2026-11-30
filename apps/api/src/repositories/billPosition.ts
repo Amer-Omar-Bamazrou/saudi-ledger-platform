@@ -99,8 +99,45 @@ export const BILL_AP_CONTRIBUTION_TEXT = (alias: string) =>
          WHEN ${alias}.document_type IN ${ADVANCE_DOCUMENT_TYPES_SQL} THEN 0::numeric
          ELSE ${alias}.total::numeric - coalesce(${alias}.paid_amount::numeric, 0) - ${BILL_LIVE_PAID_BY_SUBLEDGER_TEXT(alias)} END)`;
 
+/**
+ * Σ live applications FROM this supplier credit note (to any bill) — what the
+ * note has given. The mirror of `BILL_LIVE_APPLIED_TEXT`, read from the note's
+ * side of the same allocation rows.
+ */
+export const BILL_NOTE_APPLIED_TEXT = (alias: string) =>
+  `coalesce((SELECT sum(bpos_a.amount::numeric) FROM supplier_payment_allocations bpos_a
+              WHERE bpos_a.supplier_credit_note_id = ${ident(alias)}.id
+                AND NOT EXISTS (SELECT 1 FROM supplier_payment_allocation_reversals bpos_r WHERE bpos_r.allocation_id = bpos_a.id)), 0)`;
+
+/**
+ * 🔴 WHAT A SUPPLIER CREDIT NOTE STILL HAS TO GIVE (19B GAP B, moved here so it
+ * has ONE definition): its total less its live applications. 0 for any other
+ * document. Read by the apply path (supplierCreditNotes.availableOf), the input
+ * VAT ledger's settling check, and the open balance below.
+ */
+export const BILL_NOTE_UNAPPLIED_TEXT = (alias: string) =>
+  `(CASE WHEN ${ident(alias)}.document_type = 'credit_note' THEN ${alias}.total::numeric - ${BILL_NOTE_APPLIED_TEXT(alias)} ELSE 0::numeric END)`;
+
+/**
+ * 🔴 THE OPEN BALANCE (19B GAP B), signed: a bill or a debit note its
+ * outstanding; a supplier credit note MINUS what it still has to give; an
+ * advance document 0. Summed per supplier over the documents in the books, it is
+ * the AP control balance (the tie of `scripts/ledgerInvariants.ts`): applying a
+ * note moves a bill's outstanding and the note's remainder by the same amount,
+ * so the open balance does not move — as the GL, where an application posts
+ * nothing. Precedent: ERPNext nets a submitted return into payables
+ * (accounts_receivable.py:258–268, 797–818); Odoo keeps a refund's residual on
+ * the payable account.
+ */
+export const BILL_OPEN_BALANCE_TEXT = (alias: string) =>
+  `(CASE WHEN ${BILL_IS_PAYABLE_TEXT(alias)} THEN ${BILL_OUTSTANDING_TEXT(alias)}
+         WHEN ${alias}.document_type = 'credit_note' THEN -${BILL_NOTE_UNAPPLIED_TEXT(alias)}
+         ELSE 0::numeric END)`;
+
 /** SQL forms, for a query that aliases `bills` as `alias` (a Drizzle query over `billsTable` passes "bills"). */
 export const billSignSql = (alias: string): SQL => sql.raw(BILL_SIGN_TEXT(alias));
+export const billNoteUnappliedSql = (alias: string): SQL => sql.raw(BILL_NOTE_UNAPPLIED_TEXT(alias));
+export const billOpenBalanceSql = (alias: string): SQL => sql.raw(BILL_OPEN_BALANCE_TEXT(alias));
 export const billIsPayableSql = (alias: string): SQL => sql.raw(BILL_IS_PAYABLE_TEXT(alias));
 export const billLiveAppliedSql = (alias: string): SQL => sql.raw(BILL_LIVE_APPLIED_TEXT(alias));
 export const billLivePaidBySubledgerSql = (alias: string): SQL => sql.raw(BILL_LIVE_PAID_BY_SUBLEDGER_TEXT(alias));

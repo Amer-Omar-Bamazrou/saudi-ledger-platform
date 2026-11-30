@@ -6647,6 +6647,7 @@ export const OpenReportDeliveryResponse = zod.object({
   "signedVat": zod.number().nullish(),
   "signedTotal": zod.number().nullish(),
   "outstanding": zod.number().nullish(),
+  "openBalance": zod.number().nullish().describe('19B — signed: a bill or debit note its outstanding; a supplier credit note minus what it still has to give. Per supplier, the AP control balance.'),
   "inputVat": zod.string().nullish(),
   "isOpening": zod.boolean().nullish()
 }).describe('19B S5 — one row of the purchase_documents dataset. Only the shown columns are present; a withheld column\'s key is absent (D4).\n')).optional(),
@@ -7033,6 +7034,7 @@ export const RunPurchaseDocumentsDatasetResponse = zod.object({
   "signedVat": zod.number().nullish(),
   "signedTotal": zod.number().nullish(),
   "outstanding": zod.number().nullish(),
+  "openBalance": zod.number().nullish().describe('19B — signed: a bill or debit note its outstanding; a supplier credit note minus what it still has to give. Per supplier, the AP control balance.'),
   "inputVat": zod.string().nullish(),
   "isOpening": zod.boolean().nullish()
 }).describe('19B S5 — one row of the purchase_documents dataset. Only the shown columns are present; a withheld column\'s key is absent (D4).\n')),

@@ -46,7 +46,6 @@ const EXEMPT: Record<string, string> = {
   "repositories/billPosition.ts": "the definition itself.",
   "repositories/approvalsQueue.repository.ts": "lists DRAFT and SUBMITTED documents with their total as a label; nothing in the queue has been paid or applied, and no figure is summed.",
   "repositories/purchaseOrders.repository.ts": "sums a purchase ORDER's own lines (`row.total` is the PO total); it does not read bills' money.",
-  "services/accounting/supplierCreditNotes.service.ts": "computes a NOTE's own unapplied balance (its total less its live applications) — a different figure from what a bill owes; targets are validated through supplierPayments.service, which uses billPosition.",
   "services/bills.approvable.ts": "POSTS a document's own subtotal/VAT/total at approval — the moment before anything can have been paid or applied.",
   "services/bills.presenter.ts": "renders the stored fields of one row; the outstanding it shows is computed by the repository through billPosition and passed in.",
   "services/accounting/purchaseNotePolicy.ts": "computes the CREDIT-NOTE CEILING (what a bill was charged less what notes have credited) — deliberately not outstanding: a paid bill may still be credited in full (pack §13.4).",

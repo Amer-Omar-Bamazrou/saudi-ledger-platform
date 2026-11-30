@@ -41,6 +41,7 @@ import { BusinessRuleError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyOf, replayOrRefuse } from "../../lib/idempotency.js";
 import { round2 } from "../../lib/money.js";
 import { auditService } from "../audit.service.js";
+import { billNoteUnappliedSql } from "../../repositories/billPosition.js";
 import { priorSupplierAllocation, supplierAllocationParts, supplierPaymentsService } from "./supplierPayments.service.js";
 
 const refuse = (code: string, error: string, field?: string, status = 422): never => {
@@ -106,13 +107,10 @@ export const supplierCreditNotesService = {
     return row;
   },
 
-  /** What a note still has to give — DERIVED: its total less what has been applied. */
+  /** What a note still has to give — DERIVED: its total less what has been applied (billPosition's one definition). */
   async availableOf(noteId: number): Promise<number> {
     const [row] = await db.execute<{ v: string }>(sql`
-      SELECT (b.total
-              - coalesce((SELECT sum(a.amount) FROM supplier_payment_allocations a
-                           WHERE a.supplier_credit_note_id = b.id
-                             AND NOT EXISTS (SELECT 1 FROM supplier_payment_allocation_reversals r WHERE r.allocation_id = a.id)), 0))::text v
+      SELECT ${billNoteUnappliedSql("b")}::text v
          FROM bills b WHERE b.id = ${noteId}`).then((r) => r.rows);
     return round2(Number(row?.v ?? 0));
   },
