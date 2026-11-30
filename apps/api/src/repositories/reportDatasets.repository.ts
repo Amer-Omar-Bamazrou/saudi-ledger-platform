@@ -13,8 +13,13 @@ import { billIsPayableSql, billOutstandingSql } from "./billPosition";
 import { billNotReversed, invoiceNotReversed } from "./openingReversal";
 import { acceptedOnly, operatingOnly } from "./summary.repository";
 import { textOriginSql } from "./entryTextOrigin";
+import { isOpeningEntrySql } from "./openingEntry";
 
-export interface JournalLinesFilter { dateFrom?: string; dateTo?: string; accountId?: number; sourceType?: string }
+/**
+ * A dataset request's filters. `isOpening` (19B GAP A): only the opening rows (true) or only the others (false); absent,
+ * both — the default, so no figure moves unless the reader asks.
+ */
+export interface JournalLinesFilter { dateFrom?: string; dateTo?: string; accountId?: number; sourceType?: string; isOpening?: boolean }
 export type JournalLinesSortKey = "date" | "entryNumber" | "accountCode" | "debit" | "credit";
 
 export interface JournalLineRow {
@@ -23,6 +28,7 @@ export interface JournalLineRow {
   entryNumber: string;
   status: string;
   sourceType: string | null;
+  isOpening: boolean;
   textOrigin: string;
   reference: string | null;
   accountId: number | null;
@@ -48,6 +54,7 @@ function where(f: JournalLinesFilter) {
   if (f.dateTo) conds.push(lte(journalEntriesTable.date, f.dateTo));
   if (f.accountId != null) conds.push(eq(journalEntryLinesTable.accountId, f.accountId));
   if (f.sourceType) conds.push(eq(journalEntriesTable.sourceType, f.sourceType as never));
+  if (f.isOpening != null) conds.push(sql`${isOpeningEntrySql()} = ${f.isOpening}`);
   return and(...conds)!;
 }
 
@@ -62,6 +69,8 @@ export const reportDatasetsRepository = {
         entryNumber: journalEntriesTable.entryNumber,
         status: journalEntriesTable.status,
         sourceType: journalEntriesTable.sourceType,
+        // 19B GAP A: the entry's own marker — the one shared set (an opening journal, its reversal, a correction)
+        isOpening: isOpeningEntrySql(),
         textOrigin: textOriginSql(),
         reference: journalEntriesTable.reference,
         accountId: journalEntryLinesTable.accountId,
@@ -84,14 +93,14 @@ export const reportDatasetsRepository = {
       .innerJoin(journalEntriesTable, eq(journalEntryLinesTable.journalEntryId, journalEntriesTable.id))
       .where(where(f));
     return {
-      rows: raw.map((r) => ({ ...r, date: String(r.date), sourceType: r.sourceType ?? null, debit: Number(r.debit ?? 0), credit: Number(r.credit ?? 0) })),
+      rows: raw.map((r) => ({ ...r, date: String(r.date), sourceType: r.sourceType ?? null, isOpening: r.isOpening === true, debit: Number(r.debit ?? 0), credit: Number(r.credit ?? 0) })),
       total: Number(n),
     };
   },
 };
 
 // ── 19B S5 — the document and cash datasets' reads ───────────────────────────────────────────────────────────────
-export interface WindowFilter { dateFrom?: string; dateTo?: string }
+export interface WindowFilter { dateFrom?: string; dateTo?: string; isOpening?: boolean }
 type Sort = { key: string; desc: boolean } | null;
 type Page = { limit: number; offset: number } | null;
 const n2 = (v: unknown) => Number(v ?? 0);
@@ -99,7 +108,8 @@ const n2 = (v: unknown) => Number(v ?? 0);
 export const documentDatasetsRepository = {
   /** Invoices, credit notes and debit notes in the books (the reports' predicate: issued, live, this company). */
   async salesDocuments(f: WindowFilter, sort: Sort, page: Page) {
-    const where = and(approvedInvoicesOnly(), invoiceNotReversed(), ...(f.dateFrom ? [gte(invoicesTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(invoicesTable.date, f.dateTo)] : []))!;
+    const where = and(approvedInvoicesOnly(), invoiceNotReversed(), ...(f.dateFrom ? [gte(invoicesTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(invoicesTable.date, f.dateTo)] : []),
+      ...(f.isOpening != null ? [eq(invoicesTable.isOpening, f.isOpening)] : []))!;
     const base = db
       .select({
         documentId: invoicesTable.id, documentNumber: invoicesTable.invoiceNumber, documentType: invoicesTable.documentType, date: invoicesTable.date,
@@ -125,7 +135,8 @@ export const documentDatasetsRepository = {
 
   /** Bills and supplier notes in the books; what each still owes is billPosition's definition. */
   async purchaseDocuments(f: WindowFilter, sort: Sort, page: Page) {
-    const where = and(approvedBillsOnly(), billNotReversed(), ...(f.dateFrom ? [gte(billsTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(billsTable.date, f.dateTo)] : []))!;
+    const where = and(approvedBillsOnly(), billNotReversed(), ...(f.dateFrom ? [gte(billsTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(billsTable.date, f.dateTo)] : []),
+      ...(f.isOpening != null ? [eq(billsTable.isOpening, f.isOpening)] : []))!;
     const base = db
       .select({
         documentId: billsTable.id, documentNumber: billsTable.billNumber, supplierReference: billsTable.vendorReference, documentType: billsTable.documentType,

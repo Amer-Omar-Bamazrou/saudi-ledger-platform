@@ -45,7 +45,7 @@ const CLASS_WORDS: Record<string, [string, string]> = {
 };
 const SELECT = "w-full mt-1 h-8 text-sm rounded-md border border-input bg-background px-3 py-1";
 
-interface RunParams { columns?: string; date_from: string; date_to: string; sort?: string; group?: string; limit: number; offset: number; account_id?: number; source_type?: string }
+interface RunParams { columns?: string; date_from: string; date_to: string; sort?: string; group?: string; limit: number; offset: number; account_id?: number; source_type?: string; is_opening?: boolean }
 interface RowsResult { data?: { columns: ReportDatasetColumn[]; rows: object[]; total: number; withheld: ReportDatasetWithheld[]; groupedBy?: string | null; groups?: ReportDatasetGroup[] | null; grandTotal?: ReportDatasetTotals | null }; isLoading: boolean; error: unknown }
 /** Each dataset's rows through its own generated hook, and its export route as a literal path. */
 const RUNNERS: Record<string, { useRows: (p: RunParams) => RowsResult; exportPath: string }> = {
@@ -112,6 +112,8 @@ export default function ReportBuilder() {
     ...(d.groupBy ? { group: d.groupBy } : {}),
     ...(d.filters.account_id ? { account_id: Number(d.filters.account_id) } : {}),
     ...(d.filters.source_type ? { source_type: d.filters.source_type } : {}),
+    // 19B GAP A: a yes/no filter is sent only when chosen; "any" sends nothing (both, the default)
+    ...(d.filters.is_opening ? { is_opening: d.filters.is_opening === "true" } : {}),
   });
   const run = () => { if (draft && window) { setApplied({ dataset: draft.dataset, params: paramsOf(draft, window) }); setOffset(0); } };
   // a saved report opens already run: what was saved is what is shown
@@ -229,6 +231,20 @@ export default function ReportBuilder() {
           )}
           {otherFilters.map((f) => {
             const col = ds.columns.find((c) => c.key === f.column);
+            const setFilter = (value: string) => { const next = { ...draft.filters }; if (value) next[f.param] = value; else delete next[f.param]; set({ filters: next }); };
+            // 19B GAP A: a yes/no column is chosen, never typed — "any" (both, the default), yes, or no
+            if (col?.kind === "bool") {
+              return (
+                <div key={f.param}>
+                  <Label className="text-xs text-muted-foreground" htmlFor={`builder-filter-${f.param}`}>{label(col)}</Label>
+                  <select id={`builder-filter-${f.param}`} className={SELECT} value={draft.filters[f.param] ?? ""} data-testid={`builder-filter-${f.param}`} onChange={(e) => setFilter(e.target.value)}>
+                    <option value="">{t("Any", "الكل")}</option>
+                    <option value="true">{t("Yes", "نعم")}</option>
+                    <option value="false">{t("No", "لا")}</option>
+                  </select>
+                </div>
+              );
+            }
             return (
               <div key={f.param}>
                 <Label className="text-xs text-muted-foreground" htmlFor={`builder-filter-${f.param}`}>{t("Only where", "فقط حيث")} {col ? label(col) : f.column}</Label>

@@ -13,6 +13,10 @@ export type RunJournalLinesDatasetParams = {
 columns?: string;
 date_from?: Date;
 date_to?: Date;
+/**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
 account_id?: number;
 source_type?: string;
 /**

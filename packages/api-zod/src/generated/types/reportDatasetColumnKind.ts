@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * bool — a yes/no value, shown and grouped as yes/no
+ */
 export type ReportDatasetColumnKind = typeof ReportDatasetColumnKind[keyof typeof ReportDatasetColumnKind];
 
 
@@ -14,4 +17,5 @@ export const ReportDatasetColumnKind = {
   money: 'money',
   date: 'date',
   int: 'int',
+  bool: 'bool',
 } as const;

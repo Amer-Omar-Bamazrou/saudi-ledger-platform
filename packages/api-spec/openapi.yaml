@@ -3730,6 +3730,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: account_id, in: query, schema: { type: integer } }
         - { name: source_type, in: query, schema: { type: string } }
         - { name: sort, in: query, schema: { type: string }, description: "A column key; a leading '-' sorts descending (default: date, then entry number)." }
@@ -3767,6 +3768,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: account_id, in: query, schema: { type: integer } }
         - { name: source_type, in: query, schema: { type: string } }
         - { name: sort, in: query, schema: { type: string }, description: "A column key; a leading '-' sorts descending (default: date, then entry number)." }
@@ -3807,6 +3809,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
@@ -3842,6 +3845,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: lang, in: query, schema: { type: string, enum: [en, ar] } }
@@ -3880,6 +3884,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
@@ -3915,6 +3920,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: is_opening, in: query, schema: { type: boolean }, description: "19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: lang, in: query, schema: { type: string, enum: [en, ar] } }
@@ -9463,7 +9469,7 @@ components:
         key: { type: string }
         label: { type: string }
         labelAr: { type: string }
-        kind: { type: string, enum: [text, money, date, int] }
+        kind: { type: string, enum: [text, money, date, int, bool], description: "bool — a yes/no value, shown and grouped as yes/no" }
         class: { type: string, description: "The column's field class, from the class table (standard, bank_narrative, …)" }
         level: { type: string, enum: [read, last4, none] }
         conditional: { type: string, nullable: true, description: "When the class applies only to some rows: which (e.g. a line built from a bank line)" }
@@ -9570,6 +9576,7 @@ components:
         entryNumber: { type: string }
         status: { type: string }
         sourceType: { type: string, nullable: true }
+        isOpening: { type: boolean, description: "19B — the entry is the migration's: its opening journal, that journal's reversal, or a correction of a migrated amount (whatever its date)" }
         reference: { type: string, nullable: true }
         accountId: { type: integer, nullable: true }
         accountCode: { type: string, nullable: true }

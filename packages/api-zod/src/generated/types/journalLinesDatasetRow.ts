@@ -17,6 +17,8 @@ export interface JournalLinesDatasetRow {
   entryNumber?: string;
   status?: string;
   sourceType?: string | null;
+  /** 19B — the entry is the migration's: its opening journal, that journal's reversal, or a correction of a migrated amount (whatever its date) */
+  isOpening?: boolean;
   reference?: string | null;
   accountId?: number | null;
   accountCode?: string | null;

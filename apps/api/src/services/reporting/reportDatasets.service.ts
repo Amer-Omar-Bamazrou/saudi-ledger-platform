@@ -35,6 +35,15 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const badRequest = (error: string, errorAr: string) => new BusinessRuleError(400, { code: "report_bad_filter", error, errorAr });
 
+/** A yes/no filter's value when the dataset declares it and the request sets it: "true" or "false", refused otherwise. */
+function yesNo(ds: DatasetDef, q: Query, param: string): boolean | undefined {
+  const v = q[param];
+  if (!(param in ds.filters) || v == null || v === "") return undefined;
+  if (v === "true") return true;
+  if (v === "false") return false;
+  throw badRequest(`${param} must be true or false.`, `يجب أن يكون ${param} إما true أو false.`);
+}
+
 /** A request's columns, filters, grouping and sort — each a USE of a column — and the query those filters make. */
 export function parseRequest(ds: DatasetDef, q: Query, paged: boolean) {
   const list = (v: string | undefined) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -56,6 +65,10 @@ export function parseRequest(ds: DatasetDef, q: Query, paged: boolean) {
     filter.accountId = n;
   }
   if (q.source_type) filter.sourceType = q.source_type;
+  // 19B GAP A — a yes/no filter the dataset declares: exactly "true" or "false", never read loosely (a malformed value
+  // is not "false", which would drop rows the reader did not ask to drop)
+  const isOpening = yesNo(ds, q, "is_opening");
+  if (isOpening != null) filter.isOpening = isOpening;
   const sort = sortRaw ? { key: sortRaw.replace(/^-/, "") as JournalLinesSortKey, desc: sortRaw.startsWith("-") } : null;
   let page: { limit: number; offset: number } | null = null;
   if (paged) {
@@ -343,6 +356,8 @@ export function buildDatasetDocument(ds: DatasetDef, d: Allowed, groupKey: strin
     // 19.17: in Arabic a coded key reads as its label, a name as its Arabic name, and the label beside a key in Arabic
     const groupName = (key: string | null, label: string | null, labelAr: string | null) => {
       if (key === null) return lang === "ar" ? "بدون قيمة" : "(none)";
+      // a yes/no column's group is named in the words its cells use (displayValue), never "true"/"false"
+      if (column.kind === "bool") return displayValue(column, { [column.key]: key === "true" }, lang) as string;
       if (lang !== "ar") return label ? `${key} — ${label}` : key;
       if (column.nameAr) return labelAr ?? key;
       const k = column.valuesAr?.[key] ?? key;

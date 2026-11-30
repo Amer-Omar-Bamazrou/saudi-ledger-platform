@@ -31,6 +31,16 @@ describe("groupText", () => {
     expect(groupText(col("categoryName", { nameAr: "categoryNameAr" }), { key: "Office rent", label: null, labelAr: "إيجار المكتب" }, "ar")).toEqual({ key: "إيجار المكتب", label: null });
     expect(groupText(col("accountId"), { key: null, label: null }, "ar")).toEqual({ key: null, label: null });
   });
+
+  it("🔴 19B GAP A — a yes/no column's group is named yes/no in the reader's language, never true/false", () => {
+    const opening = col("isOpening", { kind: "bool" });
+    expect(groupText(opening, { key: "true", label: null }, "en")).toEqual({ key: "yes", label: null });
+    expect(groupText(opening, { key: "false", label: null }, "en")).toEqual({ key: "no", label: null });
+    expect(groupText(opening, { key: "true", label: null }, "ar")).toEqual({ key: "نعم", label: null });
+    expect(groupText(opening, { key: "false", label: null }, "ar")).toEqual({ key: "لا", label: null });
+    // a text column whose value happens to read "true" is shown as stored
+    expect(groupText(col("reference"), { key: "true", label: null }, "en")).toEqual({ key: "true", label: null });
+  });
 });
 
 describe("shownColumns", () => {

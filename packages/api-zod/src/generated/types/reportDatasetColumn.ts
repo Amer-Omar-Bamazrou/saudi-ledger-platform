@@ -16,6 +16,7 @@ export interface ReportDatasetColumn {
   key: string;
   label: string;
   labelAr: string;
+  /** bool — a yes/no value, shown and grouped as yes/no */
   kind: ReportDatasetColumnKind;
   /** The column's field class, from the class table (standard, bank_narrative, …) */
   class: string;
