@@ -208,7 +208,11 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     await filter.selectOption("");
     await en.page.getByTestId("builder-group").selectOption("isOpening");
     expect((await runWith(en.page)).get("group")).toBe("isOpening");
-    expect(await groupLines(en.page)).toEqual([["no", "3", "SAR 1,648.56"], ["Total", "3", "SAR 1,648.56"]]);
+    // every column is shown (none chosen), so all three totals: signed subtotal, signed VAT, signed total
+    expect(await groupLines(en.page)).toEqual([
+      ["no", "3", "SAR 1,433.53", "SAR 215.03", "SAR 1,648.56"],
+      ["Total", "3", "SAR 1,433.53", "SAR 215.03", "SAR 1,648.56"],
+    ]);
     await en.close();
 
     const ar = await pageAs(browser, "viewer", "/reports/builder", "ar", PHONE);
@@ -217,7 +221,10 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     expect(await ar.page.getByTestId("builder-filter-is_opening").locator("option").allTextContents()).toEqual(["الكل", "نعم", "لا"]);
     await ar.page.getByTestId("builder-group").selectOption("isOpening");
     await runWith(ar.page);
-    expect(await groupLines(ar.page)).toEqual([["لا", "3", "1,648.56 ر.س"], ["الإجمالي", "3", "1,648.56 ر.س"]]);
+    expect(await groupLines(ar.page)).toEqual([
+      ["لا", "3", "1,433.53 ر.س", "215.03 ر.س", "1,648.56 ر.س"],
+      ["الإجمالي", "3", "1,433.53 ر.س", "215.03 ر.س", "1,648.56 ر.س"],
+    ]);
     await fitsAtPhoneWidth(ar.page, "the report grouped by its opening marker");
     await ar.close();
   });
