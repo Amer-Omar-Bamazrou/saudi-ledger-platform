@@ -15,9 +15,10 @@ import {
   journalEntriesTable,
   journalEntryLinesTable,
   customersTable,
-  vendorsTable, billPrepaymentsTable, assetCategoriesTable } from "@workspace/db";
+  vendorsTable, billPrepaymentsTable, assetCategoriesTable, type JournalOpeningSource } from "@workspace/db";
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { companyScoped } from "./companyScope";
+import { isOpeningEntrySql } from "./openingEntry";
 import { invoiceNotReversed, billNotReversed } from "./openingReversal";
 import { invoiceNotSuperseded } from "./invoiceSuperseded";
 import { billOutstandingSql } from "./billPosition";
@@ -46,8 +47,16 @@ export const JE_IN_BOOKS = ["posted", "reversed"];
  * `companyScope.ts` and `docs/history/erpnext-comparison-2026-09-03.md` §1).
  */
 const inBooks = () => and(inArray(journalEntriesTable.status, JE_IN_BOOKS), companyScoped(journalEntriesTable.companyId))!;
-/** D14-03 — a Batch 1C migration opening entry (or its whole-batch reversal): never a cash flow. */
-const isOpeningSourceEntry = () => sql`coalesce(${journalEntriesTable.source}, '') in ('opening', 'opening_reversal')`;
+/**
+ * D14-03 — a Batch 1C migration entry: its opening journal, that journal's whole-batch reversal, or (amended
+ * 2026-11-30) a correction of a migrated amount — the ONE shared set (`JOURNAL_OPENING_SOURCES`), never a copy. Never a
+ * cash flow. A correction is opening because its other side is OPENING retained earnings (the accountant's answer (5),
+ * Batch 1C pack §17; IAS 8.42) — DATE-BOUNDED: like every line, it is read only up to a report's `to`, so a report
+ * ending before its date is unchanged (ERPNext includes opening entries whatever their date; not copied).
+ */
+const isOpeningSourceEntry = () => isOpeningEntrySql();
+/** The one opening source the statement of changes in equity shows on its own line (IAS 1.106(b)). */
+const OPENING_CORRECTION: JournalOpeningSource = "opening_correction";
 /**
  * D14-03, refined (accounting review, 2026-10-01): of a migration opening entry, only the
  * BALANCE-SHEET lines are an opening balance. Its INCOME and EXPENSE lines are the previous
@@ -246,6 +255,22 @@ export const reportsRepository = {
    * buckets — a year's movement booked on one day would read as that month's — and show them as
    * one amount on its date, never apportioned (accounting review M2, 2026-10-01).
    */
+  /**
+   * The statement of changes in equity's own line (IAS 1.106(b)): what corrections of migrated amounts DATED IN
+   * [from, to] did to equity (credit-positive — a receivable corrected down is negative). A correction is OPENING
+   * (D14-03, amended 2026-11-30), so the opening figure already holds it; the statement shows it apart from the opening
+   * instead of merged into it. Equity lines only (its other side is AR or AP).
+   */
+  openingCorrectionEquity(from: string, to: string) {
+    return db
+      .select({ amount: sql<string>`coalesce(sum(${journalEntryLinesTable.creditAmount} - ${journalEntryLinesTable.debitAmount}), 0)::text` })
+      .from(journalEntryLinesTable)
+      .innerJoin(journalEntriesTable, eq(journalEntryLinesTable.journalEntryId, journalEntriesTable.id))
+      .innerJoin(categoriesTable, eq(categoriesTable.id, journalEntryLinesTable.accountId))
+      .where(and(inBooks(), eq(journalEntriesTable.source, OPENING_CORRECTION), eq(categoriesTable.type, "equity"),
+        gte(journalEntriesTable.date, from), lte(journalEntriesTable.date, to)));
+  },
+
   openingSourceMovements(from: string, to: string, opts: { accountIds?: number[] } = {}) {
     const conds: any[] = [inBooks(), isOpeningSourceEntry(), gte(journalEntriesTable.date, from), lte(journalEntriesTable.date, to)];
     if (opts.accountIds) conds.push(opts.accountIds.length > 0 ? inArray(journalEntryLinesTable.accountId, opts.accountIds) : sql`false`);

@@ -813,17 +813,24 @@ export const reportsService = {
     }
     const netIncomeH = revenueH - expensesH;
     const closingH = openingH + netIncomeH + contributionsH - withdrawalsH;
-    const openingEquity = fromHalalas(openingH);
+    // D14-03 amended (2026-11-30): a correction of a migrated amount dated in the window is OPENING — `openingH` holds
+    // it — and is shown on its own line (IAS 1.106(b)), apart from the position as migrated; the closing is unchanged.
+    const [corr] = await reportsRepository.openingCorrectionEquity(from ?? "0001-01-01", to ?? "9999-12-31");
+    const correctionsH = toHalalas(corr?.amount);
+    const openingEquity = fromHalalas(openingH - correctionsH);
+    const openingCorrections = fromHalalas(correctionsH);
     const netIncome = fromHalalas(netIncomeH);
     const closingEquity = fromHalalas(closingH);
     return {
       period: { from: from ?? "all", to: to ?? "all" },
-      openingEquity, netIncome, contributions: fromHalalas(contributionsH), withdrawals: fromHalalas(withdrawalsH), closingEquity,
+      openingEquity, openingCorrections, netIncome, contributions: fromHalalas(contributionsH), withdrawals: fromHalalas(withdrawalsH), closingEquity,
       // `key` is the contract; `label` is the English fallback. The page
       // translates by key — it used to match SUBSTRINGS of the English label
       // (D's English-coupling count, instance 6; closed 2026-09-15).
       breakdown: [
         { key: "openingEquity", label: "Opening Equity", amount: openingEquity },
+        // the D14-03 computed-row precedent: present only when there is one (an empty line is not printed)
+        ...(correctionsH !== 0 ? [{ key: "openingCorrections", label: "Correction of migrated opening balances", amount: openingCorrections }] : []),
         { key: "netIncome", label: "Net Income / (Loss)", amount: netIncome },
         { key: "contributions", label: "Capital Contributions", amount: fromHalalas(contributionsH) },
         { key: "withdrawals", label: "Withdrawals / Drawings", amount: fromHalalas(-withdrawalsH) },
