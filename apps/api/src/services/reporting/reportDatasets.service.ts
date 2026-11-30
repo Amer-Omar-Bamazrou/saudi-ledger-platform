@@ -69,6 +69,9 @@ export function parseRequest(ds: DatasetDef, q: Query, paged: boolean) {
   // is not "false", which would drop rows the reader did not ask to drop)
   const isOpening = yesNo(ds, q, "is_opening");
   if (isOpening != null) filter.isOpening = isOpening;
+  // 19B GAP C — the same, for whether a bank line counts in the income, expense and VAT figures
+  const counts = yesNo(ds, q, "counts_in_aggregates");
+  if (counts != null) filter.countsInAggregates = counts;
   const sort = sortRaw ? { key: sortRaw.replace(/^-/, "") as JournalLinesSortKey, desc: sortRaw.startsWith("-") } : null;
   let page: { limit: number; offset: number } | null = null;
   if (paged) {
@@ -292,7 +295,9 @@ export const reportDatasetsService = {
       const filters = Object.entries(ds.filters).map(([param, column]) => ({ param, column }));
       // a grouping this role could not read is not offered (decide() would refuse it by name)
       const groupBy = run.columns.filter((c) => c.column.groupable && c.level === "read").map((c) => c.column.key);
-      return [{ name: ds.name, title: ds.title, titleAr: ds.titleAr, acts, columns: run.columns.map(columnOut), filters, groupBy, totals: [...ds.totals], grandTotal: ds.grandTotal, caveat: ds.caveat?.label ?? null, caveatAr: ds.caveat?.labelAr ?? null }];
+      return [{ name: ds.name, title: ds.title, titleAr: ds.titleAr, acts, columns: run.columns.map(columnOut), filters, groupBy, totals: [...ds.totals], grandTotal: ds.grandTotal, caveat: ds.caveat?.label ?? null, caveatAr: ds.caveat?.labelAr ?? null,
+        // 19B GAP C: what the grand total is, where "Total" alone would mislead; null where it would not
+        grandTotalLabel: ds.grandTotalLabel?.label ?? null, grandTotalLabelAr: ds.grandTotalLabel?.labelAr ?? null }];
     });
     return { items };
   },
@@ -369,7 +374,9 @@ export function buildDatasetDocument(ds: DatasetDef, d: Allowed, groupKey: strin
       for (const row of ordered) if (groupKeyOf(column, row) === grp.key) fileRows.push(fileRow(row));
       fileRows.push(totalRow("subtotal", `${lang === "ar" ? "المجموع الفرعي" : "Subtotal"}: ${groupName(grp.key, grp.label, grp.labelAr)} (${grp.count})`, grp.totals));
     }
-    if (g.grandTotal) fileRows.push(totalRow("total", `${lang === "ar" ? "الإجمالي" : "Total"} (${g.grandTotal.count})`, g.grandTotal.totals));
+    // 19B GAP C: the grand total named for what it is where the dataset says so ("Bank movement, …"), else "Total"
+    const grandWords = ds.grandTotalLabel ? (lang === "ar" ? ds.grandTotalLabel.labelAr : ds.grandTotalLabel.label) : lang === "ar" ? "الإجمالي" : "Total";
+    if (g.grandTotal) fileRows.push(totalRow("total", `${grandWords} (${g.grandTotal.count})`, g.grandTotal.totals));
     notes.push({ en: `Grouped by ${column.label}${column.groupAs === "month" ? " (month)" : ""}.`, ar: `مجمَّع حسب ${column.labelAr}${column.groupAs === "month" ? " (الشهر)" : ""}.` });
     if (!g.grandTotal) notes.push({
       en: "This report has no grand total: a total over all its rows would not be a figure of the books.",

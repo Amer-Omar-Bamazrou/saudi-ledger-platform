@@ -45,7 +45,7 @@ const CLASS_WORDS: Record<string, [string, string]> = {
 };
 const SELECT = "w-full mt-1 h-8 text-sm rounded-md border border-input bg-background px-3 py-1";
 
-interface RunParams { columns?: string; date_from: string; date_to: string; sort?: string; group?: string; limit: number; offset: number; account_id?: number; source_type?: string; is_opening?: boolean }
+interface RunParams { columns?: string; date_from: string; date_to: string; sort?: string; group?: string; limit: number; offset: number; account_id?: number; source_type?: string; is_opening?: boolean; counts_in_aggregates?: boolean }
 interface RowsResult { data?: { columns: ReportDatasetColumn[]; rows: object[]; total: number; withheld: ReportDatasetWithheld[]; groupedBy?: string | null; groups?: ReportDatasetGroup[] | null; grandTotal?: ReportDatasetTotals | null }; isLoading: boolean; error: unknown }
 /** Each dataset's rows through its own generated hook, and its export route as a literal path. */
 const RUNNERS: Record<string, { useRows: (p: RunParams) => RowsResult; exportPath: string }> = {
@@ -114,6 +114,7 @@ export default function ReportBuilder() {
     ...(d.filters.source_type ? { source_type: d.filters.source_type } : {}),
     // 19B GAP A: a yes/no filter is sent only when chosen; "any" sends nothing (both, the default)
     ...(d.filters.is_opening ? { is_opening: d.filters.is_opening === "true" } : {}),
+    ...(d.filters.counts_in_aggregates ? { counts_in_aggregates: d.filters.counts_in_aggregates === "true" } : {}),
   });
   const run = () => { if (draft && window) { setApplied({ dataset: draft.dataset, params: paramsOf(draft, window) }); setOffset(0); } };
   // a saved report opens already run: what was saved is what is shown
@@ -350,12 +351,13 @@ export default function ReportBuilder() {
         </Card>
       )}
 
-      {applied && <Results key={`${applied.dataset}:${JSON.stringify(applied.params)}:${offset}`} applied={applied} offset={offset} setOffset={setOffset} needs={needs} names={ds.columns} />}
+      {applied && <Results key={`${applied.dataset}:${JSON.stringify(applied.params)}:${offset}`} applied={applied} offset={offset} setOffset={setOffset} needs={needs} names={ds.columns}
+        grandLabel={ds.grandTotalLabel ? { en: ds.grandTotalLabel, ar: ds.grandTotalLabelAr ?? ds.grandTotalLabel } : null} />}
     </div>
   );
 }
 
-function Results({ applied, offset, setOffset, needs, names }: { applied: { dataset: string; params: Omit<RunParams, "limit" | "offset"> }; offset: number; setOffset: (n: number) => void; needs: (c: ReportDatasetColumn) => string; names: ReportDatasetColumn[] }) {
+function Results({ applied, offset, setOffset, needs, names, grandLabel }: { applied: { dataset: string; params: Omit<RunParams, "limit" | "offset"> }; offset: number; setOffset: (n: number) => void; needs: (c: ReportDatasetColumn) => string; names: ReportDatasetColumn[]; grandLabel: { en: string; ar: string } | null }) {
   const { t, lang } = useLanguage();
   const { data, isLoading, error } = RUNNERS[applied.dataset]!.useRows({ ...applied.params, limit: PAGE, offset });
   const refusal = (error as { data?: { error?: string; errorAr?: string } } | null)?.data;
@@ -380,7 +382,7 @@ function Results({ applied, offset, setOffset, needs, names }: { applied: { data
         ) : data ? (
           <>
             {data.withheld.length > 0 && <p className="text-xs text-muted-foreground pb-2" data-testid="builder-withheld-note">{t("Some values are withheld for your role; each is marked where it would be.", "بعض القيم محجوبة لدورك، وكل منها مُعلَّم في مكانه.")}</p>}
-            {data.groupedBy && data.groups && <GroupTotals groupedBy={data.groupedBy} groups={data.groups} grandTotal={data.grandTotal} columns={data.columns} withheld={data.withheld} names={names} testId="builder-groups" />}
+            {data.groupedBy && data.groups && <GroupTotals groupedBy={data.groupedBy} groups={data.groups} grandTotal={data.grandTotal} columns={data.columns} withheld={data.withheld} names={names} grandLabel={grandLabel} testId="builder-groups" />}
             <table className="w-full text-sm" data-testid="builder-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">

@@ -27,4 +27,7 @@ export interface ReportDatasetSummary {
   /** A known limitation of what this dataset shows, to be shown to its reader; null when there is none */
   caveat: string | null;
   caveatAr: string | null;
+  /** 19B — what the grand total is, shown on its line where "Total" alone would mislead (cash movements: every bank line, reviewed or not); null when the line reads "Total" */
+  grandTotalLabel: string | null;
+  grandTotalLabelAr: string | null;
 }

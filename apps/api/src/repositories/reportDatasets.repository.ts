@@ -17,9 +17,9 @@ import { isOpeningEntrySql } from "./openingEntry";
 
 /**
  * A dataset request's filters. `isOpening` (19B GAP A): only the opening rows (true) or only the others (false); absent,
- * both — the default, so no figure moves unless the reader asks.
+ * both — the default, so no figure moves unless the reader asks. `countsInAggregates` (GAP C): the same, for a bank line.
  */
-export interface JournalLinesFilter { dateFrom?: string; dateTo?: string; accountId?: number; sourceType?: string; isOpening?: boolean }
+export interface JournalLinesFilter { dateFrom?: string; dateTo?: string; accountId?: number; sourceType?: string; isOpening?: boolean; countsInAggregates?: boolean }
 export type JournalLinesSortKey = "date" | "entryNumber" | "accountCode" | "debit" | "credit";
 
 export interface JournalLineRow {
@@ -100,7 +100,9 @@ export const reportDatasetsRepository = {
 };
 
 // ── 19B S5 — the document and cash datasets' reads ───────────────────────────────────────────────────────────────
-export interface WindowFilter { dateFrom?: string; dateTo?: string; isOpening?: boolean }
+export interface WindowFilter { dateFrom?: string; dateTo?: string; isOpening?: boolean; countsInAggregates?: boolean }
+/** Whether a bank line counts in the income, expense and VAT figures — taxVisible's own two predicates, never NULL. */
+const countsInAggregatesSql = () => sql<boolean>`coalesce((${acceptedOnly()} AND ${operatingOnly()}), false)`;
 type Sort = { key: string; desc: boolean } | null;
 type Page = { limit: number; offset: number } | null;
 const n2 = (v: unknown) => Number(v ?? 0);
@@ -166,7 +168,9 @@ export const documentDatasetsRepository = {
 
   /** The bank's lines in this company; `countsInAggregates` is taxVisible's own two predicates (accepted AND operating). */
   async cashMovements(f: WindowFilter, sort: Sort, page: Page) {
-    const where = and(companyScoped(transactionsTable.companyId), ...(f.dateFrom ? [gte(transactionsTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(transactionsTable.date, f.dateTo)] : []))!;
+    const where = and(companyScoped(transactionsTable.companyId), ...(f.dateFrom ? [gte(transactionsTable.date, f.dateFrom)] : []), ...(f.dateTo ? [lte(transactionsTable.date, f.dateTo)] : []),
+      // 19B GAP C: only the lines that count (true), or only those that do not (false); absent, every line
+      ...(f.countsInAggregates != null ? [sql`${countsInAggregatesSql()} = ${f.countsInAggregates}`] : []))!;
     const base = db
       .select({
         transactionId: transactionsTable.id, date: transactionsTable.date, description: transactionsTable.description, type: transactionsTable.type,
@@ -174,7 +178,7 @@ export const documentDatasetsRepository = {
         bankAccountId: transactionsTable.bankAccountId, categoryId: transactionsTable.categoryId, categoryName: categoriesTable.name,
         // 19.17: the account's own Arabic name, for an Arabic reader
         categoryNameAr: categoriesTable.nameAr,
-        countsInAggregates: sql<boolean>`(${acceptedOnly()} AND ${operatingOnly()})`,
+        countsInAggregates: countsInAggregatesSql(),
       })
       .from(transactionsTable)
       .leftJoin(categoriesTable, eq(categoriesTable.id, transactionsTable.categoryId))

@@ -3959,6 +3959,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: counts_in_aggregates, in: query, schema: { type: boolean }, description: "19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
@@ -3994,6 +3995,7 @@ paths:
         - { name: columns, in: query, schema: { type: string }, description: "Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld." }
         - { name: date_from, in: query, schema: { type: string, format: date } }
         - { name: date_to, in: query, schema: { type: string, format: date } }
+        - { name: counts_in_aggregates, in: query, schema: { type: boolean }, description: "19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter." }
         - { name: sort, in: query, schema: { type: string }, description: "A sortable column key; a leading '-' sorts descending (default: date)." }
         - { name: group, in: query, schema: { type: string }, description: "19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group's subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise." }
         - { name: lang, in: query, schema: { type: string, enum: [en, ar] } }
@@ -9490,7 +9492,7 @@ components:
         labelAr: { type: string }
     ReportDatasetSummary:
       type: object
-      required: [name, title, titleAr, acts, columns, filters, groupBy, totals, grandTotal, caveat, caveatAr]
+      required: [name, title, titleAr, acts, columns, filters, groupBy, totals, grandTotal, caveat, caveatAr, grandTotalLabel, grandTotalLabelAr]
       properties:
         name: { type: string }
         title: { type: string }
@@ -9503,6 +9505,8 @@ components:
         grandTotal: { type: boolean, description: "Whether a grouped report of this dataset has a grand total" }
         caveat: { type: string, nullable: true, description: "A known limitation of what this dataset shows, to be shown to its reader; null when there is none" }
         caveatAr: { type: string, nullable: true }
+        grandTotalLabel: { type: string, nullable: true, description: "19B — what the grand total is, shown on its line where \"Total\" alone would mislead (cash movements: every bank line, reviewed or not); null when the line reads \"Total\"" }
+        grandTotalLabelAr: { type: string, nullable: true }
     ReportDatasetFilter:
       type: object
       required: [param, column]

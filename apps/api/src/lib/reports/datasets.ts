@@ -137,9 +137,15 @@ export interface DatasetDef {
    * its files). It names an open finding and leaves in the commit that closes it.
    */
   caveat?: { label: string; labelAr: string };
+  /**
+   * 19B GAP C — what the grand total IS, where "Total" alone would let a reader take it for something it is not (cash
+   * movements: every bank line, reviewed or not, transfers included — not an income, expense or VAT figure). Shown on
+   * the grand-total line of the screen and of every file; absent, the line reads "Total".
+   */
+  grandTotalLabel?: { label: string; labelAr: string };
 }
 
-const text = (key: string, label: string, labelAr: string, opts: Partial<DatasetColumn> = {}): DatasetColumn =>
+const text =(key: string, label: string, labelAr: string, opts: Partial<DatasetColumn> = {}): DatasetColumn =>
   ({ key, label, labelAr, kind: "text", filterable: false, sortable: false, ...opts });
 
 /**
@@ -296,11 +302,16 @@ export const CASH_MOVEMENTS: DatasetDef = {
     text("categoryName", "Account", "الحساب", { groupable: true, nameAr: "categoryNameAr" }),
     // 19.17: the account's own Arabic name (categories.name_ar), as on journal lines
     text("categoryNameAr", "Account (Arabic)", "الحساب بالعربية"),
-    text("countsInAggregates", "Counts in income, expense and VAT figures", "يدخل في أرقام الإيراد والمصروف والضريبة"),
+    // 19B GAP C: filterable (counts_in_aggregates=true|false) and groupable — "yes" is exactly the lines the income,
+    // expense and VAT figures count
+    text("countsInAggregates", "Counts in income, expense and VAT figures", "يدخل في أرقام الإيراد والمصروف والضريبة", { kind: "bool", filterable: true, groupable: true }),
   ],
-  filters: DOC_FILTERS,
+  filters: { ...DOC_FILTERS, counts_in_aggregates: "countsInAggregates" },
   totals: ["signedAmount"],
   grandTotal: true,
+  // 🔴 19B GAP C: unfiltered, the grand total is every bank line — reviewed or not, transfers included — so it is named
+  // as the bank's movement, never as a figure of the books ("حركة البنك" is the Analytics term for the same thing)
+  grandTotalLabel: { label: "Bank movement, including lines not yet reviewed", labelAr: "حركة البنك، بما فيها البنود غير المراجعة" },
 };
 
 /**
