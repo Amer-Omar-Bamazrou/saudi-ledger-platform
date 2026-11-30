@@ -72,6 +72,35 @@ export const UNSOURCED_JOURNAL_SOURCE_TYPES = ["legacy_unclassified", "demo_seed
 export type UnsourcedJournalSourceType = (typeof UNSOURCED_JOURNAL_SOURCE_TYPES)[number];
 
 /**
+ * 🔴 THE OPENING ENTRIES — ONE DEFINITION (19B report datasets, owner 2026-11-30). The `source` values only the
+ * migration writes: its opening journal, that journal's whole-batch reversal, and an item-level correction of a migrated
+ * amount (Batch 1C pack §16.12, §17.2). A correction is OPENING whatever its date: the accountant's answer (5) puts its
+ * other side in OPENING retained earnings, and ERPNext flags an entry correcting opening balances as opening
+ * (journal_entry.py:149–156). Each of these entries carries its batch's `migration_batch_id` and no other entry does
+ * (checked on every local database, 2026-11-30). tests/s5-report-datasets-opening.test.ts fails if a reader spells the
+ * set out again.
+ */
+export const JOURNAL_OPENING_SOURCES = ["opening", "opening_reversal", "opening_correction"] as const;
+export type JournalOpeningSource = (typeof JOURNAL_OPENING_SOURCES)[number];
+/**
+ * Every value `journal_entries.source` admits — the database CHECK `journal_entries_source_chk` (0107) holds this same
+ * list: the opening set, and `input_vat_event` (Phase 13B-1: an entry the input-VAT ledger posts itself), which is NOT
+ * opening. tests/s5-report-datasets-opening.test.ts fails when the CHECK and this list drift, so a new source value
+ * forces the question "is it opening?" here rather than falling silently outside the set.
+ */
+export const JOURNAL_ENTRY_SOURCES = [...JOURNAL_OPENING_SOURCES, "input_vat_event"] as const;
+/** The `source_type` each opening source is written with (the posting seam writes both, from the same call). */
+export const JOURNAL_OPENING_SOURCE_TYPE: Readonly<Record<JournalOpeningSource, JournalSourceType>> = {
+  opening: "migration_opening",
+  opening_reversal: "migration_reversal",
+  opening_correction: "opening_correction",
+};
+/** Whether an entry is an opening entry — by its `source`, or by the `source_type` that source is written with. */
+export const isOpeningJournalEntry = (e: { source: string | null; sourceType: string | null }): boolean =>
+  (JOURNAL_OPENING_SOURCES as readonly string[]).includes(e.source ?? "") ||
+  (Object.values(JOURNAL_OPENING_SOURCE_TYPE) as readonly string[]).includes(e.sourceType ?? "");
+
+/**
  * 🔴 T1d (SG-11 / G17): the entry-number prefixes the system writes for a
  * document's posting. A user-written entry (manual or recurring) never takes
  * one, in any letter case, nor a reversal's `-REV` suffix — the database CHECK

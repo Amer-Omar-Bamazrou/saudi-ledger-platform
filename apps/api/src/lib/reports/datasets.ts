@@ -11,7 +11,8 @@
 import type { ProtectedFieldClass } from "@workspace/db";
 import { fieldSpec, type RowCondition } from "../fieldClasses/classTable";
 
-export type ColumnKind = "text" | "money" | "date" | "int";
+/** `bool` (19B GAP A): a yes/no value — shown, grouped and filtered as yes/no, never as "true"/"false". */
+export type ColumnKind = "text" | "money" | "date" | "int" | "bool";
 export type DatasetRow = Record<string, unknown>;
 
 export interface DatasetColumn {
@@ -141,6 +142,15 @@ export interface DatasetDef {
 const text = (key: string, label: string, labelAr: string, opts: Partial<DatasetColumn> = {}): DatasetColumn =>
   ({ key, label, labelAr, kind: "text", filterable: false, sortable: false, ...opts });
 
+/**
+ * 🔴 19B GAP A — an OPENING item: one brought in by the migration. Filterable (`is_opening`) and groupable on every
+ * dataset that has it; with no filter the opening rows are IN, so no figure moves unless the reader asks. The label is
+ * the platform's own for an opening record (OpeningRecord.tsx). Basis: ERPNext moves is_opening entries to the trial
+ * balance's opening column (trial_balance.py:425, 754–755), excludes them from gross profit (gross_profit.py:1147) and
+ * keeps them in the sales register (sales_register.py:505) — which is why the reader chooses.
+ */
+const OPENING_COLUMN: DatasetColumn = text("isOpening", "Opening balance", "رصيد افتتاحي", { kind: "bool", filterable: true, groupable: true });
+
 /** Journal lines in the books (posted and reversed entries), in the request's company. A viewer dataset (D3). */
 export const JOURNAL_LINES: DatasetDef = {
   name: "journal_lines",
@@ -153,7 +163,10 @@ export const JOURNAL_LINES: DatasetDef = {
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true }),
     text("entryNumber", "Entry", "رقم القيد", { sortable: true }),
     text("status", "Status", "الحالة", { valuesAr: JOURNAL_STATUS_AR }),
-    text("sourceType", "Source", "المصدر", { filterable: true, valuesAr: JOURNAL_SOURCE_AR }),
+    text("sourceType", "Source", "المصدر", { filterable: true, groupable: true, valuesAr: JOURNAL_SOURCE_AR }),
+    // 19B GAP A (owner, 2026-11-30): the entry is one of the migration's — its opening journal, that journal's reversal,
+    // or a correction of a migrated amount, whatever its date (one shared set: JOURNAL_OPENING_SOURCES)
+    OPENING_COLUMN,
     // review follow-up (2026-11-24): where the line text came from — the bank's own text on a bank line or unknown origin
     text("textOrigin", "Text origin", "مصدر النص"),
     text("reference", "Reference", "المرجع"),
@@ -168,7 +181,7 @@ export const JOURNAL_LINES: DatasetDef = {
     text("debit", "Debit", "مدين", { kind: "money", sortable: true }),
     text("credit", "Credit", "دائن", { kind: "money", sortable: true }),
   ],
-  filters: { date_from: "date", date_to: "date", account_id: "accountId", source_type: "sourceType" },
+  filters: { date_from: "date", date_to: "date", account_id: "accountId", source_type: "sourceType", is_opening: "isOpening" },
   totals: ["debit", "credit"],
   // 🔴 no cross-entry money total: an entry's debits equal its credits, so a total over the rows is twice the turnover
   grandTotal: false,
@@ -207,9 +220,9 @@ export const SALES_DOCUMENTS: DatasetDef = {
     money("signedVat", "Signed VAT", "الضريبة بالإشارة"),
     money("signedTotal", "Signed total", "الإجمالي بالإشارة"),
     money("paidAmount", "Paid", "المدفوع"),
-    text("isOpening", "Opening item", "بند افتتاحي"),
+    OPENING_COLUMN,
   ],
-  filters: DOC_FILTERS,
+  filters: { ...DOC_FILTERS, is_opening: "isOpening" },
   totals: ["signedSubtotal", "signedVat", "signedTotal"],
   grandTotal: true,
 };
@@ -245,9 +258,9 @@ export const PURCHASE_DOCUMENTS: DatasetDef = {
     money("signedTotal", "Signed total", "الإجمالي بالإشارة"),
     money("outstanding", "Outstanding", "المستحق"),
     text("inputVat", "Input VAT", "ضريبة المدخلات", { valuesAr: INPUT_VAT_AR }),
-    text("isOpening", "Opening item", "بند افتتاحي"),
+    OPENING_COLUMN,
   ],
-  filters: DOC_FILTERS,
+  filters: { ...DOC_FILTERS, is_opening: "isOpening" },
   totals: ["signedSubtotal", "signedVat", "signedTotal", "outstanding"],
   grandTotal: true,
 };

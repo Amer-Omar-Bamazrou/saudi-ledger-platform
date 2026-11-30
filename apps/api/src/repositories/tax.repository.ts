@@ -27,6 +27,7 @@ import {
 } from "@workspace/db";
 import { companyScoped } from "./companyScope";
 import { billNotReversedSql } from "./openingReversal";
+import { openingSourceSql } from "./openingEntry";
 
 /** The company GUC as a uuid — the same typed form as `companyScoped` (index-usable). */
 const CO = sql.raw(`nullif(current_setting('app.current_company_id', true), '')::uuid`);
@@ -289,7 +290,7 @@ export const taxRepository = {
       SELECT coalesce(sum(l.credit_amount - l.debit_amount), 0)::text AS v
         FROM journal_entry_lines l JOIN journal_entries e ON e.id = l.journal_entry_id JOIN categories c ON c.id = l.account_id
        WHERE e.company_id = ${CO} AND c.system_code = 'WHT_PAYABLE' AND e.status IN ('posted', 'reversed')
-         AND e.source IN ('opening', 'opening_reversal', 'opening_correction')`);
+         AND ${openingSourceSql(sql.raw("e.source"))}`);
     return Number(rows[0]?.v ?? 0);
   },
 

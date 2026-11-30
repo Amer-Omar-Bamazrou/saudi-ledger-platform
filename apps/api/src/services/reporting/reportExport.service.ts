@@ -76,7 +76,8 @@ const MAX_ROWS: Record<ExportFormat, number> = { csv: 50_000, pdf: 3_000 };
 
 type Bi = { en: string; ar: string };
 type Cell = string | number | null;
-type ColumnKind = "text" | "money" | "int" | "date";
+// `bool` (19B GAP A): a dataset's yes/no column; its cells arrive already in words (displayValue) and render as text
+type ColumnKind = "text" | "money" | "int" | "date" | "bool";
 /**
  * `subjectTo[i] === false`: column i's protected class does not apply to this row (its class's condition does not
  * hold — a ledger line that did not come from a bank line carries no bank text). Absent: the class applies.

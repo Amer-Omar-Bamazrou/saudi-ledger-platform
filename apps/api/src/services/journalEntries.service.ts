@@ -29,7 +29,7 @@ import { entryTextOriginRepository } from "../repositories/entryTextOrigin";
 import { categoriesRepository } from "../repositories/categories.repository";
 import { customersRepository } from "../repositories/customers.repository";
 import { vendorsRepository } from "../repositories/vendors.repository";
-import { RESERVED_ENTRY_NUMBER_PREFIXES, UNSOURCED_JOURNAL_SOURCE_TYPES, type journalEntriesTable } from "@workspace/db";
+import { RESERVED_ENTRY_NUMBER_PREFIXES, UNSOURCED_JOURNAL_SOURCE_TYPES, isOpeningJournalEntry, type journalEntriesTable } from "@workspace/db";
 import { auditContext } from "../lib/auditContext";
 import { protectedAccountRule } from "@workspace/shared";
 import { companiesRepository } from "../repositories/companies.repository";
@@ -603,8 +603,7 @@ export const journalEntriesService = {
       });
     }
     // 🔴 R-10: and a migration's entry by its source column OR its recorded source type.
-    if (original.source === "opening" || original.source === "opening_correction" || original.source === "opening_reversal"
-      || original.sourceType === "migration_opening" || original.sourceType === "migration_reversal" || original.sourceType === "opening_correction") {
+    if (isOpeningJournalEntry(original)) {
       throw new BusinessRuleError(409, {
         code: "journal_migration_owned",
         error: `Entry ${original.entryNumber} belongs to a migration batch. An opening position is withdrawn by reversing its batch in the migration workspace (which marks every row it created), and one item is changed by a dated correction there — never by reversing the journal alone.`,

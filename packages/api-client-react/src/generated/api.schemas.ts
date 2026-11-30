@@ -213,6 +213,8 @@ export interface JournalLinesDatasetRow {
   entryNumber?: string;
   status?: string;
   sourceType?: string | null;
+  /** 19B — the entry is the migration's: its opening journal, that journal's reversal, or a correction of a migrated amount (whatever its date) */
+  isOpening?: boolean;
   reference?: string | null;
   accountId?: number | null;
   accountCode?: string | null;
@@ -397,6 +399,9 @@ export const ReportDeliveryOpenedStatus = {
   expired: 'expired',
 } as const;
 
+/**
+ * bool — a yes/no value, shown and grouped as yes/no
+ */
 export type ReportDatasetColumnKind = typeof ReportDatasetColumnKind[keyof typeof ReportDatasetColumnKind];
 
 
@@ -405,6 +410,7 @@ export const ReportDatasetColumnKind = {
   money: 'money',
   date: 'date',
   int: 'int',
+  bool: 'bool',
 } as const;
 
 export type ReportDatasetColumnLevel = typeof ReportDatasetColumnLevel[keyof typeof ReportDatasetColumnLevel];
@@ -428,6 +434,7 @@ export interface ReportDatasetColumn {
   key: string;
   label: string;
   labelAr: string;
+  /** bool — a yes/no value, shown and grouped as yes/no */
   kind: ReportDatasetColumnKind;
   /** The column's field class, from the class table (standard, bank_narrative, …) */
   class: string;
@@ -15281,6 +15288,10 @@ export type RunJournalLinesDatasetParams = {
 columns?: string;
 date_from?: string;
 date_to?: string;
+/**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
 account_id?: number;
 source_type?: string;
 /**
@@ -15309,6 +15320,10 @@ export type ExportJournalLinesDatasetParams = {
 columns?: string;
 date_from?: string;
 date_to?: string;
+/**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
 account_id?: number;
 source_type?: string;
 /**
@@ -15350,6 +15365,10 @@ columns?: string;
 date_from?: string;
 date_to?: string;
 /**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
+/**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
 sort?: string;
@@ -15375,6 +15394,10 @@ export type ExportSalesDocumentsDatasetParams = {
 columns?: string;
 date_from?: string;
 date_to?: string;
+/**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
 /**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
@@ -15414,6 +15437,10 @@ columns?: string;
 date_from?: string;
 date_to?: string;
 /**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
+/**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
 sort?: string;
@@ -15439,6 +15466,10 @@ export type ExportPurchaseDocumentsDatasetParams = {
 columns?: string;
 date_from?: string;
 date_to?: string;
+/**
+ * 19B — true, only the opening items (brought in by the migration); false, only the others; absent, both (the default). Any other value is refused 400 report_bad_filter.
+ */
+is_opening?: boolean;
 /**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
