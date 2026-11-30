@@ -46,10 +46,10 @@ const EXEMPT: Record<string, string> = {
   "repositories/billPosition.ts": "the definition itself.",
   "repositories/approvalsQueue.repository.ts": "lists DRAFT and SUBMITTED documents with their total as a label; nothing in the queue has been paid or applied, and no figure is summed.",
   "repositories/purchaseOrders.repository.ts": "sums a purchase ORDER's own lines (`row.total` is the PO total); it does not read bills' money.",
+  "services/accounting/supplierCreditNotes.service.ts": "computes a NOTE's own unapplied balance (its total less its live applications) — a different figure from what a bill owes; targets are validated through supplierPayments.service, which uses billPosition.",
   "services/bills.approvable.ts": "POSTS a document's own subtotal/VAT/total at approval — the moment before anything can have been paid or applied.",
   "services/bills.presenter.ts": "renders the stored fields of one row; the outstanding it shows is computed by the repository through billPosition and passed in.",
   "services/accounting/purchaseNotePolicy.ts": "computes the CREDIT-NOTE CEILING (what a bill was charged less what notes have credited) — deliberately not outstanding: a paid bill may still be credited in full (pack §13.4).",
-  "services/accounting/supplierCreditNotes.service.ts": "computes a NOTE's own unapplied balance (its total less its live applications) — a different figure from what a bill owes; targets are validated through supplierPayments.service, which uses billPosition.",
   "services/migrationCommit.service.ts": "checks rows it created in the SAME transaction, at commit, before anything can have been paid or applied (R8 ties them to their opening journal).",
   "services/migrationCorrection.service.ts": "writes a replacement opening row with paidAmount 0 and reads the live row's total to size the correction; it sums nothing.",
   "services/purchaseOrderConversion.service.ts": "reports the converted bill's total as a label beside the PO's.",
@@ -104,6 +104,33 @@ describe("Phase 11 Part 2 — every reader of bill amounts consumes the one defi
       .filter((f) => !IMPORTS_DEFINITION.test(f.text) && !(f.name in EXEMPT))
       .map((f) => f.name);
     expect(missing, `readers of bill amounts that do not consume billPosition (a credit note or a subledger payment would be miscounted):\n  ${missing.join("\n  ")}`).toEqual([]);
+    // 🔴 19B GAP B: the report datasets' purchase documents (outstanding AND the signed open balance) are in the frame,
+    // read through the one definition — a reader the sweep covers by name, not only by count
+    const datasets = readers.find((f) => f.name === "repositories/reportDatasets.repository.ts");
+    expect(datasets, "the report datasets' reader is in the sweep's frame").toBeDefined();
+    expect(IMPORTS_DEFINITION.test(datasets!.text)).toBe(true);
+  });
+
+  /**
+   * 🔴 19B GAP B — WHAT A SUPPLIER CREDIT NOTE STILL HAS TO GIVE is billPosition's too (its total less its live
+   * applications), read by the open balance and by the apply path. No other file restates it: two definitions of one
+   * fact diverge invisibly.
+   */
+  /** A total less the summed applications FROM a note (`supplier_credit_note_id = <the note>.id`): the remainder's shape. */
+  const RESTATES_NOTE_REMAINDER = /total(::numeric)?\s*-\s*coalesce\(\(\s*SELECT\s+sum\(\s*\w+\.amount(::numeric)?\s*\)[\s\S]{0,200}?supplier_credit_note_id\s*=\s*\w+\.id\b/i;
+  it("🔴 no file but billPosition restates a supplier credit note's unapplied remainder (planted positive first)", () => {
+    expect(RESTATES_NOTE_REMAINDER.test(`SELECT (b.total
+              - coalesce((SELECT sum(a.amount) FROM supplier_payment_allocations a
+                           WHERE a.supplier_credit_note_id = b.id
+                             AND NOT EXISTS (SELECT 1 FROM supplier_payment_allocation_reversals r WHERE r.allocation_id = a.id)), 0))::text v`)).toBe(true);
+    // listing a note's applications, or joining a note to its applications per vendor, is not its remainder
+    expect(RESTATES_NOTE_REMAINDER.test("SELECT a.id, a.bill_id, a.amount FROM supplier_payment_allocations a WHERE a.supplier_credit_note_id = ${id} ORDER BY a.id")).toBe(false);
+    expect(RESTATES_NOTE_REMAINDER.test("SELECT n.vendor_id, sum(a.amount::numeric) FROM supplier_payment_allocations a JOIN bills n ON n.id = a.supplier_credit_note_id")).toBe(false);
+    const offenders = readerFiles()
+      .filter((f) => f.name !== "repositories/billPosition.ts")
+      .filter((f) => RESTATES_NOTE_REMAINDER.test(f.text))
+      .map((f) => f.name);
+    expect(offenders, "files computing a supplier credit note's remainder locally — use billPosition").toEqual([]);
   });
 
   it("🔴 no exempt file restates `total − paid_amount` for a bill (planted positive first)", () => {
