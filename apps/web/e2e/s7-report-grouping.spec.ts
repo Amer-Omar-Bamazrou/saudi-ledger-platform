@@ -8,6 +8,9 @@ import { fitsAtPhoneWidth } from "./phoneFit";
  *    customer — a one-invoice customer's subtotal is that invoice — and a total that is their sum; saves and shares it.
  *  - A viewer (Arabic, 390 px) opens the shared report: the same subtotals, in Arabic, fitting the phone; then groups
  *    journal lines by account and is told in words that the report has no grand total.
+ *  - 19B GAP A: the "Opening balance" filter is chosen (any / yes / no), sent as is_opening=true|false and honoured —
+ *    these invoices are ordinary, so "no" keeps all three and "yes" leaves none; grouped by it, the group reads "no" /
+ *    "لا", never "false".
  *
  * (The rules are held by apps/api/src/tests/s7-report-grouping.test.ts.) 🔴 Its OWN tenant, created and removed here.
  * With S7_SHOTS_DIR set, screenshots are written there.
@@ -120,7 +123,8 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     for (const key of ["customerName", "documentNumber", "signedTotal"]) await page.getByTestId(`builder-add-${key}`).click();
     // only what the data offers as a grouping is listed
     const offered = await page.getByTestId("builder-group").locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    expect(offered).toEqual(["", "documentType", "date", "status", "customerName"]);
+    // 19B GAP A: the opening marker is a grouping too (the dataset's last column)
+    expect(offered).toEqual(["", "documentType", "date", "status", "customerName", "isOpening"]);
     await page.getByTestId("builder-group").selectOption("customerName");
     const [response] = await Promise.all([
       page.waitForResponse((r) => new URL(r.url()).pathname === "/api/reports/datasets/sales_documents/rows"),
@@ -173,5 +177,48 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     expect(await page.getByTestId("builder-groups-group").count()).toBeGreaterThan(2);
     await fitsAtPhoneWidth(page, "journal lines grouped by account");
     await close();
+  });
+
+  test("🔴 19B GAP A — the opening filter is chosen, sent and honoured; grouped by it, the group reads in words (English desktop, Arabic 390 px)", async ({ browser }) => {
+    const runWith = async (page: Page) => {
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => new URL(r.url()).pathname === "/api/reports/datasets/sales_documents/rows"),
+        page.getByTestId("builder-run").click(),
+      ]);
+      expect(response.status()).toBe(200);
+      return new URL(response.url()).searchParams;
+    };
+    const en = await pageAs(browser, "accountant", "/reports/builder", "en", DESKTOP);
+    await en.page.getByTestId("builder-dataset").selectOption("sales_documents");
+    const filter = en.page.getByTestId("builder-filter-is_opening");
+    await expect(en.page.locator("label[for=builder-filter-is_opening]")).toHaveText("Opening balance");
+    expect(await filter.locator("option").allTextContents()).toEqual(["Any", "Yes", "No"]);
+    // any: nothing sent, every row (the default — no figure moves unless the reader filters)
+    expect((await runWith(en.page)).has("is_opening")).toBe(false);
+    await expect(en.page.getByTestId("builder-row")).toHaveCount(3);
+    // no: sent as false; these invoices are ordinary, so all three stay
+    await filter.selectOption("false");
+    expect((await runWith(en.page)).get("is_opening")).toBe("false");
+    await expect(en.page.getByTestId("builder-row")).toHaveCount(3);
+    // yes: sent as true; none of them is an opening item
+    await filter.selectOption("true");
+    expect((await runWith(en.page)).get("is_opening")).toBe("true");
+    await expect(en.page.getByTestId("builder-empty")).toBeVisible();
+    // grouped by it: the group is "no", in words
+    await filter.selectOption("");
+    await en.page.getByTestId("builder-group").selectOption("isOpening");
+    expect((await runWith(en.page)).get("group")).toBe("isOpening");
+    expect(await groupLines(en.page)).toEqual([["no", "3", "SAR 1,648.56"], ["Total", "3", "SAR 1,648.56"]]);
+    await en.close();
+
+    const ar = await pageAs(browser, "viewer", "/reports/builder", "ar", PHONE);
+    await ar.page.getByTestId("builder-dataset").selectOption("sales_documents");
+    await expect(ar.page.locator("label[for=builder-filter-is_opening]")).toHaveText("رصيد افتتاحي");
+    expect(await ar.page.getByTestId("builder-filter-is_opening").locator("option").allTextContents()).toEqual(["الكل", "نعم", "لا"]);
+    await ar.page.getByTestId("builder-group").selectOption("isOpening");
+    await runWith(ar.page);
+    expect(await groupLines(ar.page)).toEqual([["لا", "3", "1,648.56 ر.س"], ["الإجمالي", "3", "1,648.56 ر.س"]]);
+    await fitsAtPhoneWidth(ar.page, "the report grouped by its opening marker");
+    await ar.close();
   });
 });
