@@ -298,7 +298,19 @@ describeMaybe("Phase 15 — budgets on real rows", () => {
     // 🔴 P4: Σ actual (budgeted + unbudgeted) IS the income statement for the same dates — and company B's 77,777 is nowhere
     const is = await inA(() => reportsService.incomeStatement("2026-01-01", "2026-03-31"));
     expect([vs.totals.income.ytd.actual, vs.totals.expense.ytd.actual, vs.totals.net.ytd.actual]).toEqual([is.totalRevenue, is.totalExpenses, is.netIncome]);
-    expect(JSON.stringify(vs)).not.toContain("77777");
+    // company B's 77,777 is no FIGURE of company A's answer. Read field by field: a substring of the whole JSON also
+    // matched an account id that merely contained the digits (an id from 7777700 on), and failed on correct output.
+    // The same search as before — the digits 77777 anywhere in a figure — on the money fields only.
+    const MONEY = new Set(["budget", "actual", "variance", "actualToDate", "remaining", "amount"]);
+    const figures = (v: unknown, key = ""): number[] =>
+      Array.isArray(v) ? v.flatMap((x) => figures(x, key))
+        : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => figures(x, k))
+          : typeof v === "number" && MONEY.has(key) ? [v] : [];
+    const carrying77777 = (v: unknown) => figures(v).filter((n) => String(n).includes("77777"));
+    // the probe is checked first: it sees a planted leaked figure, at any depth, and ignores a planted id
+    expect(carrying77777({ lines: [{ accountId: 7777721, periods: [{ no: 2, actual: 77777 }] }], totals: { net: { ytd: { actual: 177777.5 } } } })).toEqual([77777, 177777.5]);
+    expect(figures(vs)).toContain(30500); // …and it sees this answer's figures (company A's income, a known-present case)
+    expect(carrying77777(vs)).toEqual([]);
 
     // P5: each period's actual = that month's P&L in the trend (the same seam)
     const trend = await inA(() => analyticsService.pnlTrend("2026-01", "2026-03"));
