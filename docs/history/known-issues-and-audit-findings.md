@@ -2570,6 +2570,29 @@ later return, not Box 14), and how Art. 50 blocked VAT is reported (ZATCA's
 worked examples put a non-deductible share in the Adjustment column; no text
 covers Art. 50 items specifically).
 
+**Recorded 2026-11-30 (owner; found by comparing the 19B report datasets with
+Odoo and ERPNext). Two more placement facts the official layout must carry.
+RECORD ONLY — nothing built; they join the VAT batch.** The Odoo and ERPNext
+citations are the owner's comparison and were not re-read for this record.
+
+- **(a) Zero-rated sales split three ways by their exemption reason.** ZATCA
+  separates them into box 2 (special sales to citizens), box 3 (zero-rated
+  domestic sales) and box 4 (exports). Odoo's `l10n_sa` `account.tax-sa.csv`
+  maps private education and private healthcare to box 2, exports to box 4,
+  and every other zero-rated sale to box 3. Ours refuses to approve a Z line
+  without an exemption reason, either a VATEX code or a text
+  (`invoiceLineReasons.ts`, since the BR-KSA-49 fix), but our return puts every
+  Z line in one box, our box 2 (our box 4 is always 0). Where the reason is a
+  code, the split needs no new input. Where only a text was given, a code is
+  needed first.
+- **(b) One purchase, two dates.** The purchase BASE is dated by the bill's
+  date (boxes 9/10/12), and its INPUT VAT by the day it is claimed (box 13;
+  `reports.service.ts:1207–1208`, the `dated` and `claimed` selections). Odoo
+  and ERPNext keep one date for both. When a claim falls in a later period than
+  its bill, our return shows the base in one period and its VAT in another.
+  This joins the open late-claim placement question above (which box of the
+  later return carries a late-claimed input VAT).
+
 ### P13-N2 — CRITICAL: a live refusal message cites the superseded Art. 63(3)
 
 **What happens.** `apps/api/src/services/advanceInvoices.service.ts`, line

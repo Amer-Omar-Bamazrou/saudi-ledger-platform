@@ -25,6 +25,7 @@ because it was already wrong once (it read "not four" while carrying five).
 | **L** | VAT Implementing Regulations, Tenth Edition (`docs/zatca/README.md`) | Five amended articles our records still read the old way — the tax adviser |
 | **M** | Owner, 2026-11-21: Art. 40(10) is never applied (CLAUDE.md §5) | 🔴 The accountant: how the 40(10) reversal posts, and how the VAT is re-claimed when the bill is later paid |
 | **N** | Owner, 2026-11-23: a leaver's final part-month is never paid (CLAUDE.md §5) | 🔴 The accountant: how a final part-month is paid, and its GOSI |
+| **O** | Owner, 2026-11-30: the report datasets compared with Odoo and ERPNext (P13-N1's VAT batch) | The tax adviser: whether salaries, GOSI and government fees stay off the VAT return; where a purchase from a supplier not registered for VAT goes |
 
 ## 🔴 If one firm cannot cover both specialisms — SEQUENCE, do not split
 
@@ -984,6 +985,32 @@ Nothing is built.
 **Why.** Until 2026-11-23 a payroll run ignored the end date: an employee still `active` after leaving was paid a full month and GOSI every month, and one marked `inactive` lost their final part-month without a word (CLAUDE.md §5). The owner's rule since then (2026-11-23): a run never pays an employee whose end date is before its month, whatever their status; an employee whose end date falls inside the month (the first and the last day included) is **named in the run and not paid automatically** until the accountant answers how a final part-month is paid. Nothing else about the run changed. GOSI's own leaving-month rule is already written (GO-12: contributions by days of service over the month's actual days, both laws) and is kept in code, unused by a run until this answer.
 
 - **N1 — for the accountant:** how is a leaver's final part-month paid? (a) Is the pay for the days served pro-rated over the month's calendar days, over 30, or over working days, and is an employee whose service ends on the month's last day paid the full month? (b) Does the final month's GOSI follow GO-12's days of service (the 1421H law's Art. 21(3) and the 2024 Regulation's Art. 20(2)), or GOSI's Employer FAQ #11 as our test records it (the leaving month charged only when service ends on its last day)? (c) Is the final part-month paid in the month's ordinary run, or in a separate final settlement?
+
+---
+
+## Block O — two VAT-return boundaries (added 2026-11-30)
+
+**Why.** Comparing the 19B report datasets with Odoo and ERPNext (owner,
+2026-11-30) left two questions on what belongs on the VAT return at all. They
+belong to the VAT batch that adopts ZATCA's official layout
+(known-issues file, P13-N1). Box numbers here are ZATCA's; box 10, zero-rated
+purchases, has the same number in ours.
+
+- **O1 — for the tax adviser:** please confirm that **salaries, GOSI
+  contributions and government fees** stay **off** the VAT return entirely:
+  not exempt purchases (box 11), not zero-rated purchases (box 10), not
+  anywhere. Our reading is **reasoned, not stated**: it rests on the
+  Implementing Regulations Arts. 9(5) and 9(6) and 62(2)(ب); no ZATCA guidance
+  we have read says it in terms. *What it changes:* if any of them belongs on
+  the return, the purchase boxes need a source that today records nothing for
+  them.
+- **O2 — for the tax adviser:** where does a **purchase from a supplier not
+  registered for VAT** go: box 10 (zero-rated purchases), or **off** the
+  return? *Context:* today any purchase recorded with no VAT lands in box 10
+  whatever its kind (the box 10 finding, which the VAT return and the VAT lines
+  report already state as a known limitation). The answer decides whether the
+  VAT batch's fix moves these purchases out of the return or keeps them in
+  box 10.
 
 ---
 
