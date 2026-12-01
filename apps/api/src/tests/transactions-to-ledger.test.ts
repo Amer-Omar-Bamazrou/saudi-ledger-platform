@@ -13,6 +13,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginTenantConnection, pool } from "@workspace/db";
+import { businessToday } from "@workspace/shared";
 import { releaseIssuedInvoicesForTeardown } from "./helpers/issuedInvoiceFixtures";
 import { releasePostedJournalsForTeardown } from "./helpers/journalFixtures";
 import { auditContext } from "../lib/auditContext";
@@ -261,12 +262,25 @@ describeMaybe("flaw #1 — acceptance posts to the ledger", () => {
       `SELECT id FROM categories WHERE organization_id = $1 AND system_code = 'TELECOM'`,
       [orgId],
     );
-    const before = (await inTenant(() => reportsService.incomeStatement(FROM, TO))) as { totalExpenses: number };
+    // 🔴 DR-32 (Phase 18 H-2): a correction is dated at DISCOVERY, the business day, never before the line's own date.
+    // The window must reach that day: a window fixed to the line's month passed until the calendar left it, then failed
+    // on correct behaviour (from 2026-12-01, the reversal and the re-post fell outside November).
+    const today = businessToday();
+    const to = today > TO ? today : TO;
+    const before = (await inTenant(() => reportsService.incomeStatement(FROM, to))) as { totalExpenses: number };
 
     await inTenant(() => transactionsService.update(id, { categoryId: Number(telecom.id) } as never));
 
-    const after = (await inTenant(() => reportsService.incomeStatement(FROM, TO))) as { totalExpenses: number };
+    const after = (await inTenant(() => reportsService.incomeStatement(FROM, to))) as { totalExpenses: number };
     expect(after.totalExpenses).toBe(Math.round((before.totalExpenses + 5000) * 100) / 100);
+    // …and the correction IS dated at discovery: the reversal and the new entry both carry the business day (the line's
+    // own date, 2026-11-05, only if that were later)
+    const correctionDate = today > "2026-11-05" ? today : "2026-11-05";
+    const { rows: [line] } = await pool.query(`SELECT journal_entry_id FROM transactions WHERE id = $1`, [id]);
+    const { rows: [mirror] } = await pool.query(
+      `SELECT date FROM journal_entries WHERE organization_id = $1 AND reversal_of IS NOT NULL ORDER BY id DESC LIMIT 1`, [orgId]);
+    const { rows: [reposted] } = await pool.query(`SELECT date FROM journal_entries WHERE id = $1`, [line.journal_entry_id]);
+    expect([String(mirror.date), String(reposted.date)]).toEqual([correctionDate, correctionDate]);
 
     // The original entry is reversed, not edited — the audit trail stands.
     const { rows: reversed } = await pool.query(
