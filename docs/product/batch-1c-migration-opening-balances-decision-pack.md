@@ -4,7 +4,7 @@
 
 🔴 **Reading order for a future session:** §15.1 (the decisions A1–A5), §15.5–§15.6 (the model and the gates, as amended 2026-09-20), §16.12 (the correction policy as decided). Everything in §16.7–§16.9 that §16.12 contradicts is history, kept for the reasoning.
 
-🔴 **Open since 2026-11-30: §17.7.** A correction of a migrated amount is still accepted after a fiscal year is closed, and it moves that closed year's documents (not its ledger). Recorded only; the question is the owner's and the accountant's.
+🔴 **§17.7 (2026-11-30 / 2026-12-01).** A correction of a migrated amount is refused once a month it reaches is closed or its year's statements are authorised (§17.7.1, built). Still open, recorded only: within open months, the ageing as of a date before a correction shows the corrected amount while the GL shows the migrated one (§17.7.2).
 
 **Scope of this pack.** Deliberately narrow. It answers the one architectural question that determines most of Batch 1C — *detailed historical AR/AP items or aggregate opening balances per party?* — and the four questions that hang off it (the ZATCA boundary of a migrated document, the opening journal's date, the reconciliation that gates "migration complete", and source-row identity). Everything already decided is referenced, never re-argued: ~~the temporary landing account `OPENING_BALANCE_EQUITY`, its explicit clearing by the accountant to retained earnings by a dated journal~~ *(🔴 superseded 2026-09-20 by A5, §16.12.2 — there is no such account and no clearing)*, the refusal to post an unbalanced opening, and the three-way reconciliation ([`accounting-architecture-decision-pack.md`](accounting-architecture-decision-pack.md) §D-1, confirmed with the accountant); the six-step migration shape ([`batch-1b-decision-pack.md`](batch-1b-decision-pack.md) §5); the pending accountant question on opening AR items as non-tax-invoices (that pack §10, item 3 — **preserved here as the open gate, not re-researched**).
 
@@ -1309,7 +1309,7 @@ A second correction chains on the replacement; three rows for one item are three
 
 The partly-settled correction (§16.12.5) — still the accountant's; the ZATCA enquiry on BillingReference to a previous-system number (§16.14.9 item 3) — still ZATCA's; a payable's e-invoicing identity — none exists (the supplier issued it); the historical VAT of a correction — the delta moves AR against retained earnings only, because the previous system's VAT was filed there (§16.12 A5's reasoning); if a corrected amount changes a FILED VAT figure, that is a return correction, not a migration act, and is recorded as such by the accountant.
 
-## 17.7 OPEN — a correction after a fiscal year is closed (recorded 2026-11-30; RECORD ONLY, not built)
+## 17.7 A correction after a fiscal year is closed (recorded 2026-11-30; refused since 2026-12-01, §17.7.1; one gap open, §17.7.2)
 
 **The comparison (owner, 2026-11-30).** ERPNext refuses a new opening entry once the first year-end close (its Period
 Closing Voucher) is submitted (`accounts/services/gl_validator.py:123–134`; the owner's citation, not re-read here).
@@ -1337,7 +1337,49 @@ What happened:
 
    The ledger side is date-bounded; the document side is not.
 
-**The open question** (owner and accountant; nothing is decided here): once a year after the opening is closed, should
+~~**The open question** (owner and accountant; nothing is decided here): once a year after the opening is closed, should
 a correction of a migrated amount be **refused** (ERPNext's rule)? Or should it still be accepted, with the document
 side's change dated on the correction day rather than carried back into the closed year? Until answered, the behaviour
-above stands and is recorded, not changed.
+above stands and is recorded, not changed.~~
+
+### 17.7.1 DECIDED and BUILT (owner, 2026-12-01) — a correction never reaches a closed month
+
+`POST /migration/open-items/{itemId}/correct` (`migrationCorrectionService.correctOpenItem`) refuses a correction
+whenever a month it reaches is closed. The months it reaches run from the opening month to the correction's own,
+because the item's documents keep the original's date. The refusals, in order:
+
+1. Any of those months, the opening month included, falls in a fiscal year whose statements are authorised for issue
+   (DR-30, `statementsAuthorisedCovering`): **409 `opening_correction_statements_authorised`**. This is named first
+   because no admin can lift it.
+2. The correction's own month is closed: the general **423 `period_closed`**. Dating it in an open month is the
+   answer there, as before.
+3. An earlier month is closed by a lock that is **not this batch's own**: **409 `opening_correction_period_closed`**.
+   The commit's opening-month lock is the migration's, identified by `migrationBatchOf`, never by the lock's notes.
+
+Both named refusals give the next step in English and Arabic: a dated journal in the current open period, as for a
+partly-settled item (§17.2.4). Basis: a closed period's figures never change (our period-lock rule), and ERPNext
+refuses opening entries once a Period Closing Voucher exists.
+
+Tested in `tests/batch-1c-opening-correction-closed-period.test.ts`:
+
+- only the migration's own lock: the correction works;
+- a later month closed by a user: refused, the ageing at that month's end unchanged (100,000), nothing written;
+- the opening month's year authorised (opening 2025-12-31, correction 2026-02-10): refused;
+- the closed year above (every 2025 month locked and the statements authorised, corrected on 2026-02-10): refused,
+  with the ageing at 2025-12-31 still 100,000 and equal to the GL.
+
+### 17.7.2 OPEN — within open months, the ageing before a correction moves (recorded 2026-12-01; RECORD ONLY)
+
+The refusal protects closed months. In **open** months, the document side still moves back, so the ageing as of a
+date BEFORE a correction shows the corrected amount while the GL shows the migrated amount until the correction's
+date. Observed 2026-12-01 (the test's open-months case, with its figures written out): cut-over 2025-07-01, a
+receivable of 100,000, no month closed but the migration's own, corrected to 90,000 on 2025-09-10.
+
+| As of | AR ageing | GL AR |
+| --- | ---: | ---: |
+| 2025-08-31 (before the correction) | **90,000** | **100,000** |
+| 2025-09-30 (after it) | 90,000 | 90,000 |
+
+Nothing is closed, so nothing that was reported has changed, but an ageing run for a past date does not tie to the
+GL at that date. Not built; the question of whether the document side should take the correction's date (or the
+ageing replay it) is open with the next ageing work.
