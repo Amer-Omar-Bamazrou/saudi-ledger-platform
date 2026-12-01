@@ -36,6 +36,8 @@ import { money2, round2 } from "../lib/money";
 import { assertDateString } from "../lib/writeGuards";
 import { migrationRepository } from "../repositories/migration.repository";
 import { openingVatDeclarationsRepository } from "../repositories/openingVatDeclarations.repository";
+import { periodLocksRepository } from "../repositories/periodLocks.repository";
+import { periodLocksService } from "./periodLocks.service";
 import { checkPeriodOpen } from "./accounting/periodLock";
 import { postJournalEntry } from "./accounting/glPosting";
 import { auditService } from "./audit.service";
@@ -51,6 +53,67 @@ async function stagedItem(itemId: number) {
   const [row] = await db.select().from(migrationOpenItemsTable).where(eq(migrationOpenItemsTable.id, itemId));
   if (!row) throw new NotFoundError("Migrated open item not found");
   return row;
+}
+
+/** The months from `fromDate`'s to `toDate`'s, inclusive, as "YYYY-MM". */
+function monthsBetween(fromDate: string, toDate: string): string[] {
+  const end = toDate.slice(0, 7);
+  let [y, m] = fromDate.slice(0, 7).split("-").map(Number) as [number, number];
+  const out: string[] = [];
+  for (;;) {
+    const period = `${y}-${String(m).padStart(2, "0")}`;
+    out.push(period);
+    if (period >= end) return out;
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+}
+
+/**
+ * 🔴 Batch 1C §17.7 (owner, 2026-12-01) — A CORRECTION NEVER REACHES A CLOSED MONTH. A correction carries the item's
+ * documents back to the original's date (§17.2: the original is marked reversed, the replacement keeps its date), so it
+ * changes what every month from the opening month to the correction's own shows — the receivable's ageing among them.
+ * Refused, by name, when any of those months:
+ *  - falls in a fiscal year whose statements are authorised for issue (DR-30) — the opening month included, although
+ *    its lock is the migration's own; named first, because no admin can lift it;
+ *  - is closed by a lock that is not this batch's own (the commit's opening-month lock is the migration's, identified
+ *    by `migrationBatchOf`, never by the lock's notes).
+ * The next step is the one §17.2.4 names for a partly-settled item: a dated journal in the current open period.
+ * The correction's OWN month keeps the general refusal (423 `period_closed`, checked between the two): there, dating it
+ * in an open month is the answer, and the general explanation says so.
+ * Basis: a closed period's figures never change (our period-lock rule); ERPNext refuses opening entries once a Period
+ * Closing Voucher exists (accounts/services/gl_validator.py:123–134).
+ */
+async function refuseIfAuthorisedYearIsReached(openingDate: string, date: string): Promise<void> {
+  const months = monthsBetween(openingDate, date);
+  const reach = `${months[0]} – ${months[months.length - 1]}`;
+  for (const period of months) {
+    const auth = await periodLocksService.statementsAuthorisedCovering(period);
+    if (auth) {
+      throw new BusinessRuleError(409, {
+        code: "opening_correction_statements_authorised",
+        error: `${period} belongs to the fiscal year ${auth.fiscalYearStart} – ${auth.fiscalYearEnd}, whose financial statements were authorised for issue on ${auth.authorisedOn} (${auth.authorisedBy}). A correction of a migrated amount changes every month from the opening month to the correction's (${reach}), because the item's documents keep the original's date, so it is not made here. Correct it with a dated journal in the current open period instead. Nothing was posted.`,
+        errorAr: `${period} من السنة المالية ${auth.fiscalYearStart} – ${auth.fiscalYearEnd}، وقد اعتُمدت قوائمها المالية للإصدار في ${auth.authorisedOn} (${auth.authorisedBy}). تصحيح المبلغ المرحَّل يغيّر كل شهر من شهر الافتتاح إلى شهر التصحيح (${reach})، لأن مستندات البند تحتفظ بتاريخ الأصل، لذا لا يُجرى هنا. صحّحه بقيد يومية مؤرخ في الفترة المفتوحة الحالية بدلًا من ذلك. لم يُرحَّل شيء.`,
+        field: "date",
+      });
+    }
+  }
+}
+
+/** §17.7, the second half: a month the correction reaches, before its own, closed by a lock that is not this batch's. */
+async function refuseIfAClosedMonthIsReached(batchId: number, openingDate: string, date: string): Promise<void> {
+  const months = monthsBetween(openingDate, date);
+  const reach = `${months[0]} – ${months[months.length - 1]}`;
+  const before = months.slice(0, -1); // the correction's own month was checked by checkPeriodOpen
+  for (const lock of (await periodLocksRepository.list()).filter((l) => before.includes(l.period))) {
+    if ((await periodLocksRepository.migrationBatchOf(lock.id))?.id === batchId) continue; // the commit's own opening-month lock
+    throw new BusinessRuleError(409, {
+      code: "opening_correction_period_closed",
+      error: `${lock.period} is closed. A correction of a migrated amount changes every month from the opening month to the correction's (${reach}), because the item's documents keep the original's date, and a closed month's figures never change, so it is not made here. Correct it with a dated journal in the current open period instead, as for an item already settled in part. Nothing was posted.`,
+      errorAr: `${lock.period} مُقفل. تصحيح المبلغ المرحَّل يغيّر كل شهر من شهر الافتتاح إلى شهر التصحيح (${reach})، لأن مستندات البند تحتفظ بتاريخ الأصل، وأرقام الشهر المقفل لا تتغير، لذا لا يُجرى هنا. صحّحه بقيد يومية مؤرخ في الفترة المفتوحة الحالية بدلًا من ذلك، كما في البند المسدَّد جزئيًا. لم يُرحَّل شيء.`,
+      field: "date",
+    });
+  }
 }
 
 /** The next free `OPEN-<batch>-<seq>` in a committed batch — after every ordinal the commit and earlier corrections used. */
@@ -88,7 +151,11 @@ export const migrationCorrectionService = {
     if (date < batch[0].openingDate) {
       throw new BusinessRuleError(422, { code: "opening_correction_before_opening", error: `A correction cannot be dated ${date}, before the opening date ${batch[0].openingDate}.`, field: "date" });
     }
+    // §17.7: no month the correction reaches may be in an authorised year, or closed (other than by the migration's
+    // own lock); the correction's own month keeps the general refusal
+    await refuseIfAuthorisedYearIsReached(batch[0].openingDate, date);
     await checkPeriodOpen(date);
+    await refuseIfAClosedMonthIsReached(item.batchId, batch[0].openingDate, date);
 
     // the LIVE ledger row of this staging row: the last replacement in its chain, not reversed
     const isAr = item.itemType === "ar";
