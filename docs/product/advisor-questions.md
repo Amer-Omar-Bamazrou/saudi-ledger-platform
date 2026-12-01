@@ -25,7 +25,7 @@ because it was already wrong once (it read "not four" while carrying five).
 | **L** | VAT Implementing Regulations, Tenth Edition (`docs/zatca/README.md`) | Five amended articles our records still read the old way — the tax adviser |
 | **M** | Owner, 2026-11-21: Art. 40(10) is never applied (CLAUDE.md §5) | 🔴 The accountant: how the 40(10) reversal posts, and how the VAT is re-claimed when the bill is later paid |
 | **N** | Owner, 2026-11-23: a leaver's final part-month is never paid (CLAUDE.md §5) | 🔴 The accountant: how a final part-month is paid, and its GOSI |
-| **O** | Owner, 2026-11-30: the report datasets compared with Odoo and ERPNext (P13-N1's VAT batch) | The tax adviser: whether salaries, GOSI and government fees stay off the VAT return; where a purchase from a supplier not registered for VAT goes |
+| **O** | Owner, 2026-11-30: the report datasets compared with Odoo and ERPNext (P13-N1's VAT batch) | O1 settled for salaries, reasoned for GOSI (owner's research, 2026-12-01). O2 for the tax adviser: does a no-VAT purchase that is neither zero-rated nor exempt go in box 11 or off the return (default box 11) |
 
 ## 🔴 If one firm cannot cover both specialisms — SEQUENCE, do not split
 
@@ -988,29 +988,70 @@ Nothing is built.
 
 ---
 
-## Block O — two VAT-return boundaries (added 2026-11-30)
+## Block O — two VAT-return boundaries (added 2026-11-30; rewritten 2026-12-01 with the owner's research)
 
 **Why.** Comparing the 19B report datasets with Odoo and ERPNext (owner,
 2026-11-30) left two questions on what belongs on the VAT return at all. They
 belong to the VAT batch that adopts ZATCA's official layout
-(known-issues file, P13-N1). Box numbers here are ZATCA's; box 10, zero-rated
-purchases, has the same number in ours.
+(known-issues file, P13-N1). Box numbers here are ZATCA's; boxes 10
+(zero-rated purchases) and 11 (exempt purchases) have the same numbers in
+ours.
 
-- **O1 — for the tax adviser:** please confirm that **salaries, GOSI
-  contributions and government fees** stay **off** the VAT return entirely:
-  not exempt purchases (box 11), not zero-rated purchases (box 10), not
-  anywhere. Our reading is **reasoned, not stated**: it rests on the
-  Implementing Regulations Arts. 9(5) and 9(6) and 62(2)(ب); no ZATCA guidance
-  we have read says it in terms. *What it changes:* if any of them belongs on
-  the return, the purchase boxes need a source that today records nothing for
-  them.
-- **O2 — for the tax adviser:** where does a **purchase from a supplier not
-  registered for VAT** go: box 10 (zero-rated purchases), or **off** the
-  return? *Context:* today any purchase recorded with no VAT lands in box 10
-  whatever its kind (the box 10 finding, which the VAT return and the VAT lines
-  report already state as a known limitation). The answer decides whether the
-  VAT batch's fix moves these purchases out of the return or keeps them in
-  box 10.
+**The research (owner, 2026-12-01; the sources are listed at the end of this block).**
+
+### O1 — SETTLED for salaries; REASONED for GOSI; government fees move to O2
+
+- **Salaries, wages, allowances and bonuses are off the return.** Settled.
+  ZATCA's official «اسأل الزكاة والضريبة والجمارك» account on X, June 2026, as
+  reported by Alweeam on 2026-06-11: «الأجور التي يتقاضاها الموظفون لا يترتب
+  عليها أي التزامات لأغراض ضريبة القيمة المضافة». Basis: IR Art. 9(6).
+- **GOSI contributions are off the return.** Reasoned, not stated: no ZATCA or
+  GOSI text names them. They are compulsory, employment-linked contributions,
+  not payment for a purchase (IR Arts. 9(5), 9(6)).
+- **Government fees are not subject to VAT.** The same ZATCA statement says:
+  «رسوم الخدمات التي تحصلها الجهات الحكومية مقابل نشاط تمارسه بصفتها سلطة
+  عامة لا تخضع لضريبة القيمة المضافة». Basis: IR Art. 9(5). *Where* they go on
+  the return is O2.
+- **The platform today** (checked in code, 2026-12-01): the payroll module's
+  three postings never create a bill. Those are the run's accrual, the net pay
+  and the GOSI payment, all journal entries (`payroll.approvable.ts`,
+  `payroll.service.ts`). The return's boxes read documents only: invoices and
+  bills, with their lines, prepayments and bad-debt reliefs (`reportsService.vatReturnWithLines`).
+  So payroll and GOSI reach no purchase box. 🔴 **One caveat:** nothing stops
+  a user recording a GOSI payment or a government fee as a **bill** by hand.
+  Such a bill with no VAT lands in box 10 today, which is O2's case.
+
+### O2 — NARROWED, for the tax adviser
+
+**The question:** a purchase that bears no VAT and is neither zero-rated nor
+exempt (from a supplier not registered for VAT, or a government fee for a
+public-authority service). Does it go in **box 11 (exempt purchases)**, or
+**off** the return?
+
+- **Not box 10.** The General Secretariat of Zakat, Tax and Customs
+  Committees' VAT taxpayer guide (2026), p. 56: zero-rated purchases «remain
+  taxable in principle». The same guide says supplies by an unregistered person
+  bear no VAT, which is distinct from zero-rating.
+- **For box 11:** the same guide, p. 56, defines exempt purchases as purchases
+  on which no tax is imposed «من توريدات تعد خارج نطاق الضريبة أو معفاة منها»,
+  included «لأغراض الإفصاح والشفافية فقط». IR Art. 62(2)(ب) lets the form ask
+  for all goods and services supplied to the taxpayer.
+- **Not settled:** that guide is non-binding and is not ZATCA's. ZATCA's own
+  filing guides (2023, and the simplified guide of December 2024) give boxes 10
+  and 11 only their labels.
+- **No tax effect either way:** boxes 10 and 11 carry no VAT, so only box 12
+  (total purchases) moves.
+- **Default for the VAT batch until answered: box 11.** Today these purchases
+  land in box 10, which is wrong under every reading (the box 10 finding, stated
+  as a known limitation on the VAT return and the VAT lines report).
+- **Related:** input VAT on an invoice carrying the number of a supplier not
+  registered for VAT was disallowed (Tax Committee Decisions 2023, VAT, p. 459).
+
+**Sources (the owner's research, 2026-12-01; not re-read for this record):**
+- The General Secretariat of Zakat, Tax and Customs Committees, VAT guide 2026: https://gstc.gov.sa/ar/DocumentsLb/Publications/Documents/vat-guide-2026.pdf
+- ZATCA, simplified VAT filing guidelines: https://zatca.gov.sa/ar/HelpCenter/guidelines/Documents/Simplified_VAT_Filing_Guidelines.pdf
+- Alweeam's report, 2026-06-11, of the ZATCA statement on X («اسأل الزكاة والضريبة والجمارك»)
+- The General Secretariat's 2023 committee decisions (VAT), PDF on gstc.gov.sa
 
 ---
 

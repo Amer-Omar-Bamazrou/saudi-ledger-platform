@@ -8235,8 +8235,8 @@ files it by that code. A purchase line carries none: `bill_items` has no tax cat
 | --- | --- | --- |
 | A zero-rated supply | box 10 | box 10 |
 | An exempt supply (life insurance, an exempt financial service, residential rent) | box 11 | box 10 |
-| Out of scope: a government fee, a GOSI contribution, a salary, a fine | no box | box 10 |
-| A purchase from a supplier not registered for VAT | for the accountant | box 10 |
+| Out of scope: a government fee, a GOSI contribution, a salary, a fine | no box — *2026-12-01: a salary is off the return (settled) and so is GOSI (reasoned), O1; a government fee is box 11 by default, pending O2 (advisor questions, Block O)* | box 10 |
+| A purchase from a supplier not registered for VAT | for the accountant — *2026-12-01: box 11 by default, pending O2 (the tax adviser)* | box 10 |
 | A supplier credit note with no VAT | reduces its original's box | reduces box 10 |
 | A final bill's zero-VAT advance adjustment | reduces its original's box | reduces box 10 |
 
