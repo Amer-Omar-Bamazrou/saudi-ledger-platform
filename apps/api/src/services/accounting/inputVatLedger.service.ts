@@ -40,7 +40,7 @@ import { BusinessRuleError } from "../../lib/errors";
 import { money2, round2 } from "../../lib/money";
 import { billsRepository } from "../../repositories/bills.repository";
 import { TransitionNotApplied } from "../approval/approvable";
-import { billOutstandingSql } from "../../repositories/billPosition";
+import { billNoteUnappliedSql, billOutstandingSql } from "../../repositories/billPosition";
 import type { VatEvidenceVerdict } from "../purchaseEvidence/vatEvidence";
 
 type Bill = typeof billsTable.$inferSelect;
@@ -168,9 +168,7 @@ async function assertNotSettlingReversed(note: Bill, original: Bill, vat: number
   if (!(reversedInBucket - vat > 0.005)) return; // nothing restorable would remain
   const { rows: pos } = await db.execute<{ outstanding: string; unapplied: string }>(sql`
     SELECT ${billOutstandingSql("b")}::text AS outstanding,
-           coalesce((SELECT sum(n.total::numeric - coalesce((SELECT sum(a.amount::numeric) FROM supplier_payment_allocations a
-                                                              WHERE a.supplier_credit_note_id = n.id
-                                                                AND NOT EXISTS (SELECT 1 FROM supplier_payment_allocation_reversals r WHERE r.allocation_id = a.id)), 0))
+           coalesce((SELECT sum(${billNoteUnappliedSql("n")})
                       FROM bills n
                      WHERE n.credit_note_against_bill_id = b.id AND n.document_type = 'credit_note'
                        AND n.status NOT IN ('draft', 'submitted') AND n.id <> ${note.id}), 0)::text AS unapplied

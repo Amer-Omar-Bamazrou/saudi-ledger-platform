@@ -9667,6 +9667,7 @@ components:
         signedVat: { type: ["number", "null"] }
         signedTotal: { type: ["number", "null"] }
         outstanding: { type: ["number", "null"] }
+        openBalance: { type: ["number", "null"], description: "19B — signed: a bill or debit note its outstanding; a supplier credit note minus what it still has to give. Per supplier, the AP control balance." }
         inputVat: { type: ["string", "null"] }
         isOpening: { type: ["boolean", "null"] }
     PurchaseDocumentsDatasetRows:

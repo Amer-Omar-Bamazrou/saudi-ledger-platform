@@ -307,6 +307,11 @@ export interface PurchaseDocumentsDatasetRow {
   signedTotal?: number | null;
   /** @nullable */
   outstanding?: number | null;
+  /**
+     * 19B — signed: a bill or debit note its outstanding; a supplier credit note minus what it still has to give. Per supplier, the AP control balance.
+     * @nullable
+     */
+  openBalance?: number | null;
   /** @nullable */
   inputVat?: string | null;
   /** @nullable */

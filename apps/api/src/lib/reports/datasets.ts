@@ -257,11 +257,15 @@ export const PURCHASE_DOCUMENTS: DatasetDef = {
     money("signedVat", "Signed VAT", "الضريبة بالإشارة"),
     money("signedTotal", "Signed total", "الإجمالي بالإشارة"),
     money("outstanding", "Outstanding", "المستحق"),
+    // 🔴 19B GAP B: what is owed to the supplier net of the credit they have given — a bill or debit note its
+    // outstanding, a supplier credit note MINUS what it still has to give (billPosition's one definition). Per supplier
+    // it is the AP control balance; applying a note does not move it (as the GL: an application posts nothing).
+    money("openBalance", "Open balance (credit notes negative)", "الرصيد المفتوح (إشعارات الدائن بالسالب)"),
     text("inputVat", "Input VAT", "ضريبة المدخلات", { valuesAr: INPUT_VAT_AR }),
     OPENING_COLUMN,
   ],
   filters: { ...DOC_FILTERS, is_opening: "isOpening" },
-  totals: ["signedSubtotal", "signedVat", "signedTotal", "outstanding"],
+  totals: ["signedSubtotal", "signedVat", "signedTotal", "outstanding", "openBalance"],
   grandTotal: true,
 };
 
