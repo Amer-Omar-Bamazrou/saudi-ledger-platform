@@ -2592,6 +2592,13 @@ citations are the owner's comparison and were not re-read for this record.
   its bill, our return shows the base in one period and its VAT in another.
   This joins the open late-claim placement question above (which box of the
   later return carries a late-claimed input VAT).
+- **(c) Added 2026-12-01 (owner).** The planned purchase category **"out of
+  scope"** (the O of S/Z/E/O on a bill line, which the VAT batch adds) defaults
+  to **box 11**, pending advisor question O2 (Block O). The category holds what
+  bears no VAT and is neither zero-rated nor exempt: a government fee for a
+  public-authority service, or a purchase from a supplier not registered for VAT.
+  Salaries and GOSI never pass through bills (the payroll module posts journal
+  entries only) and stay off the return (O1).
 
 ### P13-N2 — CRITICAL: a live refusal message cites the superseded Art. 63(3)
 
