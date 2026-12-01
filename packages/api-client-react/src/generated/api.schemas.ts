@@ -559,6 +559,9 @@ export interface ReportDatasetSummary {
   /** A known limitation of what this dataset shows, to be shown to its reader; null when there is none */
   caveat: string | null;
   caveatAr: string | null;
+  /** 19B — what the grand total is, shown on its line where "Total" alone would mislead (cash movements: every bank line, reviewed or not); null when the line reads "Total" */
+  grandTotalLabel: string | null;
+  grandTotalLabelAr: string | null;
 }
 
 export interface ReportDatasetList {
@@ -15518,6 +15521,10 @@ columns?: string;
 date_from?: string;
 date_to?: string;
 /**
+ * 19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter.
+ */
+counts_in_aggregates?: boolean;
+/**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
 sort?: string;
@@ -15543,6 +15550,10 @@ export type ExportCashMovementsDatasetParams = {
 columns?: string;
 date_from?: string;
 date_to?: string;
+/**
+ * 19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter.
+ */
+counts_in_aggregates?: boolean;
 /**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */

@@ -6749,7 +6749,9 @@ export const ListReportDatasetsResponse = zod.object({
   "totals": zod.array(zod.string()).describe('The money columns a grouped report totals'),
   "grandTotal": zod.boolean().describe('Whether a grouped report of this dataset has a grand total'),
   "caveat": zod.string().nullable().describe('A known limitation of what this dataset shows, to be shown to its reader; null when there is none'),
-  "caveatAr": zod.string().nullable()
+  "caveatAr": zod.string().nullable(),
+  "grandTotalLabel": zod.string().nullable().describe('19B — what the grand total is, shown on its line where \"Total\" alone would mislead (cash movements: every bank line, reviewed or not); null when the line reads \"Total\"'),
+  "grandTotalLabelAr": zod.string().nullable()
 }))
 })
 
@@ -7102,6 +7104,7 @@ export const RunCashMovementsDatasetQueryParams = zod.object({
   "columns": zod.coerce.string().optional().describe('Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld.'),
   "date_from": zod.date().optional(),
   "date_to": zod.date().optional(),
+  "counts_in_aggregates": zod.coerce.boolean().optional().describe('19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter.'),
   "sort": zod.coerce.string().optional().describe('A sortable column key; a leading \'-\' sorts descending (default: date).'),
   "group": zod.coerce.string().optional().describe('19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group\'s subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise.'),
   "limit": zod.coerce.number().min(1).max(runCashMovementsDatasetQueryLimitMax).optional(),
@@ -7183,6 +7186,7 @@ export const ExportCashMovementsDatasetQueryParams = zod.object({
   "columns": zod.coerce.string().optional().describe('Comma-separated column keys to show (default: every column). A column the role may not read comes back withheld.'),
   "date_from": zod.date().optional(),
   "date_to": zod.date().optional(),
+  "counts_in_aggregates": zod.coerce.boolean().optional().describe('19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter.'),
   "sort": zod.coerce.string().optional().describe('A sortable column key; a leading \'-\' sorts descending (default: date).'),
   "group": zod.coerce.string().optional().describe('19.12 — ONE column the dataset offers as a grouping (the dataset list names them). The answer then carries each group\'s subtotals over every row of the period, not only the page. Refused 400 report_group_not_supported otherwise.'),
   "lang": zod.enum(['en', 'ar']).optional(),

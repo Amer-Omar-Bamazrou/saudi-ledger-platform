@@ -16,6 +16,10 @@ columns?: string;
 date_from?: Date;
 date_to?: Date;
 /**
+ * 19B — true, only the lines that count in the income, expense and VAT figures (accepted and operating); false, only the others; absent, every line (the default). Any other value is refused 400 report_bad_filter.
+ */
+counts_in_aggregates?: boolean;
+/**
  * A sortable column key; a leading '-' sorts descending (default: date).
  */
 sort?: string;

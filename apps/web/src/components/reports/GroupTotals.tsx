@@ -18,10 +18,12 @@ export interface GroupTotalsProps {
   withheld: ReportDatasetWithheld[];
   /** Every column of the dataset, for naming a grouping column the report does not show. */
   names?: ReportDatasetColumn[];
+  /** 19B GAP C — what the grand total is, in the dataset's own words (the dataset list's grandTotalLabel); "Total" when none. */
+  grandLabel?: { en: string; ar: string } | null;
   testId: string;
 }
 
-export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, names, testId }: GroupTotalsProps) {
+export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, names, grandLabel, testId }: GroupTotalsProps) {
   const { t, lang } = useLanguage();
   const name = (key: string) => { const c = [...columns, ...(names ?? [])].find((x) => x.key === key); return c ? (lang === "ar" ? c.labelAr : c.label) : key; };
   const withheldKeys = withheld.filter((w) => w.path.startsWith(TOTAL_PATH)).map((w) => w.path.slice(TOTAL_PATH.length));
@@ -67,7 +69,7 @@ export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, 
           ))}
           {grandTotal && (
             <tr className="border-t-2 border-border font-semibold" data-testid={`${testId}-grand`}>
-              <td className="py-2 pe-3">{t("Total", "الإجمالي")}</td>
+              <td className="py-2 pe-3">{grandLabel ? t(grandLabel.en, grandLabel.ar) : t("Total", "الإجمالي")}</td>
               <td className="py-2 pe-3"><span dir="ltr">{grandTotal.count}</span></td>
               {keys.map((k) => <td key={k} className="py-2 pe-3 font-mono">{figure(grandTotal, k)}</td>)}
             </tr>
