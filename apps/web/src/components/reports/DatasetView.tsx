@@ -13,6 +13,7 @@ import { useListReportDatasets, type ReportDatasetColumn, type ReportDatasetWith
 import { apiDownload, fmtNum } from "@/lib/api";
 import { shownColumns, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
+import { isRefusedRead } from "@/lib/queryRetry";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,10 +66,13 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
   const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, error } = useRows({ date_from: applied.from, date_to: applied.to, limit: PAGE, offset });
-  const refusal = (error as { data?: { error?: string; errorAr?: string } } | null)?.data;
   const described = useListReportDatasets().data?.items.find((i) => i.name === name);
   const acts = described?.acts;
-  const cannotExport = acts != null && !acts.includes("export");
+  // 🔴 19B exit (walk defect 2): a role the server refused this dataset to cannot export it either — the button is not
+  // offered as if it would work; the reason stands beside it (a refused dataset is not in the role's list, so `acts`
+  // alone could not say so)
+  const readRefused = isRefusedRead(error);
+  const cannotExport = readRefused || (acts != null && !acts.includes("export"));
 
   const needs = (c: ReportDatasetColumn) => {
     const [en, ar] = CLASS_WORDS[c.class] ?? [c.class, c.class];
@@ -110,7 +114,7 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
           <p className="text-muted-foreground text-sm mt-1">{t(subtitle[0], subtitle[1])}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button size="sm" variant="outline" className="h-8" disabled={exporting} onClick={() => void exportCsv()} data-testid={`${slug}-export`}>
+          <Button size="sm" variant="outline" className="h-8" disabled={exporting || readRefused} onClick={() => void exportCsv()} data-testid={`${slug}-export`}>
             <Download className="w-3.5 h-3.5 me-1" />{exporting ? t("Preparing…", "جارٍ التحضير…") : t("Export CSV", "تصدير CSV")}
           </Button>
           {cannotExport && <span className="text-[11px] text-muted-foreground">{t("Your role cannot export this report.", "دورك لا يسمح بتصدير هذا التقرير.")}</span>}
@@ -133,7 +137,7 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
         </CardContent>
       </Card>
 
-      {refusal && (
+      {error != null && (
         <p className="text-sm text-attention" data-testid={`${slug}-refusal`}>{refusalWords(error)}</p>
       )}
 
@@ -143,6 +147,8 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
         </p>
       )}
 
+      {/* 🔴 19B exit (walk defect 2): no results frame for a read that failed — it drew an empty panel under the refusal */}
+      {(isLoading || data) && (
       <Card className="border-border bg-card">
         <CardContent className="pt-4 overflow-x-auto">
           {isLoading ? (
@@ -185,6 +191,7 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }
