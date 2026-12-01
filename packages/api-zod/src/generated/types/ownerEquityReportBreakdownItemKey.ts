@@ -14,6 +14,7 @@ export type OwnerEquityReportBreakdownItemKey = typeof OwnerEquityReportBreakdow
 
 export const OwnerEquityReportBreakdownItemKey = {
   openingEquity: 'openingEquity',
+  openingCorrections: 'openingCorrections',
   netIncome: 'netIncome',
   contributions: 'contributions',
   withdrawals: 'withdrawals',

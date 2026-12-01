@@ -6690,6 +6690,7 @@ export type OwnerEquityReportBreakdownItemKey = typeof OwnerEquityReportBreakdow
 
 export const OwnerEquityReportBreakdownItemKey = {
   openingEquity: 'openingEquity',
+  openingCorrections: 'openingCorrections',
   netIncome: 'netIncome',
   contributions: 'contributions',
   withdrawals: 'withdrawals',
@@ -6705,7 +6706,10 @@ export type OwnerEquityReportBreakdownItem = {
 
 export interface OwnerEquityReport {
   period: OwnerEquityReportPeriod;
+  /** The position as migrated and as at the window's start — without a correction of a migrated amount dated in the window, which is openingCorrections */
   openingEquity: number;
+  /** Corrections of migrated amounts dated in the window (IAS 1.106(b)); 0 when there are none, and then no breakdown line */
+  openingCorrections: number;
   netIncome: number;
   contributions: number;
   withdrawals: number;

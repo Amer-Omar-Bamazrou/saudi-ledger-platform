@@ -42,7 +42,9 @@ function OwnerEquityInner({ range }: { range: ReportDefaultRange }) {
           <h1 className="text-2xl font-bold text-foreground">
             {t("Change in Owner Equity Statement", "قائمة التغير في حقوق الملكية")}
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">{t("Opening equity + net income + contributions − withdrawals = closing equity", "حقوق الملكية الافتتاحية + صافي الدخل + المساهمات − المسحوبات = حقوق الملكية الختامية")}</p>
+          <p className="text-muted-foreground text-sm mt-1">{data?.openingCorrections
+            ? t("Opening equity + correction of migrated opening balances + net income + contributions − withdrawals = closing equity", "حقوق الملكية الافتتاحية + تصحيح أرصدة افتتاحية مرحّلة + صافي الدخل + المساهمات − المسحوبات = حقوق الملكية الختامية")
+            : t("Opening equity + net income + contributions − withdrawals = closing equity", "حقوق الملكية الافتتاحية + صافي الدخل + المساهمات − المسحوبات = حقوق الملكية الختامية")}</p>
         </div>
         {/* Export removed: no onClick — one of seven dead Export buttons (2026-09-01). */}
       </div>
@@ -97,7 +99,7 @@ function OwnerEquityInner({ range }: { range: ReportDefaultRange }) {
                     isClosing ? "border-t-2 border-border mt-2 pt-4" : "border-b border-border/30",
                     isClosing && "font-bold"
                   )}>
-                    <span className={cn("text-sm", isClosing ? "text-foreground" : "text-muted-foreground")}>{({ openingEquity: t("Opening Equity", "حقوق الملكية الافتتاحية"), netIncome: t("Net Income / (Loss)", "صافي الدخل / (الخسارة)"), contributions: t("Capital Contributions", "المساهمات الرأسمالية"), withdrawals: t("Withdrawals / Drawings", "المسحوبات"), closingEquity: t("Closing Equity", "حقوق الملكية الختامية") } as Record<string, string>)[row.key] ?? row.label}</span>
+                    <span className={cn("text-sm", isClosing ? "text-foreground" : "text-muted-foreground")}>{({ openingEquity: t("Opening Equity", "حقوق الملكية الافتتاحية"), openingCorrections: t("Correction of migrated opening balances", "تصحيح أرصدة افتتاحية مرحّلة"), netIncome: t("Net Income / (Loss)", "صافي الدخل / (الخسارة)"), contributions: t("Capital Contributions", "المساهمات الرأسمالية"), withdrawals: t("Withdrawals / Drawings", "المسحوبات"), closingEquity: t("Closing Equity", "حقوق الملكية الختامية") } as Record<string, string>)[row.key] ?? row.label}</span>
                     <span className={cn(
                       "font-mono text-sm",
                       isClosing ? "text-lg font-bold text-foreground" : "",

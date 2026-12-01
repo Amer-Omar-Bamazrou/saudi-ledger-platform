@@ -14831,7 +14831,7 @@ components:
 
     OwnerEquityReport:
       type: object
-      required: [period, openingEquity, netIncome, contributions, withdrawals, closingEquity, breakdown]
+      required: [period, openingEquity, openingCorrections, netIncome, contributions, withdrawals, closingEquity, breakdown]
       properties:
         period:
           type: object
@@ -14839,7 +14839,8 @@ components:
           properties:
             from: { type: string }
             to: { type: string }
-        openingEquity: { type: number }
+        openingEquity: { type: number, description: "The position as migrated and as at the window's start — without a correction of a migrated amount dated in the window, which is openingCorrections" }
+        openingCorrections: { type: number, description: "Corrections of migrated amounts dated in the window (IAS 1.106(b)); 0 when there are none, and then no breakdown line" }
         netIncome: { type: number }
         contributions: { type: number }
         withdrawals: { type: number }
@@ -14852,7 +14853,7 @@ components:
             properties:
               key:
                 type: string
-                enum: [openingEquity, netIncome, contributions, withdrawals, closingEquity]
+                enum: [openingEquity, openingCorrections, netIncome, contributions, withdrawals, closingEquity]
                 description: The contract; the page translates by key. `label` is the English fallback.
               label: { type: string }
               amount: { type: number }

@@ -483,7 +483,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   OrgSecuritySettingsPendingChange: { standard: "id requestedAt" },
   "OrgSecuritySettingsPendingChange.requestedBy": { standard: "id name" },
   OrgSecuritySettingsView: { standard: "usableAdmins" },
-  OwnerEquityReport: { standard: "openingEquity netIncome contributions withdrawals closingEquity" },
+  OwnerEquityReport: { standard: "openingEquity openingCorrections netIncome contributions withdrawals closingEquity" },
   "OwnerEquityReport.breakdown": { standard: "key label amount" },
   "OwnerEquityReport.period": { standard: "from to" },
   PageInfo: { standard: "limit offset total" },

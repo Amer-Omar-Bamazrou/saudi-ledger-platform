@@ -232,7 +232,8 @@ boundary, for every report), plus malformed-date refusals.
 ### D14-03 — Migration opening journals are opening balances, not movement
 
 Entries with `source ∈ {opening, opening_reversal}` (Batch 1C — the cut-over
-position, dated cut-over − 1, and its whole-batch reversal):
+position, dated cut-over − 1, and its whole-batch reversal) — and, since
+2026-11-30, `opening_correction` (see the amendment at the end of this decision):
 
 - **are** in every as-of balance (BS, TB closing, GL running balance);
 - **are** in a P&L range that contains them. They carry the previous system's
@@ -260,11 +261,70 @@ position, dated cut-over − 1, and its whole-batch reversal):
   "opening balances brought in by migration", between opening and closing
   cash.
 
-`opening_correction` is a dated event of the correction day and is treated as
-ordinary movement.
+~~`opening_correction` is a dated event of the correction day and is treated as
+ordinary movement.~~
+
+🔴 **Amended 2026-11-30 — a deliberate change in meaning.** An `opening_correction`
+(the item-level correction of a migrated amount, Batch 1C pack §17.2) is
+**OPENING**, like the opening journal it corrects. The struck sentence rested on
+PRODUCT only, and it came after the accountant's answer (5) (Batch 1C pack §17),
+which puts the correction's other side in **OPENING retained earnings**. A
+correction of a prior-period error restates the opening balances (IAS 8.42,
+8.46), and ERPNext reports an opening entry in the trial balance's opening column
+(`trial_balance.py:425`). The readers use the one shared set,
+`JOURNAL_OPENING_SOURCES` (packages/db), through `repositories/openingEntry.ts`;
+`reports.repository.ts` keeps no copy of its own.
+
+- **Date-bounded.** Like every line, a correction is read only up to a report's
+  `to`. It is in the opening column of a report whose window contains its date,
+  and in the opening of every report after it. A report ending before its date is
+  **unchanged**. ERPNext includes opening entries whatever their date
+  (`general_ledger.py:305–323`, `trial_balance.py:323–325`); that would move
+  figures of months already closed, so it is **not** copied.
+- **The statement of changes in equity** shows a correction dated in its window
+  on its **own line**, "Correction of migrated opening balances" / «تصحيح أرصدة
+  افتتاحية مرحّلة» (IAS 1.106(b)), between the opening and the result — never
+  merged into the opening figure, never a withdrawal (before this amendment its
+  debit to retained earnings read as one). The line is present only when there
+  is one (the `migrated_ytd_result` computed-row precedent above).
+  `openingEquity` is the position as migrated; the closing is unchanged.
+- **What moves, and what does not.** A correction posts only retained earnings
+  and AR or AP: no income, expense or cash line. So the only figures that move
+  are the trial balance's and the general ledger's opening and period columns,
+  and the equity statement's lines, for a window containing the correction's
+  date. Closing balances do not move. The P&L trend, budget vs actual and cash
+  flow are byte-identical (a test compares them before and after;
+  `tests/s5-report-opening-correction.test.ts`). The account summary and the
+  account statement read the trial balance and the general ledger, so they
+  follow them.
+- **Consumers checked** (as D14-04 did):
+  - The **TB page** (`TrialBalance.tsx`) shows opening, period and closing as
+    served.
+  - The **GL page** (`reports/GeneralLedger.tsx`) shows the served opening and
+    movements.
+  - The **equity page** (`reports/OwnerEquity.tsx`) translates the new line by
+    key, and names it in its formula when there is one.
+  - The **export** (`reportExport.service.ts`, cases `trial-balance` and
+    `general-ledger`) uses the same services. There is no equity-statement
+    export.
+  - The **e2e helpers**:
+    - `phase13-evidence-expenses.spec.ts` `gl()` sums `balance` on an org with
+      no migration;
+    - `phase14-reporting.spec.ts` and `statement-figures.spec.ts` read the main
+      e2e tenant, which has no correction;
+    - `migration-workspace.spec.ts` corrects an item on its own tenant but reads
+      only the workspace's own trial-balance tab (staging), not the report.
+
+    None is affected.
+  - **No API test** paired a correction with these reports before this change.
+- **Left as it is:** `migration.repository.ts` `inBooksLinesUpTo` asks a
+  different question (is the ledger empty before an opening is posted) and
+  excludes only a reversed migration's own pair on purpose.
 
 **Basis.** PRODUCT plus `journal_entries.source`'s own contract: "readers that
-must exclude the opening from period MOVEMENT key on this, never on the date".
+must exclude the opening from period MOVEMENT key on this, never on the date";
+for `opening_correction` (amended 2026-11-30), the accountant's answer (5) and
+IAS 8.42/8.46, with ERPNext as PRECEDENT.
 
 ### D14-04 — Trial balance: opening / period / closing; P&L reset at fiscal-year start
 

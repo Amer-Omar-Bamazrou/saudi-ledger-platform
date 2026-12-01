@@ -6129,13 +6129,14 @@ export const GetOwnerEquityResponse = zod.object({
   "from": zod.string(),
   "to": zod.string()
 }),
-  "openingEquity": zod.number(),
+  "openingEquity": zod.number().describe('The position as migrated and as at the window\'s start — without a correction of a migrated amount dated in the window, which is openingCorrections'),
+  "openingCorrections": zod.number().describe('Corrections of migrated amounts dated in the window (IAS 1.106(b)); 0 when there are none, and then no breakdown line'),
   "netIncome": zod.number(),
   "contributions": zod.number(),
   "withdrawals": zod.number(),
   "closingEquity": zod.number(),
   "breakdown": zod.array(zod.object({
-  "key": zod.enum(['openingEquity', 'netIncome', 'contributions', 'withdrawals', 'closingEquity']).describe('The contract; the page translates by key. `label` is the English fallback.'),
+  "key": zod.enum(['openingEquity', 'openingCorrections', 'netIncome', 'contributions', 'withdrawals', 'closingEquity']).describe('The contract; the page translates by key. `label` is the English fallback.'),
   "label": zod.string(),
   "amount": zod.number()
 }))
