@@ -6,10 +6,11 @@
  * the server's words; a value the role may no longer read is marked withheld where it would be — never shown blank.
  * There is no download and no link: a copy is read here.
  */
+import { ScrollFrame } from "@/components/ScrollFrame";
 import { useState } from "react";
 import { useListReportDatasets, useListReportDeliveries, useOpenReportDelivery, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { fmtNum } from "@/lib/api";
-import { askedColumns, valueText } from "@/lib/reportValue";
+import { askedColumns, cellClass, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -102,7 +103,7 @@ function Opened({ id }: { id: number }) {
 
   return (
     <Card className="border-border bg-card">
-      <CardContent className="pt-4 overflow-x-auto" data-testid="delivery-opened">
+      <CardContent className="pt-4" data-testid="delivery-opened">
         {isLoading && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
         {error != null && <p className="text-sm text-attention" data-testid="delivery-refusal">{refusal ? refusalWords(error) : t("This copy was not found.", "لم يُعثر على هذه النسخة.")}</p>}
         {data?.status === "expired" && <p className="text-sm text-muted-foreground" data-testid="delivery-expired">{lang === "ar" ? data.messageAr ?? data.message : data.message}</p>}
@@ -111,7 +112,7 @@ function Opened({ id }: { id: number }) {
             <h2 className="text-sm font-semibold text-foreground pb-2">{data.reportName}</h2>
             {data.withheld.length > 0 && <p className="text-xs text-muted-foreground pb-2" data-testid="delivery-withheld-note">{t("Some values are withheld for your role; each is marked where it would be.", "بعض القيم محجوبة لدورك، وكل منها مُعلَّم في مكانه.")}</p>}
             {data.groupedBy && data.groups && <GroupTotals groupedBy={data.groupedBy} groups={data.groups} grandTotal={data.grandTotal} columns={data.columns} withheld={data.withheld} names={names} grandLabel={grandLabel} testId="delivery-groups" />}
-            <table className="w-full text-sm" data-testid="delivery-table">
+            <ScrollFrame><table className="w-full text-sm" data-testid="delivery-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
                   {columns.map((c) => (
@@ -125,11 +126,11 @@ function Opened({ id }: { id: number }) {
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50" data-testid="delivery-row">
-                    {columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r)}</td>)}
+                    {columns.map((c) => { const v = cell(c, r); return <td key={c.key} className={cellClass(c, v)}>{v}</td>; })}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></ScrollFrame>
             <p className="pt-3 text-xs text-muted-foreground" data-testid="delivery-count">{t(`${data.total} rows`, `${data.total} سطراً`)}</p>
           </>
         )}

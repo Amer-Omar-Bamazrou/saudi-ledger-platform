@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ReportDatasetColumn } from "@workspace/api-client-react";
-import { askedColumns, groupText, shownColumns, valueText } from "./reportValue";
+import { askedColumns, cellClass, groupText, shownColumns, valueText } from "./reportValue";
 
 const col = (key: string, extra: Partial<ReportDatasetColumn> = {}): ReportDatasetColumn =>
   ({ key, label: key, labelAr: key, kind: "text", class: "standard", level: "read", filterable: false, sortable: false, ...extra }) as ReportDatasetColumn;
@@ -49,5 +49,22 @@ describe("shownColumns", () => {
     expect(keys).toEqual(["accountName", "cName", "status"]);
     // where the reader chose the columns, a chosen Arabic-name column stays; only a companion goes
     expect(askedColumns([account, col("accountNameAr"), col("cNameAr", { companionOf: "cName" })]).map((c) => c.key)).toEqual(["accountName", "accountNameAr"]);
+  });
+});
+
+describe("cellClass — a report cell is never broken mid-value (19B exit, walk defect 15)", () => {
+  it("🔴 a date, an amount, a count, and any value with no space in it stay on one line; words may wrap", () => {
+    const nowrap = (c: ReportDatasetColumn, shown: unknown) => cellClass(c, shown).split(" ").includes("whitespace-nowrap");
+    expect(nowrap(col("date", { kind: "date" }), "2026-11-27")).toBe(true);
+    expect(nowrap(col("debit", { kind: "money" }), "1,150.00")).toBe(true);
+    expect(nowrap(col("lineNo", { kind: "int" }), "3")).toBe(true);
+    expect(nowrap(col("entryNumber"), "GL-INV-2026-000001")).toBe(true);
+    expect(nowrap(col("reference"), "INV-2026-000001")).toBe(true);
+    expect(nowrap(col("description"), "Customer invoice for consulting")).toBe(false);
+    expect(nowrap(col("accountName"), "الذمم المدينة")).toBe(false);
+  });
+  it("an amount keeps its figures' font", () => {
+    expect(cellClass(col("debit", { kind: "money" }), "1,150.00").split(" ")).toContain("font-mono");
+    expect(cellClass(col("description"), "x y").split(" ")).not.toContain("font-mono");
   });
 });

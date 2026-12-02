@@ -7,11 +7,12 @@
  * total is the true count; the page is paged, never capped silently. The rows come through the GENERATED client hook
  * the page passes in — this file declares no response shape of its own.
  */
+import { ScrollFrame } from "@/components/ScrollFrame";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { useListReportDatasets, type ReportDatasetColumn, type ReportDatasetWithheld } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
-import { shownColumns, valueText } from "@/lib/reportValue";
+import { cellClass, shownColumns, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
 import { isRefusedRead } from "@/lib/queryRetry";
 import { Card, CardContent } from "@/components/ui/card";
@@ -150,13 +151,13 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
       {/* 🔴 19B exit (walk defect 2): no results frame for a read that failed — it drew an empty panel under the refusal */}
       {(isLoading || data) && (
       <Card className="border-border bg-card">
-        <CardContent className="pt-4 overflow-x-auto">
+        <CardContent className="pt-4">
           {isLoading ? (
             <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : data && data.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid={`${slug}-empty`}>{t("Nothing in this window.", "لا توجد بيانات في هذه الفترة.")}</p>
           ) : data ? (
-            <table className="w-full text-sm" data-testid={`${slug}-table`}>
+            <ScrollFrame><table className="w-full text-sm" data-testid={`${slug}-table`}>
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
                   {columns.map((c) => (
@@ -171,12 +172,12 @@ function Inner({ name, slug, title, subtitle, exportPath, useRows, range }: Data
                 {data.rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50" data-testid={`${slug}-row`}>
                     {columns.map((c) => (
-                      <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r as Record<string, unknown>)}</td>
+                      (() => { const v = cell(c, r as Record<string, unknown>); return <td key={c.key} className={cellClass(c, v)}>{v}</td>; })()
                     ))}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></ScrollFrame>
           ) : null}
           {data && data.total > 0 && (
             <div className="flex items-center justify-between pt-3 text-xs text-muted-foreground">
