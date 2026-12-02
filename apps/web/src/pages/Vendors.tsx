@@ -57,6 +57,8 @@ export default function Vendors() {
   const access = useGetVendorFieldAccess();
   const cityWithheld = access.data?.fields.city?.read === "none";
   const ibanLevel = access.data?.fields.iban?.read ?? "read";
+  // 🔴 19B exit (walk defect 11): a role that may write no field cannot add a supplier — say so (it got the full form)
+  const nothingToWrite = access.data != null && !Object.values(access.data.fields).some((x) => x.write === true);
 
   const { data: paged, isLoading } = useQuery<Paged<VendorWithBalance, PartyTotals>>({
     queryKey: ["vendors", search, page],
@@ -94,6 +96,11 @@ export default function Vendors() {
           <DialogTrigger asChild><Button className="gap-2"><Plus className="w-4 h-4" /> {t("New Vendor", "مورد جديد")}</Button></DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>{t("New Vendor", "مورد جديد")}</DialogTitle></DialogHeader>
+            {nothingToWrite ? (
+              <p className="text-sm text-foreground" data-testid="vendor-form-refused">
+                {t("Your role cannot add suppliers. An admin can change your role in User Management.", "دورك لا يتيح إضافة الموردين. يمكن لمسؤول النظام تغيير دورك من إدارة المستخدمين.")}
+              </p>
+            ) : (<>
             <div className="grid grid-cols-2 gap-3 mt-2">
               {[[("name"),(t("Vendor Name (English) *", "اسم المورد (بالإنجليزية) *"))],[("nameAr"),(t("Vendor Name (Arabic)", "اسم المورد (بالعربية)"))],[("taxNumber"),(t("VAT Number", "رقم ضريبة القيمة المضافة"))],[("crNumber"),(t("CR Number", "رقم السجل التجاري"))],[("phone"),(t("Phone", "الهاتف"))],[("email"),(t("Email", "البريد الإلكتروني"))],[("address"),(t("Address", "العنوان"))],[("city"),(t("City", "المدينة"))],[("iban"),("IBAN")],[("paymentTermsDays"),(t("Payment Terms (days)", "شروط الدفع (أيام)"))]].map(([k,l])=>(
                 <div key={k} className={k==="address"||k==="iban"?"col-span-2":""}>
@@ -145,6 +152,7 @@ export default function Vendors() {
             <Button className="w-full mt-4" onClick={()=>createMut.mutate(createBody(form))} disabled={!form.name || createMut.isPending} data-testid="vendor-create">
               {createMut.isPending ? t("Creating...", "جارٍ الإنشاء...") : t("Create Vendor", "إنشاء مورد")}
             </Button>
+            </>)}
           </DialogContent>
         </Dialog>
       </div>

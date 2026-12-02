@@ -12,7 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-export function MfaEnrolment({ onDone }: { onDone: () => void | Promise<void> }) {
+/**
+ * `onActivated` (19B exit, walk defect 9): called the moment the factor is ON — while the recovery codes are still shown,
+ * so a status beside this can say On at once (it read Off until the codes were dismissed).
+ */
+export function MfaEnrolment({ onDone, onActivated }: { onDone: () => void | Promise<void>; onActivated?: () => void }) {
   const { t } = useLanguage();
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [code, setCode] = useState("");
@@ -31,6 +35,7 @@ export function MfaEnrolment({ onDone }: { onDone: () => void | Promise<void> })
   const activate = () => run(async () => {
     const out = await apiFetch<MfaRecoveryCodes>("/auth/mfa/activate", { method: "POST", body: JSON.stringify({ code: code.trim() }) });
     setCodes(out.recoveryCodes);
+    onActivated?.();
   });
 
   if (codes) {

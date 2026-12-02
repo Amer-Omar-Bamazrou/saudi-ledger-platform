@@ -167,6 +167,16 @@
   /* Already dark by default */
 }
 
+/*
+ * 🔴 19B exit (walk defect 5): error TEXT reads on the dark panels. `--destructive` is a dark red (30% lightness) that
+ * serves as a background (destructive buttons, white text on it) and as text — and as text on these panels it measured
+ * 1.8:1. Text alone takes the readable red the figures already use (--color-negative); backgrounds keep the token.
+ * Unlayered on purpose: it must win over the utility layer's `.text-destructive`.
+ */
+.text-destructive {
+  color: var(--color-negative);
+}
+
 @layer base {
   * {
     @apply border-border;
