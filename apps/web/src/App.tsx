@@ -4,6 +4,7 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { QueryClient, QueryClientProvider, MutationCache, QueryCache } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
 import { notifyRateLimited, rateLimitedSecondsOf } from '@/lib/rateLimit';
+import { retryRead } from '@/lib/queryRetry';
 import { openingVatRefusalTitle, refusalOf } from '@/lib/openingVatRefusals';
 import { whtCorrectionRefusalTitle } from '@/lib/whtCorrectionRefusals';
 import { toast } from '@/hooks/use-toast';
@@ -155,9 +156,11 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Rate limiting (2026-10-05): a 429 is not retried — the retry would be
-      // refused by the same window and spend the budget it is waiting on. Every
-      // other failure keeps React Query's default of three.
-      retry: (failureCount, error) => rateLimitedSecondsOf(error) === null && failureCount < 3,
+      // refused by the same window and spend the budget it is waiting on.
+      // 🔴 19B exit (walk defects 1, 2): nor is any other 4xx — a refusal is the
+      // server's answer, and three retries were ~7 s of "Loading…" before a
+      // refused screen said anything. A network failure or a 5xx keeps three.
+      retry: retryRead,
     },
   },
   // A page whose READS were refused gets one sentence saying why and for how

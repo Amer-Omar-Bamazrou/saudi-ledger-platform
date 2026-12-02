@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollText, ChevronDown, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DualDate } from "@/components/DualDate";
+import { ReadRefusal } from "@/components/ReadRefusal";
 import { businessInstant, fmtCount } from "@/lib/businessTime";
 import { AUDIT_ACTION_TYPES, AUDIT_ENTITY_TYPES, auditActionLabel, auditEntityLabel } from "@/lib/walkLabels";
 
@@ -61,7 +62,7 @@ export default function AuditTrail() {
   const [offset, setOffset] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery<AuditLogPage>({
+  const { data, isLoading, error } = useQuery<AuditLogPage>({
     queryKey: ["audit-logs", entityType, action, offset],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -121,6 +122,15 @@ export default function AuditTrail() {
         <CardContent>
           {isLoading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">{t("Loading…", "جارٍ التحميل…")}</p>
+          ) : error ? (
+            // 🔴 19B exit (walk defect 1): a refused or failed read is said as such — it read "No entries match these
+            // filters", an empty list standing in for the server's refusal and its next step
+            <ReadRefusal
+              error={error}
+              testId="audit-trail-refusal"
+              refused={["Refused: your role cannot open the audit trail.", "مرفوض: دورك لا يتيح فتح سجل التدقيق."]}
+              failed={["The audit trail could not be loaded.", "تعذّر تحميل سجل التدقيق."]}
+            />
           ) : logs.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">
               {t("No entries match these filters.", "لا توجد إدخالات مطابقة لهذه المرشحات.")}

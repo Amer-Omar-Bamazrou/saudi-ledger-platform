@@ -48,4 +48,13 @@ describe("refusalWords — a refusal on a report screen", () => {
     withLang("en");
     expect(refusalWords(err(404, { error: "Delivery not found" }))).toBe("Delivery not found");
   });
+
+  it("🔴 19B exit (walk defect 1): a refusal raised by apiFetch (its body on `body`, not `data`) keeps the server's own sentence, with its next step", () => {
+    const body = { code: "requires_approval_authority", error: "Your role (viewer) cannot read audit logs. An admin can grant that in User Management.", errorAr: "دورك لا يسمح بهذا الإجراء. يمكن لمسؤول النظام منح الصلاحية من إدارة المستخدمين." };
+    const fromApiFetch = Object.assign(new Error("HTTP"), { status: 403, body });
+    withLang("ar");
+    expect(refusalWords(fromApiFetch)).toBe(body.errorAr);
+    withLang("en");
+    expect(refusalWords(fromApiFetch)).toBe(body.error);
+  });
 });

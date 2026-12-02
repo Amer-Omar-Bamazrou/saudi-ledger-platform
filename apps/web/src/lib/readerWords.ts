@@ -27,9 +27,11 @@ export function clientText(client: string | null | undefined, t: T): string | nu
 /**
  * A refusal shown inline on a report screen: the server's sentence in the reader's language, or — where none was
  * written in it — the platform's own sentence for that status (`userMessage`), never the English beside an Arabic page.
+ * The body is `data` on the generated client's error and `body` on apiFetch's (19B exit: the audit trail's refusal lost
+ * the server's next step, read as no body at all).
  */
 export function refusalWords(error: unknown): string {
-  const e = error as { status?: number; data?: unknown; message?: string } | null;
-  if (e && typeof e.status === "number") return userMessage(e.status, e.data);
+  const e = error as { status?: number; data?: unknown; body?: unknown; message?: string } | null;
+  if (e && typeof e.status === "number") return userMessage(e.status, e.data ?? e.body);
   return e?.message ?? String(error);
 }
