@@ -97,7 +97,7 @@ export function AskYourBooks() {
             maxLength={500}
             placeholder={t(
               "e.g. What would hiring at 8,000/month do to my cash?",
-              "مثال: ماذا يفعل توظيف بتكلفة ٨٠٠٠ شهريًا بالنقد لدي؟",
+              "مثال: ماذا يفعل توظيف بتكلفة 8000 شهريًا بالنقد لدي؟",
             )}
           />
           <Button type="submit" disabled={askMut.isPending} className="gap-1 shrink-0">

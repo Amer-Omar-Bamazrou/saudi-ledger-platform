@@ -474,9 +474,10 @@ function App() {
             <AuthProvider>
               <Router />
             </AuthProvider>
+            {/* 🔴 19B exit (walk defect 6): inside the language provider, so the toast area is named in the reader's language */}
+            <Toaster />
           </LanguageProvider>
         </WouterRouter>
-        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );

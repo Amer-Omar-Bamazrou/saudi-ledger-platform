@@ -136,8 +136,9 @@ export default function OperatorZatcaPanel() {
             <Alert>
               <AlertDescription>
                 {t(
-                  "The background worker is OFF (ZATCA_WORKER_ENABLED=false). Documents queue but are not transmitted until it is enabled or a job is run manually.",
-                  "عامل الخلفية متوقف. تُدرج المستندات في الطابور ولا تُرسل حتى يتم تفعيله.",
+                  // 🔴 19B exit (walk defect 14): the setting is named as the operator's next step, not as a raw assignment
+                  "The background worker is off: documents queue but are not sent until it is turned on (the ZATCA_WORKER_ENABLED setting) or a job is run by hand.",
+                  "عامل الخلفية متوقف: تُدرج المستندات في الطابور ولا تُرسل حتى يُشغَّل (الإعداد ZATCA_WORKER_ENABLED) أو تُشغَّل مهمة يدوياً.",
                 )}
               </AlertDescription>
             </Alert>
@@ -148,7 +149,7 @@ export default function OperatorZatcaPanel() {
               <AlertDescription>
                 {t(
                   `A document has been awaiting transmission for ${Math.floor(oldest / 60)} hours. Simplified invoices must be reported to ZATCA within 24 hours.`,
-                  `مستند ينتظر الإرسال منذ ${Math.floor(oldest / 60)} ساعة. يجب إبلاغ الفواتير المبسطة خلال ٢٤ ساعة.`,
+                  `مستند ينتظر الإرسال منذ ${Math.floor(oldest / 60)} ساعة. يجب إبلاغ الفواتير المبسطة خلال 24 ساعة.`,
                 )}
               </AlertDescription>
             </Alert>
@@ -200,7 +201,7 @@ export default function OperatorZatcaPanel() {
             )}
           </p>
           {!certificates?.length ? (
-            <p className="text-sm text-muted-foreground">{t("No certificates expiring within 120 days.", "لا توجد شهادات تنتهي خلال ١٢٠ يوماً.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No certificates expiring within 120 days.", "لا توجد شهادات تنتهي خلال 120 يوماً.")}</p>
           ) : (
             <div className="space-y-2">
               {certificates.map((c) => (

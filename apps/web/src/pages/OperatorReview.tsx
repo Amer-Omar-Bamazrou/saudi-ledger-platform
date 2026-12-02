@@ -82,7 +82,9 @@ export default function OperatorReview() {
   return (
     // Standalone page (rendered outside Layout — an operator has no org
     // membership, so the sidebar's tenant-scoped queries would 403).
-    <div className="min-h-screen bg-background p-6 space-y-6">
+    <div className="min-h-screen bg-background p-6">
+      {/* 🔴 19B exit (walk defect 14): one column width for every card — some ended at max-w-5xl and some ran full width */}
+      <div className="max-w-5xl space-y-6">
       <div className="flex items-center justify-between max-w-5xl">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t("Verification review", "مراجعة التوثيق")}</h1>
@@ -225,6 +227,7 @@ export default function OperatorReview() {
       <OperatorSessionsCard />
       <OperatorMfaResetCard />
       <PlatformSecurityCard />
+      </div>
     </div>
   );
 }

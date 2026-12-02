@@ -63,7 +63,7 @@ export function OpenItemsSection({ batchId, editable, side, openingDate, committ
     DEDUCTED: t("deducted", "مخصومة"), NOT_DEDUCTED: t("never deducted — in cost", "لم تُخصم — في التكلفة"),
     BLOCKED_ART50: t("blocked (Art. 50)", "محظورة (المادة 50)"), REVERSED_ART40_10: t("reversed (Art. 40(10))", "معكوسة (المادة 40(10))"),
   } as Record<string, string>)[s] ?? s;
-  const bucketLabel = (b: ReturnType<typeof ageingBucket>["bucket"]) => ({ current: t("current", "جارٍ"), "1-30": t("1–30 days", "١–٣٠ يوم"), "31-60": t("31–60 days", "٣١–٦٠ يوم"), "61-90": t("61–90 days", "٦١–٩٠ يوم"), "90+": t("90+ days", "أكثر من ٩٠ يوم") })[b];
+  const bucketLabel = (b: ReturnType<typeof ageingBucket>["bucket"]) => ({ current: t("current", "جارٍ"), "1-30": t("1–30 days", "1–30 يوم"), "31-60": t("31–60 days", "31–60 يوم"), "61-90": t("61–90 days", "61–90 يوم"), "90+": t("90+ days", "أكثر من 90 يوم") })[b];
 
   return (
     <div className="space-y-4">

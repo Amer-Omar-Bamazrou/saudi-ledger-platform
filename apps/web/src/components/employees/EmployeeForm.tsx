@@ -161,10 +161,10 @@ export function EmployeeForm({ mode, employee, access, open, onOpenChange }: {
         <div className="grid grid-cols-2 gap-3 mt-2">
           {field("employeeNumber", t("Employee #", "رقم الموظف"))}
           {field("name", t("Full Name *", "الاسم الكامل *"))}
-          {field("nameAr", "الاسم بالعربي")}
+          {field("nameAr", t("Arabic name", "الاسم بالعربية"))}
           {field("nationalId", t("National ID / Iqama", "رقم الهوية / الإقامة"))}
           {field("jobTitle", t("Job Title", "المسمى الوظيفي"))}
-          {field("jobTitleAr", "المسمى الوظيفي")}
+          {field("jobTitleAr", t("Arabic job title", "المسمى الوظيفي بالعربية"))}
           {field("department", t("Department", "القسم"))}
           {field("gosiNumber", t("GOSI number", "رقم الاشتراك في التأمينات"))}
           {field("iban", "IBAN", { wide: true })}

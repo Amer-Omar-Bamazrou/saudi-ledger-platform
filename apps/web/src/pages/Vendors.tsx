@@ -88,7 +88,7 @@ export default function Vendors() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{t("Vendors", "الموردون")}</h1>
-          <p className="text-muted-foreground text-sm mt-1">{t("Accounts Payable", "الحسابات الدائنة")} — {paged?.page.total ?? 0} {t("active vendors", "مورد نشط")}</p>
+          <p className="text-muted-foreground text-sm mt-1">{t("Accounts Payable", "الحسابات الدائنة")} — {t("Active vendors", "الموردون النشطون")}: {paged?.page.total ?? 0}</p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild><Button className="gap-2"><Plus className="w-4 h-4" /> {t("New Vendor", "مورد جديد")}</Button></DialogTrigger>
