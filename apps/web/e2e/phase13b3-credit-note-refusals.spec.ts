@@ -83,7 +83,7 @@ test.describe.serial("Phase 13B-3 — the ledger's refusals reach the user", () 
       await expect(toast).toContainText(/only 150\.00 of the 150\.00 VAT charged on/);
       await noSidewaysScroll(page, viewport.width, `${label} with the refusal in view`);
       expect(await statusOf(overId), "nothing posted").toBe("draft");
-      await expect(page.getByTestId(`note-status-${overId}`)).toHaveText(/draft|مسودة/);
+      await expect(page.getByTestId(`note-status-${overId}`)).toHaveText(/Draft|مسودة/);
       await page.evaluate(() => localStorage.setItem("ksa_lang", "en"));
     });
   }
@@ -108,7 +108,7 @@ test.describe.serial("Phase 13B-3 — the ledger's refusals reach the user", () 
     await page.goto("/supplier-credit-notes");
     await page.getByTestId(`approve-note-${okId}`).click();
     await expect(page.getByRole("status").filter({ hasText: "Note posted" })).toBeVisible();
-    await expect(page.getByTestId(`note-status-${okId}`)).not.toHaveText("draft");
+    await expect(page.getByTestId(`note-status-${okId}`)).not.toHaveText("Draft");
     expect(await statusOf(okId)).not.toBe("draft");
     await page.reload();
     await page.getByTestId(`approve-note-${overId}`).click();

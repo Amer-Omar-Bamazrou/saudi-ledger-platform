@@ -23,7 +23,26 @@ const STATUS_AR: Record<string, string> = {
   planned: "مخططة",
 };
 
+/**
+ * 🔴 19B exit (walk defect 16): the English pages showed the stored code ("draft", "paid") where the Arabic pages read
+ * words. The same statuses in English words; each pairs with its Arabic above ("submitted" and "pending" are awaiting
+ * approval in both).
+ */
+const STATUS_EN: Record<string, string> = {
+  draft: "Draft",
+  submitted: "Awaiting approval",
+  sent: "Sent",
+  received: "Received",
+  approved: "Approved",
+  paid: "Paid",
+  overdue: "Overdue",
+  rejected: "Rejected",
+  converted: "Converted",
+  expired: "Expired",
+  pending: "Awaiting approval",
+  planned: "Planned",
+};
+
 export function statusLabel(status: string, lang: "en" | "ar"): string {
-  if (lang !== "ar") return status;
-  return STATUS_AR[status] ?? status;
+  return (lang === "ar" ? STATUS_AR : STATUS_EN)[status] ?? status;
 }

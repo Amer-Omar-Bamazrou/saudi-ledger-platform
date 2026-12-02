@@ -106,7 +106,7 @@ const columnOut = (c: DecidedColumn) => ({
 
 /** 19.17 — a column's Arabic labels as served: one entry per stored value; null for a column with none. */
 export const valuesOut = (column: DatasetColumn) =>
-  column.valuesAr ? Object.entries(column.valuesAr).map(([value, labelAr]) => ({ value, labelAr })) : null;
+  column.valuesAr ? Object.entries(column.valuesAr).map(([value, labelAr]) => ({ value, label: column.valuesEn?.[value] ?? value, labelAr })) : null;
 
 /**
  * 19.17 — a cell as a reader of `lang` is shown it in a FILE: a coded value by its Arabic label, a name by the row's Arabic
@@ -116,6 +116,11 @@ export function displayValue(column: DatasetColumn, row: DatasetRow, lang: "en" 
   const v = row[column.key];
   if (v == null) return null;
   if (typeof v === "boolean") return lang === "ar" ? (v ? "نعم" : "لا") : v ? "yes" : "no";
+  // 19B exit (walk defect 16): a coded value by its English words in an English file, as by its Arabic in an Arabic one
+  if (lang !== "ar") {
+    const words = column.valuesEn?.[String(v)];
+    if (words) return words;
+  }
   if (lang === "ar") {
     const label = column.valuesAr?.[String(v)];
     if (label) return label;
@@ -363,7 +368,10 @@ export function buildDatasetDocument(ds: DatasetDef, d: Allowed, groupKey: strin
       if (key === null) return lang === "ar" ? "بدون قيمة" : "(none)";
       // a yes/no column's group is named in the words its cells use (displayValue), never "true"/"false"
       if (column.kind === "bool") return displayValue(column, { [column.key]: key === "true" }, lang) as string;
-      if (lang !== "ar") return label ? `${key} — ${label}` : key;
+      if (lang !== "ar") {
+        const k = column.valuesEn?.[key] ?? key;
+        return label ? `${k} — ${label}` : k;
+      }
       if (column.nameAr) return labelAr ?? key;
       const k = column.valuesAr?.[key] ?? key;
       const l = labelAr ?? label;

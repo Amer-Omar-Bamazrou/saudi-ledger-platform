@@ -39,8 +39,9 @@ export const housingOf = (e: { gosiInKindHousing?: boolean; gosiInKindHousingExe
   !e.gosiInKindHousing ? "cash" : e.gosiInKindHousingExempt ? "in_kind_exempt" : "in_kind";
 export const housingFlags = (h: HousingChoice) => ({ gosiInKindHousing: h !== "cash", gosiInKindHousingExempt: h === "in_kind_exempt" });
 export const STATUSES = ["active", "inactive", "terminated"] as const;
+// 🔴 19B exit (walk defect 16): words in English too — the badge printed the stored code ("active")
 export const statusLabel = (s: string, t: (en: string, ar: string) => string) =>
-  s === "active" ? t("active", "نشط") : s === "inactive" ? t("inactive", "غير نشط") : t("terminated", "منتهي الخدمة");
+  s === "active" ? t("Active", "نشط") : s === "inactive" ? t("Inactive", "غير نشط") : t("Terminated", "منتهي الخدمة");
 
 /** The page's preview for the current period, from the one GOSI table and its rules: null when it cannot be computed. */
 function gosiPreview(nationality: string, regime: RegimeChoice, basic: number, housing: number, housingChoice: HousingChoice) {

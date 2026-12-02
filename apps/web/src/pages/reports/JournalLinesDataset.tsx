@@ -81,6 +81,8 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
     }
     const v = row[c.key];
     if (v == null || v === "") return "—";
+    // 19B exit: a yes/no (the opening column, GAP A) in words, as the other report screens draw it — it read "false"
+    if (typeof v === "boolean") return v ? t("yes", "نعم") : t("no", "لا");
     if (c.kind === "money") return fmtNum(Number(v));
     // 19.17: a stored value in the reader's language — the account by its Arabic name, a status and a source by their labels
     return valueText(c, row, lang) ?? "—";

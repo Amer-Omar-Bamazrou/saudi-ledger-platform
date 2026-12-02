@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabel";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, fmtNum } from "@/lib/api";
@@ -34,7 +35,7 @@ export default function InvoiceSummary() {
 }
 
 function InvoiceSummaryInner({ range }: { range: ReportDefaultRange }) {
-  const { t, n } = useLanguage();
+  const { t, n, lang } = useLanguage();
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
 
@@ -139,7 +140,7 @@ function InvoiceSummaryInner({ range }: { range: ReportDefaultRange }) {
                     <td className="py-2 pe-3 font-mono text-xs text-attention">{fmtNum(i.vatAmount)}</td>
                     <td className="py-2 pe-3 font-mono text-xs font-semibold">{fmtNum(i.total)}</td>
                     <td className="py-2 pe-3 font-mono text-xs text-negative">{fmtNum(i.total - i.paidAmount)}</td>
-                    <td className="py-2"><Badge className={`text-xs ${STATUS_STYLES[i.status] ?? ""}`}>{i.status}</Badge></td>
+                    <td className="py-2"><Badge className={`text-xs ${STATUS_STYLES[i.status] ?? ""}`}>{statusLabel(i.status, lang)}</Badge></td>
                   </tr>
                 ))}
               </tbody>

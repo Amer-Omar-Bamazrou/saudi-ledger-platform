@@ -8,5 +8,6 @@
 
 export interface ReportDatasetColumnValue {
   value: string;
+  label: string;
   labelAr: string;
 }

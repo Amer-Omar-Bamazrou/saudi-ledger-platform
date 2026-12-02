@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabel";
 import { arabicDays } from "@/lib/arabicUtils";
 import { useState } from "react";
 import { useParams, Link } from "wouter";
@@ -175,7 +176,7 @@ function WhtDetailsCard({ vendor }: { vendor: VendorDetailView }) {
 export default function VendorDetail() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   // 19B S2b (D4): what this role may read of the record, from the server's one class table and matrix — a withheld field is marked
   const access = useGetVendorFieldAccess();
   const contactWithheld = access.data?.fields.phone?.read === "none";
@@ -325,7 +326,7 @@ export default function VendorDetail() {
                         <td className="py-3 pe-4 font-mono text-xs text-muted-foreground">{b.vendorReference || "—"}</td>
                         <td className="py-3 pe-4 text-muted-foreground">{b.date}</td>
                         <td className="py-3 pe-4 text-muted-foreground">{b.dueDate || "—"}</td>
-                        <td className="py-3 pe-4"><Badge variant="outline" className="text-xs">{b.status}</Badge></td>
+                        <td className="py-3 pe-4"><Badge variant="outline" className="text-xs">{statusLabel(b.status, lang)}</Badge></td>
                         <td className="py-3 pe-4 font-mono">{money(b.total)}</td>
                         <td className="py-3 pe-4 font-mono">
                           <span className={outstanding > 0 ? "text-attention" : "text-positive"}>{money(outstanding)}</span>
@@ -390,7 +391,7 @@ export default function VendorDetail() {
                     <tr key={p.id} className="border-b border-border/50">
                       <td className="py-3 pe-4 font-mono text-xs">{p.orderNumber}</td>
                       <td className="py-3 pe-4 text-muted-foreground">{p.date}</td>
-                      <td className="py-3 pe-4"><Badge variant="outline" className="text-xs">{p.status}</Badge></td>
+                      <td className="py-3 pe-4"><Badge variant="outline" className="text-xs">{statusLabel(p.status, lang)}</Badge></td>
                       <td className="py-3 pe-4 font-mono">{money(p.total)}</td>
                     </tr>
                   ))}

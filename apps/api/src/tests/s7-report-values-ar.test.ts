@@ -41,10 +41,12 @@ const cells = (ds: DatasetDef, show: string[], rows: Record<string, unknown>[], 
   buildDatasetDocument(ds, allowed(ds, show), group, rows, { from: "2026-10-01", to: "2026-10-31" }, lang).tables[0]!.rows.map((r) => r.cells);
 
 describe("19B 19.17 — stored values in the reader's language (pure)", () => {
-  it("🔴 a file in Arabic shows a document's type and status in Arabic; in English as stored; a value with no Arabic stays as stored", () => {
+  it("🔴 a file shows a document's type and status in the reader's words, Arabic or English (19B exit, walk defect 16); a value with no words stays as stored", () => {
     const rows = [{ documentNumber: "INV-1", documentType: "invoice", status: "sent" }, { documentNumber: "CN-1", documentType: "credit_note", status: "paid" }, { documentNumber: "X", documentType: "invoice", status: "a_status_nobody_labelled" }];
     expect(cells(SALES_DOCUMENTS, ["documentNumber", "documentType", "status"], rows, "ar")).toEqual([["INV-1", "فاتورة", "صادرة"], ["CN-1", "إشعار دائن", "مدفوعة"], ["X", "فاتورة", "a_status_nobody_labelled"]]);
-    expect(cells(SALES_DOCUMENTS, ["documentNumber", "documentType", "status"], rows, "en")).toEqual([["INV-1", "invoice", "sent"], ["CN-1", "credit_note", "paid"], ["X", "invoice", "a_status_nobody_labelled"]]);
+    expect(cells(SALES_DOCUMENTS, ["documentNumber", "documentType", "status"], rows, "en")).toEqual([["INV-1", "Invoice", "Sent"], ["CN-1", "Credit note", "Paid"], ["X", "Invoice", "a_status_nobody_labelled"]]);
+    expect(cells(JOURNAL_LINES, ["status", "sourceType"], [{ status: "posted", sourceType: "bank_transaction", textOrigin: "bank_line" }], "en")).toEqual([["Posted", "Bank statement line"]]);
+    expect(cells(CASH_MOVEMENTS, ["type", "kind", "reviewStatus"], [{ type: "debit", kind: "operating", reviewStatus: "accepted" }], "en")).toEqual([["Debit", "operating", "accepted"]]);
     expect(cells(PURCHASE_DOCUMENTS, ["documentType", "status", "inputVat"], [{ documentType: "bill", status: "received", inputVat: "awaiting_evidence" }], "ar")).toEqual([["فاتورة مورد", "مستلمة", "الضريبة محتجزة — بانتظار الإثبات"]]);
     expect(cells(VAT_LINES, ["side", "taxCategory", "documentType"], [{ side: "purchases", taxCategory: "Z", documentType: "bill" }], "ar")).toEqual([["المشتريات", "خاضع لنسبة الصفر", "فاتورة مورد"]]);
     expect(cells(CASH_MOVEMENTS, ["type", "kind", "reviewStatus"], [{ type: "debit", kind: "transfer", reviewStatus: "pending_review" }], "ar")).toEqual([["مدين", "تحويل", "بانتظار المراجعة"]]);
@@ -94,6 +96,23 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
     for (const ds of Object.values(DATASETS)) for (const c of ds.columns) for (const [value, ar] of Object.entries(c.valuesAr ?? {})) {
       n += 1;
       expect([ds.name, c.key, value, ar, web.includes(`"${ar}"`)]).toEqual([ds.name, c.key, value, ar, true]);
+    }
+    expect(n).toBeGreaterThan(60);
+  });
+
+  it("🔴 19B exit (walk defect 16): English words for exactly the values that have Arabic, each found verbatim in the web's own source", () => {
+    const root = join(__dirname, "../../../web/src");
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) { if (n !== "generated") walk(p); } else if (/\.(ts|tsx)$/.test(n) && !/\.test\./.test(n)) files.push(p); } };
+    walk(root);
+    const web = files.map((f) => readFileSync(f, "utf8")).join("\n");
+    let n = 0;
+    for (const ds of Object.values(DATASETS)) for (const c of ds.columns) {
+      expect([ds.name, c.key, Object.keys(c.valuesEn ?? {}).sort()]).toEqual([ds.name, c.key, Object.keys(c.valuesAr ?? {}).sort()]);
+      for (const [value, en] of Object.entries(c.valuesEn ?? {})) {
+        n += 1;
+        expect([ds.name, c.key, value, en, web.includes(`"${en}"`)]).toEqual([ds.name, c.key, value, en, true]);
+      }
     }
     expect(n).toBeGreaterThan(60);
   });
@@ -167,8 +186,8 @@ describeDb("19B 19.17 — stored values in the reader's language (over HTTP)", (
     const col = (k: string) => body.columns.find((c: any) => c.key === k);
     expect(col("accountNameAr")).toMatchObject({ companionOf: "accountName" });
     expect(col("accountName")).toMatchObject({ nameAr: "accountNameAr", companionOf: null });
-    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", labelAr: "مرحّل" }]));
-    expect(col("sourceType").values).toEqual(expect.arrayContaining([{ value: "invoice", labelAr: "فاتورة" }]));
+    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", label: "Posted", labelAr: "مرحّل" }]));
+    expect(col("sourceType").values).toEqual(expect.arrayContaining([{ value: "invoice", label: "Invoice", labelAr: "فاتورة" }]));
     const rows = body.rows as Record<string, unknown>[];
     const arRow = rows.find((x) => x.accountName === ar.name);
     expect(arRow, JSON.stringify(rows)).toBeTruthy();
@@ -177,7 +196,7 @@ describeDb("19B 19.17 — stored values in the reader's language (over HTTP)", (
     expect(entry.after_state.columns).toEqual(["date", "accountName", "status", "sourceType"]);
   });
 
-  it("🔴 the CSV in Arabic carries the account's Arabic name, the status and the source in Arabic, and no companion column; in English, as stored", async () => {
+  it("🔴 the CSV in Arabic carries the account's Arabic name, the status and the source in Arabic, and no companion column; in English, their English words (19B exit, walk defect 16)", async () => {
     const q = `${WINDOW}&columns=accountName,status,sourceType`;
     const arCsv = await h.api("accountant", "GET", `/reports/datasets/journal_lines/export?${q}&lang=ar`);
     expect(arCsv.status, arCsv.text).toBe(200);
@@ -188,7 +207,8 @@ describeDb("19B 19.17 — stored values in the reader's language (over HTTP)", (
     expect(header.split(",").length, header).toBe(3);
     const enCsv = await h.api("accountant", "GET", `/reports/datasets/journal_lines/export?${q}&lang=en`);
     expect(enCsv.status).toBe(200);
-    expect(enCsv.text.split(/\r?\n/).some((l) => l.includes(ar.name) && l.includes("posted") && l.includes("invoice")), enCsv.text).toBe(true);
+    expect(enCsv.text.split(/\r?\n/).some((l) => l.includes(ar.name) && l.includes("Posted") && l.includes("Invoice")), enCsv.text).toBe(true);
+    expect(enCsv.text.split(/\r?\n/).some((l) => l.split(",").includes("posted") || l.split(",").includes("invoice")), enCsv.text).toBe(false);
     expect(enCsv.text).not.toContain(ar.nameAr);
   });
 
@@ -203,7 +223,7 @@ describeDb("19B 19.17 — stored values in the reader's language (over HTTP)", (
     const opened = ok(await h.api("viewer", "GET", `/report-deliveries/${copy.id}`));
     const col = (k: string) => opened.columns.find((c: any) => c.key === k);
     expect(col("accountNameAr")).toMatchObject({ companionOf: "accountName" });
-    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", labelAr: "مرحّل" }]));
+    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", label: "Posted", labelAr: "مرحّل" }]));
     const rows = opened.rows.journal_lines as Record<string, unknown>[];
     expect(rows.find((x) => x.accountName === ar.name)?.accountNameAr).toBe(ar.nameAr);
     expect(opened.groups.find((g: any) => g.label === ar.name)?.labelAr).toBe(ar.nameAr);
@@ -235,7 +255,7 @@ describeDb("19B 19.17 — stored values in the reader's language (over HTTP)", (
     await pool.query(`UPDATE report_deliveries SET content = $2::jsonb, content_sha256 = $3 WHERE id = $1`, [row.id, JSON.stringify(old), contentSha256(old)]);
     const opened = ok(await h.api("viewer", "GET", `/report-deliveries/${row.id}`));
     const col = (k: string) => opened.columns.find((c: any) => c.key === k);
-    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", labelAr: "مرحّل" }]));
+    expect(col("status").values).toEqual(expect.arrayContaining([{ value: "posted", label: "Posted", labelAr: "مرحّل" }]));
     expect(col("accountName").nameAr).toBe("accountNameAr");
     expect(col("accountNameAr")).toBeUndefined();
   });

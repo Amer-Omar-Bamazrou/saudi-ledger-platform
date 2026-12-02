@@ -108,7 +108,7 @@ test.describe.serial("R-12 step 3 (DR-18) — the approvals queue lists what you
     await expect(page.getByTestId(`approval-invoices-${keepersInvoice}`)).toHaveCount(0);
     await expect(page.getByTestId(`approval-invoices-${alphasInvoice}`)).toHaveCount(0);
     await page.goto("/invoices", { waitUntil: "networkidle" });
-    await expect(page.locator("tr", { hasText: `H11-K-${STAMP}` })).toContainText("submitted");
+    await expect(page.locator("tr", { hasText: `H11-K-${STAMP}` })).toContainText("Awaiting approval");
     await ctx.close();
   });
 

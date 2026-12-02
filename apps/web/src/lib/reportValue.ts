@@ -12,6 +12,11 @@ type Lang = "en" | "ar";
 export function valueText(c: ReportDatasetColumn, row: Record<string, unknown>, lang: Lang): string | null {
   const v = row[c.key];
   if (v == null || v === "") return null;
+  // 19B exit (walk defect 16): in English a coded value by its English words (the response's), never its code
+  if (lang !== "ar") {
+    const words = c.values?.find((x) => x.value === String(v))?.label;
+    if (words) return words;
+  }
   if (lang === "ar") {
     const label = c.values?.find((x) => x.value === String(v))?.labelAr;
     if (label) return label;
@@ -26,7 +31,7 @@ export function groupText(by: ReportDatasetColumn | undefined, g: { key: string 
   if (g.key == null) return { key: null, label: null };
   // 19B GAP A: a yes/no column's group in the words its cells use, never "true"/"false"
   if (by?.kind === "bool") return { key: g.key === "true" ? (lang === "ar" ? "نعم" : "yes") : lang === "ar" ? "لا" : "no", label: null };
-  if (lang !== "ar") return { key: g.key, label: g.label ?? null };
+  if (lang !== "ar") return { key: by?.values?.find((x) => x.value === g.key)?.label ?? g.key, label: g.label ?? null };
   // a name grouped by itself (an account's name): its Arabic name in its place
   if (by?.nameAr) return { key: g.labelAr ?? g.key, label: null };
   return { key: by?.values?.find((x) => x.value === g.key)?.labelAr ?? g.key, label: g.labelAr ?? g.label ?? null };

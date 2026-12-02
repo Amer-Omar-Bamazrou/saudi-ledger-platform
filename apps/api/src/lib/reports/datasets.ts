@@ -38,6 +38,12 @@ export interface DatasetColumn {
    */
   valuesAr?: Readonly<Record<string, string>>;
   /**
+   * 🔴 19B exit (walk defect 16) — the ENGLISH words for the same stored values: the English pages showed the code
+   * ("posted", "bank_transaction"). The same keys as `valuesAr` (the test checks), each a label the web already shows in
+   * English for that value, found verbatim in its source. A value with neither is shown as stored, in both languages.
+   */
+  valuesEn?: Readonly<Record<string, string>>;
+  /**
    * 19.17 — the column of the same row holding this value's Arabic NAME (an account's `name_ar`), shown to an Arabic
    * reader in its place when it has one. A run that shows this column also carries that one, as its companion
    * (`decide()`); it must be of the same class (the test checks).
@@ -92,6 +98,51 @@ const REVIEW_AR = { pending_review: "بانتظار المراجعة" } as const
 const VAT_SIDE_AR = { sales: "المبيعات", purchases: "المشتريات" } as const;
 // apps/web/src/pages/Invoices.tsx:473-476
 const TAX_CATEGORY_AR = { S: "خاضع للنسبة الأساسية", Z: "خاضع لنسبة الصفر", E: "معفى من الضريبة", O: "غير خاضع للضريبة" } as const;
+
+/**
+ * 🔴 19B exit (walk defect 16) — the English beside each map above, from the same web lines (or their English half).
+ */
+// apps/web/src/lib/journalLine.ts:15-16
+const JOURNAL_STATUS_EN = { posted: "Posted", reversed: "Reversed" } as const;
+// apps/web/src/lib/journalSourceLabels.ts:10-47
+const JOURNAL_SOURCE_EN = {
+  manual: "Manual entry", recurring: "Recurring entry", reversal: "Reversal of an entry", invoice: "Invoice", invoice_correction: "Invoice correction",
+  invoice_write_off: "Invoice write-off", credit_note_application: "Credit note applied", customer_payment: "Customer receipt",
+  customer_payment_allocation: "Customer receipt allocated", customer_allocation_correction: "Customer allocation corrected", customer_refund: "Refund to a customer",
+  customer_payment_reclassification: "Customer receipt reclassified", bill: "Supplier bill", bill_payment: "Supplier bill paid",
+  vat_evidence: "Input VAT evidence", supplier_payment: "Payment to a supplier", supplier_advance_allocation: "Supplier advance allocated",
+  supplier_allocation_reversal: "Supplier allocation reversed", supplier_payment_reclassification: "Supplier payment reclassified", supplier_refund: "Refund from a supplier",
+  bank_transfer: "Transfer between accounts", bank_transaction: "Bank statement line", payroll_run: "Payroll run", payroll_net_pay: "Net pay paid",
+  payroll_gosi_payment: "GOSI contributions paid", depreciation: "Depreciation", asset_disposal: "Asset disposal", recognition: "Scheduled recognition",
+  tax_computation: "Tax computation", wht_remittance: "Withholding tax remitted", wht_remittance_reversal: "Withholding remittance reversed",
+  migration_opening: "Opening balances migrated", migration_reversal: "Opening balances reversed", opening_correction: "Opening balance corrected",
+  vat_return_filing: "VAT return filed", legacy_unclassified: "Unclassified (older entry)", demo_seed: "Demonstration data", test_fixture: "Test data",
+} as const;
+// apps/web/src/pages/CustomerStatement.tsx:30-39
+const SALES_TYPE_EN = {
+  invoice: "Invoice", credit_note: "Credit note", debit_note: "Debit note", advance_invoice: "Advance tax invoice",
+  advance_credit_note: "Credit note — advance", recovery_invoice: "Tax invoice — recovery (Art. 40(9))",
+} as const;
+// bill: apps/web/src/lib/journalSourceLabels.ts:22; notes: apps/web/src/pages/SupplierStatements.tsx:33-34; advances as PURCHASE_TYPE_AR
+const PURCHASE_TYPE_EN = {
+  bill: "Supplier bill", credit_note: "Credit note", debit_note: "Debit note",
+  advance_invoice: SALES_TYPE_EN.advance_invoice, advance_credit_note: SALES_TYPE_EN.advance_credit_note,
+} as const;
+// apps/web/src/lib/statusLabel.ts (STATUS_EN)
+const SALES_STATUS_EN = { sent: "Sent", paid: "Paid" } as const;
+const PURCHASE_STATUS_EN = { received: "Received", approved: "Approved", paid: "Paid" } as const;
+// apps/web/src/lib/vatEvidence.ts:42-44
+const INPUT_VAT_EN = { claimed: "Input VAT claimed", awaiting_evidence: "VAT held — awaiting evidence", not_deductible: "VAT in cost — not deductible" } as const;
+// apps/web/src/pages/Upload.tsx:537-538
+const DIRECTION_EN = { debit: "Debit", credit: "Credit" } as const;
+// apps/web/src/pages/Transactions.tsx:217, :254
+const CASH_KIND_EN = { transfer: "Transfer", settlement: "Settlement" } as const;
+// apps/web/src/pages/Transactions.tsx:277
+const REVIEW_EN = { pending_review: "Pending review" } as const;
+// apps/web/src/nav/tree.ts:148, :201
+const VAT_SIDE_EN = { sales: "Sales", purchases: "Purchases" } as const;
+// apps/web/src/pages/Invoices.tsx:473-476
+const TAX_CATEGORY_EN = { S: "Standard rated", Z: "Zero-rated", E: "Exempt", O: "Out of scope" } as const;
 
 /**
  * 19.17 — stored values with NO approved Arabic: shown as stored, in every language, until the owner approves a term
@@ -168,8 +219,8 @@ export const JOURNAL_LINES: DatasetDef = {
     text("lineId", "Line", "السطر", { kind: "int" }),
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true }),
     text("entryNumber", "Entry", "رقم القيد", { sortable: true }),
-    text("status", "Status", "الحالة", { valuesAr: JOURNAL_STATUS_AR }),
-    text("sourceType", "Source", "المصدر", { filterable: true, groupable: true, valuesAr: JOURNAL_SOURCE_AR }),
+    text("status", "Status", "الحالة", { valuesAr: JOURNAL_STATUS_AR, valuesEn: JOURNAL_STATUS_EN }),
+    text("sourceType", "Source", "المصدر", { filterable: true, groupable: true, valuesAr: JOURNAL_SOURCE_AR, valuesEn: JOURNAL_SOURCE_EN }),
     // 19B GAP A (owner, 2026-11-30): the entry is one of the migration's — its opening journal, that journal's reversal,
     // or a correction of a migrated amount, whatever its date (one shared set: JOURNAL_OPENING_SOURCES)
     OPENING_COLUMN,
@@ -211,10 +262,10 @@ export const SALES_DOCUMENTS: DatasetDef = {
   columns: [
     text("documentId", "Document id", "معرّف المستند", { kind: "int" }),
     text("documentNumber", "Number", "الرقم", { sortable: true }),
-    text("documentType", "Type", "النوع", { groupable: true, valuesAr: SALES_TYPE_AR }),
+    text("documentType", "Type", "النوع", { groupable: true, valuesAr: SALES_TYPE_AR, valuesEn: SALES_TYPE_EN }),
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true, groupable: true, groupAs: "month" }),
     text("dueDate", "Due date", "تاريخ الاستحقاق", { kind: "date" }),
-    text("status", "Status", "الحالة", { groupable: true, valuesAr: SALES_STATUS_AR }),
+    text("status", "Status", "الحالة", { groupable: true, valuesAr: SALES_STATUS_AR, valuesEn: SALES_STATUS_EN }),
     text("customerId", "Customer id", "معرّف العميل", { kind: "int" }),
     text("customerName", "Customer", "العميل", { groupable: true }),
     text("currency", "Currency", "العملة"),
@@ -248,10 +299,10 @@ export const PURCHASE_DOCUMENTS: DatasetDef = {
     text("documentId", "Document id", "معرّف المستند", { kind: "int" }),
     text("documentNumber", "Number", "الرقم", { sortable: true }),
     text("supplierReference", "Supplier's number", "رقم مستند المورد"),
-    text("documentType", "Type", "النوع", { groupable: true, valuesAr: PURCHASE_TYPE_AR }),
+    text("documentType", "Type", "النوع", { groupable: true, valuesAr: PURCHASE_TYPE_AR, valuesEn: PURCHASE_TYPE_EN }),
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true, groupable: true, groupAs: "month" }),
     text("dueDate", "Due date", "تاريخ الاستحقاق", { kind: "date" }),
-    text("status", "Status", "الحالة", { groupable: true, valuesAr: PURCHASE_STATUS_AR }),
+    text("status", "Status", "الحالة", { groupable: true, valuesAr: PURCHASE_STATUS_AR, valuesEn: PURCHASE_STATUS_EN }),
     text("vendorId", "Supplier id", "معرّف المورد", { kind: "int" }),
     text("vendorName", "Supplier", "المورد", { groupable: true }),
     text("currency", "Currency", "العملة"),
@@ -267,7 +318,7 @@ export const PURCHASE_DOCUMENTS: DatasetDef = {
     // outstanding, a supplier credit note MINUS what it still has to give (billPosition's one definition). Per supplier
     // it is the AP control balance; applying a note does not move it (as the GL: an application posts nothing).
     money("openBalance", "Open balance (credit notes negative)", "الرصيد المفتوح (إشعارات الدائن بالسالب)"),
-    text("inputVat", "Input VAT", "ضريبة المدخلات", { valuesAr: INPUT_VAT_AR }),
+    text("inputVat", "Input VAT", "ضريبة المدخلات", { valuesAr: INPUT_VAT_AR, valuesEn: INPUT_VAT_EN }),
     OPENING_COLUMN,
   ],
   filters: { ...DOC_FILTERS, is_opening: "isOpening" },
@@ -291,12 +342,12 @@ export const CASH_MOVEMENTS: DatasetDef = {
     text("transactionId", "Movement id", "معرّف الحركة", { kind: "int" }),
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true, groupable: true, groupAs: "month" }),
     text("description", "Bank text", "نص كشف البنك"),
-    text("type", "Direction", "الاتجاه", { groupable: true, valuesAr: DIRECTION_AR }),
-    text("kind", "Kind", "النوع", { groupable: true, valuesAr: CASH_KIND_AR }),
+    text("type", "Direction", "الاتجاه", { groupable: true, valuesAr: DIRECTION_AR, valuesEn: DIRECTION_EN }),
+    text("kind", "Kind", "النوع", { groupable: true, valuesAr: CASH_KIND_AR, valuesEn: CASH_KIND_EN }),
     money("amount", "Amount", "المبلغ"),
     money("signedAmount", "Signed amount", "المبلغ بالإشارة"),
     money("vatAmount", "VAT", "الضريبة"),
-    text("reviewStatus", "Review", "المراجعة", { groupable: true, valuesAr: REVIEW_AR }),
+    text("reviewStatus", "Review", "المراجعة", { groupable: true, valuesAr: REVIEW_AR, valuesEn: REVIEW_EN }),
     text("bankAccountId", "Bank account id", "معرّف الحساب البنكي", { kind: "int", groupable: true }),
     text("categoryId", "Account id", "معرّف الحساب", { kind: "int" }),
     text("categoryName", "Account", "الحساب", { groupable: true, nameAr: "categoryNameAr" }),
@@ -345,13 +396,13 @@ export const VAT_LINES: DatasetDef = {
   native: ["invoices", "bills"],
   columns: [
     text("lineNo", "Line", "السطر", { kind: "int" }),
-    text("side", "Side", "الجانب", { groupable: true, valuesAr: VAT_SIDE_AR }),
+    text("side", "Side", "الجانب", { groupable: true, valuesAr: VAT_SIDE_AR, valuesEn: VAT_SIDE_EN }),
     text("source", "Source", "المصدر"),
     text("documentId", "Document id", "معرّف المستند", { kind: "int" }),
     text("documentNumber", "Number", "الرقم"),
-    text("documentType", "Type", "النوع", { valuesAr: { ...SALES_TYPE_AR, bill: PURCHASE_TYPE_AR.bill } }),
+    text("documentType", "Type", "النوع", { valuesAr: { ...SALES_TYPE_AR, bill: PURCHASE_TYPE_AR.bill }, valuesEn: { ...SALES_TYPE_EN, bill: PURCHASE_TYPE_EN.bill } }),
     text("date", "Date", "التاريخ", { kind: "date", filterable: true, sortable: true, groupable: true, groupAs: "month" }),
-    text("taxCategory", "Tax category", "الفئة الضريبية", { groupable: true, valuesAr: TAX_CATEGORY_AR }),
+    text("taxCategory", "Tax category", "الفئة الضريبية", { groupable: true, valuesAr: TAX_CATEGORY_AR, valuesEn: TAX_CATEGORY_EN }),
     money("taxable", "Taxable amount", "المبلغ الخاضع"),
     money("vat", "VAT", "الضريبة"),
     text("taxableBox", "Box (amount)", "الخانة (المبلغ)", { kind: "int", groupable: true }),

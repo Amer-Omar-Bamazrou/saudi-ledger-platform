@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabel";
 import { DEFAULT_VAT_RATE, CHARGE_SUBSTANCES, art54Deadline, type ChargeSubstance } from "@workspace/shared";
 import { useState } from "react";
 import { chargeSubstanceLabel, chargeSubstanceRoute, debitNoteRefusalText } from "@/lib/debitNoteRefusals";
@@ -79,7 +80,7 @@ export default function CreditNotes() {
   const [form, setForm] = useState(makeEmpty());
   const [error, setError] = useState("");
   const { toast } = useToast();
-  const { t, n: nameOf } = useLanguage();
+  const { t, n: nameOf, lang } = useLanguage();
   const qc = useQueryClient();
 
   /**
@@ -392,7 +393,7 @@ export default function CreditNotes() {
                       {/* Walk L5: the reason wraps; truncated, "Goods returned" read "…ods returned" */}
                       <td className="max-w-[16rem] min-w-[8rem] whitespace-normal break-words" data-testid="credit-note-reason">{n.noteReason ?? "—"}</td>
                       <td>
-                        <Badge className={STATUS_STYLES[n.status] ?? ""}>{n.status}</Badge>
+                        <Badge className={STATUS_STYLES[n.status] ?? ""}>{statusLabel(n.status, lang)}</Badge>
                       </td>
                       {/* Displayed with the sign the books apply, so the row reads
                           the way it affects the customer's balance. */}
