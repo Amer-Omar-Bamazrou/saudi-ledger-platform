@@ -58,6 +58,8 @@ export function CustomerForm({ mode, customer, access, open, onOpenChange }: {
   const read = (f: CustomerFormField) => access?.fields[f]?.read ?? "read";
   /** Write-only here: the role may write the field but not read it back (the national ID for a bookkeeper). */
   const blind = (f: CustomerFormField) => mode === "edit" && can(f) && read(f) !== "read";
+  // 🔴 19B exit (walk defect 11): a role that may write no field cannot add a customer — say so, instead of an empty form
+  const nothingToWrite = mode === "create" && access != null && !Object.values(access.fields).some((x) => x.write === true);
   const body = () => customerFormBody(mode, form, initial, can, blind);
 
   const save = useMutation({
@@ -95,6 +97,11 @@ export function CustomerForm({ mode, customer, access, open, onOpenChange }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto" data-testid="customer-form">
         <DialogHeader><DialogTitle>{mode === "create" ? t("New Customer", "عميل جديد") : t(`Edit ${customer?.name ?? ""}`, `تعديل ${customer?.name ?? ""}`)}</DialogTitle></DialogHeader>
+        {nothingToWrite ? (
+          <p className="text-sm text-foreground" data-testid="customer-form-refused">
+            {t("Your role cannot add customers. An admin can change your role in User Management.", "دورك لا يتيح إضافة العملاء. يمكن لمسؤول النظام تغيير دورك من إدارة المستخدمين.")}
+          </p>
+        ) : (<>
         <div className="grid grid-cols-2 gap-3 mt-2">
           {field("name")}{field("nameAr")}
           {field("taxNumber", { ltr: true, numeric: true })}{field("crNumber", { ltr: true, numeric: true })}
@@ -121,6 +128,7 @@ export function CustomerForm({ mode, customer, access, open, onOpenChange }: {
         <Button className="w-full mt-4" data-testid="customer-form-save" onClick={() => save.mutate()} disabled={form.name.trim() === "" || save.isPending || changes === 0}>
           {save.isPending ? t("Saving...", "جارٍ الحفظ...") : mode === "create" ? t("Create Customer", "إنشاء عميل") : t("Save", "حفظ")}
         </Button>
+        </>)}
       </DialogContent>
     </Dialog>
   );

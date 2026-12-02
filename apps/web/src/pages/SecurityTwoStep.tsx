@@ -3,6 +3,7 @@
  * requires it, how many recovery codes are left, and — where it is off — setting it up. Replacing a factor that is on
  * is a reset, done by the platform after verifying identity; this page says so rather than offering a control.
  */
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMfaStatusQueryKey, useGetMfaStatus } from "@workspace/api-client-react";
 import { MfaEnrolment } from "@/components/mfa/MfaEnrolment";
@@ -18,6 +19,10 @@ export default function SecurityTwoStep() {
   const qc = useQueryClient();
   const status = useGetMfaStatus();
   const s = status.data;
+  // 🔴 19B exit (walk defect 9): on from the moment set-up succeeds — the status is refetched only when the recovery codes
+  // are dismissed, and until then the badge read Off for a factor that was on
+  const [turnedOn, setTurnedOn] = useState(false);
+  const on = s?.state === "active" || turnedOn;
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -36,8 +41,8 @@ export default function SecurityTwoStep() {
           <CardTitle className="text-base flex flex-wrap items-center gap-2">
             {t("Status", "الحالة")}
             {s && (
-              <Badge variant={s.state === "active" ? "default" : "secondary"} data-testid="two-step-state">
-                {s.state === "active" ? t("On", "مفعَّل") : t("Off", "غير مفعَّل")}
+              <Badge variant={on ? "default" : "secondary"} data-testid="two-step-state">
+                {on ? t("On", "مفعَّل") : t("Off", "غير مفعَّل")}
               </Badge>
             )}
           </CardTitle>
@@ -70,7 +75,7 @@ export default function SecurityTwoStep() {
               </p>
             </>
           ) : (
-            <MfaEnrolment onDone={() => qc.invalidateQueries({ queryKey: getGetMfaStatusQueryKey() })} />
+            <MfaEnrolment onActivated={() => setTurnedOn(true)} onDone={() => qc.invalidateQueries({ queryKey: getGetMfaStatusQueryKey() })} />
           )}
           {s?.lastResetAt && (
             <Alert data-testid="two-step-last-reset">

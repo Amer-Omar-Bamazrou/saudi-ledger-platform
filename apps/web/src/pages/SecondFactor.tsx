@@ -45,7 +45,10 @@ export default function SecondFactor({ step }: { step: "code" | "enrol" }) {
           </CardTitle>
           <CardDescription>
             {step === "code"
-              ? t("Your password was accepted. Enter the code from your authenticator app to finish signing in.", "قُبلت كلمة مرورك. أدخل الرمز من تطبيق المصادقة لإكمال تسجيل الدخول.")
+              ? useRecovery
+                // 🔴 19B exit (walk defect 9): the recovery-code mode asks for a recovery code (it kept the app's instruction)
+                ? t("Your password was accepted. Enter one of your recovery codes to finish signing in.", "قُبلت كلمة مرورك. أدخل أحد رموز الاسترداد لإكمال تسجيل الدخول.")
+                : t("Your password was accepted. Enter the code from your authenticator app to finish signing in.", "قُبلت كلمة مرورك. أدخل الرمز من تطبيق المصادقة لإكمال تسجيل الدخول.")
               : t(
                   "Your role requires two-step verification. Set it up to continue — until then, nothing else opens.",
                   "دورك يتطلب التحقق بخطوتين. أكمل إعداده للمتابعة — لن يُفتح أي شيء آخر قبل ذلك.",
