@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabel";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, fmtNum } from "@/lib/api";
@@ -43,7 +44,7 @@ export default function PayrollReport() {
 }
 
 function PayrollReportInner({ range }: { range: ReportDefaultRange }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
 
@@ -134,7 +135,7 @@ function PayrollReportInner({ range }: { range: ReportDefaultRange }) {
                     <td className="py-2 pe-3 font-mono text-positive">{r.totalAllowances === undefined ? <Withheld cls="compensation" testId={`payroll-report-withheld-totalAllowances-${r.id}`} /> : fmtNum(r.totalAllowances)}</td>
                     <td className="py-2 pe-3 font-mono text-negative">{fmtNum(r.totalDeductions)}</td>
                     <td className="py-2 pe-3 font-mono font-semibold">{fmtNum(r.totalNetPay)}</td>
-                    <td className="py-2"><Badge className={`text-xs ${STATUS_STYLES[r.status] ?? ""}`}>{r.status}</Badge></td>
+                    <td className="py-2"><Badge className={`text-xs ${STATUS_STYLES[r.status] ?? ""}`}>{statusLabel(r.status, lang)}</Badge></td>
                   </tr>
                 ))}
               </tbody>

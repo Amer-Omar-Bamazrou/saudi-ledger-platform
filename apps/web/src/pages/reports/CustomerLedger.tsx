@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabel";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, fmtNum } from "@/lib/api";
@@ -24,7 +25,7 @@ import { ReportFilterRow } from "@/components/reports/ReportFilterRow";
 const STATUS_STYLES: Record<string, string> = { draft: "bg-secondary text-muted-foreground", sent: "bg-info-surface/20 text-info", paid: "bg-positive-surface/20 text-positive", partial: "bg-attention-surface/20 text-attention" };
 
 function CustomerRow({ cust }: { cust: CustomerLedgerCustomer }) {
-  const { t, n } = useLanguage();
+  const { t, n, lang } = useLanguage();
   const [expanded, setExpanded] = useState(true);
   return (
     <div className="border border-border rounded-lg overflow-hidden mb-3">
@@ -64,7 +65,7 @@ function CustomerRow({ cust }: { cust: CustomerLedgerCustomer }) {
                 <td className="py-2 px-4 font-mono text-xs font-semibold">{fmtNum(inv.total)}</td>
                 <td className="py-2 px-4 font-mono text-xs text-positive">{fmtNum(inv.paidAmount)}</td>
                 <td className="py-2 px-4 font-mono text-xs text-negative">{fmtNum(inv.outstanding)}</td>
-                <td className="py-2 px-4"><Badge className={`text-xs ${STATUS_STYLES[inv.status] ?? ""}`}>{inv.status}</Badge></td>
+                <td className="py-2 px-4"><Badge className={`text-xs ${STATUS_STYLES[inv.status] ?? ""}`}>{statusLabel(inv.status, lang)}</Badge></td>
               </tr>
             ))}
           </tbody>

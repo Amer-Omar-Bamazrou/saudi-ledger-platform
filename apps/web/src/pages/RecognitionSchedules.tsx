@@ -78,8 +78,8 @@ export default function RecognitionSchedules() {
   const assets = all.filter((c) => c.type === "asset" && c.isPosting !== false);
   const name = (c: Category) => (lang === "ar" && c.nameAr ? c.nameAr : c.name);
   // 🔴 The re-walk (2026-11-08): the badge printed the raw status ("draft", "active") in Arabic mode.
-  // English keeps the text it has always shown (recognition-schedules.spec.ts reads it); Arabic gets its own words.
-  const statusLabel = (st: string) => ({ draft: t("draft", "مسودة"), active: t("active", "نشط"), completed: t("completed", "مكتمل"), cancelled: t("cancelled", "ملغى") } as Record<string, string>)[st] ?? st;
+  // 🔴 19B exit (walk defect 16): English reads words too — it kept the stored code ("draft", "active").
+  const statusLabel = (st: string) => ({ draft: t("Draft", "مسودة"), active: t("Active", "نشط"), completed: t("Completed", "مكتمل"), cancelled: t("Cancelled", "ملغى") } as Record<string, string>)[st] ?? st;
 
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-full" data-testid="page-recognition-schedules">
@@ -179,7 +179,7 @@ export default function RecognitionSchedules() {
                       <td className="py-1.5 pe-3 text-end"><Money v={r.amount} /></td>
                       <td className="py-1.5 pe-3 text-xs">
                         {r.journalEntryId == null
-                          ? <span className="text-muted-foreground">{t("planned", "مخطط")}</span>
+                          ? <span className="text-muted-foreground">{t("Planned", "مخطط")}</span>
                           : <span className="font-mono text-positive" dir="ltr">#{r.journalEntryId}</span>}
                       </td>
                     </tr>

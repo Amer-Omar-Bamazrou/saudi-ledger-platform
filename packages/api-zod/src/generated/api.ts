@@ -6585,6 +6585,7 @@ export const OpenReportDeliveryResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -6736,6 +6737,7 @@ export const ListReportDatasetsResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -6793,6 +6795,7 @@ export const RunJournalLinesDatasetResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -6902,6 +6905,7 @@ export const RunSalesDocumentsDatasetResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -7012,6 +7016,7 @@ export const RunPurchaseDocumentsDatasetResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -7125,6 +7130,7 @@ export const RunCashMovementsDatasetResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),
@@ -7230,6 +7236,7 @@ export const RunVatLinesDatasetResponse = zod.object({
   "sortable": zod.boolean(),
   "values": zod.array(zod.object({
   "value": zod.string(),
+  "label": zod.string(),
   "labelAr": zod.string()
 })).nullish().describe('19.17 — what an Arabic reader is shown for each stored value of a coded column; a value not listed is shown as stored'),
   "nameAr": zod.string().nullish().describe('19.17 — the column of the same row holding this value\'s Arabic name (an account\'s), shown in Arabic in its place'),

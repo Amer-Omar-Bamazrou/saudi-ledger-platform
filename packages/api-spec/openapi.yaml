@@ -9486,9 +9486,11 @@ components:
         companionOf: { type: string, nullable: true, description: "19.17 — carried for that column (its Arabic name), not asked for: never shown as a column of its own" }
     ReportDatasetColumnValue:
       type: object
-      required: [value, labelAr]
+      required: [value, label, labelAr]
       properties:
         value: { type: string }
+        # 19B exit (walk defect 16): the value's English words (the stored value where none is defined)
+        label: { type: string }
         labelAr: { type: string }
     ReportDatasetSummary:
       type: object

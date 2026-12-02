@@ -101,7 +101,8 @@ function NavLink({
       )}
     >
       {Icon && <Icon className="w-4 h-4 shrink-0" />}
-      <span className="truncate">{lang === "ar" ? entry.labelAr : entry.label}</span>
+      {/* 🔴 19B exit (walk defect 16): a label wraps rather than being cut with "…" ("Cost Centres & Proj...") */}
+      <span className="min-w-0 break-words leading-snug">{lang === "ar" ? entry.labelAr : entry.label}</span>
       {/*
         🔴 A quiet marker, not a warning. A Coming Soon entry is a real link to
         a real page that explains itself; dressing it as broken would teach the
@@ -340,8 +341,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="text-xs font-bold text-primary">{user.name.charAt(0).toUpperCase()}</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-foreground truncate">{user.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                <p className="text-xs font-medium text-foreground break-words">{user.name}</p>
+                <p className="text-xs text-muted-foreground wrap-anywhere" dir="ltr">{user.email}</p>
               </div>
             </div>
             <OrgSwitcher />
