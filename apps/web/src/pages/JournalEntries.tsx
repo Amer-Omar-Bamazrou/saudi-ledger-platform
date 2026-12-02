@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ScrollFrame } from "@/components/ScrollFrame";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, fmtNum } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,6 +64,12 @@ export default function JournalEntries() {
     const raw = Number(new URLSearchParams(window.location.search).get("entry"));
     return Number.isInteger(raw) && raw > 0 ? raw : null;
   });
+  // 🔴 19B exit (walk defect 4): below 2xl the entry's lines sit under the list — a selection brings them into view
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedId === null || typeof window === "undefined" || window.matchMedia("(min-width: 1536px)").matches) return;
+    detailRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selectedId]);
   const [form, setForm] = useState({ entryNumber: "", date: businessToday(), description: "", reference: "", notes: "", correctionKind: "" });
   const [lines, setLines] = useState<LineForm[]>([{ ...emptyLine }, { ...emptyLine }]);
   const qc = useQueryClient();
@@ -329,13 +336,15 @@ export default function JournalEntries() {
         </CardHeader>
       </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-        <Card className="col-span-3 border-border bg-card">
+      {/* 🔴 19B exit (walk defect 4): side by side only where the list fits beside the panel (2xl); below that the
+          list takes the width and the entry's lines follow it — beside the panel at 1280 px its last column was cut to "R" */}
+      <div className="grid grid-cols-1 2xl:grid-cols-5 gap-4">
+        <Card className="2xl:col-span-3 border-border bg-card">
           <CardContent className="pt-4">
             {isLoading ? <div className="text-muted-foreground text-sm p-4">{t("Loading...", "جارٍ التحميل...")}</div> : entries.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground"><BookOpen className="w-8 h-8 mx-auto mb-3 opacity-40" /><p>{t("No journal entries yet.", "لا توجد قيود يومية بعد.")}</p></div>
             ) : (
-              <div className="overflow-x-auto"><table className="w-full text-sm">
+              <ScrollFrame><table className="w-full text-sm">
                 <thead><tr className="border-b border-border text-muted-foreground text-xs uppercase">{[
                   t("Entry #", "رقم القيد"),
                   t("Date", "التاريخ"),
@@ -347,7 +356,7 @@ export default function JournalEntries() {
                 ].map(h=><th key={h} className="text-start pb-2 pe-3 font-medium">{h}</th>)}</tr></thead>
                 <tbody>{entries.map(e=>(
                   <tr key={e.id} className={`border-b border-border/50 transition-colors cursor-pointer ${selectedId===e.id?"bg-primary/5":"hover:bg-secondary/20"}`} onClick={()=>setSelectedId(selectedId===e.id?null:e.id)}>
-                    <td className="py-2 pe-3 font-mono text-xs text-primary">{e.entryNumber}</td>
+                    <td className="py-2 pe-3 font-mono text-xs text-primary whitespace-nowrap">{e.entryNumber}</td>
                     <td className="py-2 pe-3 text-xs text-muted-foreground"><DualDate date={e.date} /></td>
                     <td className="py-2 pe-3 max-w-[140px] truncate"><BankText row={e} /></td>
                     <td className="py-2 pe-3 font-mono text-xs text-positive">{fmtNum(e.totalDebit)}</td>
@@ -364,7 +373,7 @@ export default function JournalEntries() {
                     </td>
                   </tr>
                 ))}</tbody>
-              </table></div>
+              </table></ScrollFrame>
             )}
             {/* 🔴 Walk W8: on the PAGE — it was inside the new-entry dialog, so past one page no entry could be reached.
               🔴 The page says what it is showing and of how many, and gives a
@@ -398,7 +407,7 @@ export default function JournalEntries() {
           </CardContent>
         </Card>
 
-        <Card className="col-span-2 border-border bg-card">
+        <Card ref={detailRef} className="2xl:col-span-2 border-border bg-card" data-testid="je-detail-panel">
           <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("Entry Detail", "تفاصيل القيد")}</CardTitle></CardHeader>
           <CardContent>
             {!selectedEntry ? <div className="text-center py-8 text-muted-foreground text-sm">{t("Select an entry to view its lines", "اختر قيداً لعرض سطوره")}</div> : (

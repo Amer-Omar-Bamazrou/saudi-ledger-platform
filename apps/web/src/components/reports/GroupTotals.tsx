@@ -3,6 +3,7 @@
  * share this). The screen adds nothing up: every figure here is the response's. A total the role is not given is marked
  * withheld in its place, never shown as zero; where the report has no grand total, that is said in words.
  */
+import { ScrollFrame } from "@/components/ScrollFrame";
 import type { ReportDatasetColumn, ReportDatasetGroup, ReportDatasetTotals, ReportDatasetWithheld } from "@workspace/api-client-react";
 import { fmtNum } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -45,7 +46,7 @@ export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, 
       <h2 className="text-sm font-semibold text-foreground pb-2">
         {t(`Subtotals by ${name(groupedBy)}${byMonth ? " (month)" : ""}`, `المجاميع الفرعية حسب ${name(groupedBy)}${byMonth ? " (الشهر)" : ""}`)}
       </h2>
-      <table className="w-full text-sm">
+      <ScrollFrame><table className="w-full text-sm">
         <thead>
           <tr className="text-muted-foreground border-b border-border">
             <th className="text-start py-2 pe-3 font-medium">{name(groupedBy)}</th>
@@ -75,7 +76,7 @@ export function GroupTotals({ groupedBy, groups, grandTotal, columns, withheld, 
             </tr>
           )}
         </tbody>
-      </table>
+      </table></ScrollFrame>
       {!grandTotal && (
         <p className="text-xs text-muted-foreground pt-2" data-testid={`${testId}-no-grand`}>
           {t("This report has no grand total: a total over all its rows would not be a figure of the books.", "لا يوجد إجمالي عام لهذا التقرير: مجموع كل سطوره ليس رقماً من أرقام الدفاتر.")}

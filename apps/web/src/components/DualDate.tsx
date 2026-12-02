@@ -43,13 +43,14 @@ export function DualDate({
   if (!date) return <>—</>;
   const gregorian = fmtDate(date);
   const hijri = dual ? formatHijri(date, lang) : null;
-  if (!hijri) return <>{gregorian}</>;
+  // 🔴 19B exit (walk defect 15): a date is never broken across lines ("27 Nov" / "2026" in a narrow column)
+  if (!hijri) return <span className="whitespace-nowrap">{gregorian}</span>;
 
-  if (inline) return <span title={hijri}>{gregorian}</span>;
+  if (inline) return <span title={hijri} className="whitespace-nowrap">{gregorian}</span>;
   return (
     <span className="inline-flex flex-col leading-tight">
-      <span>{gregorian}</span>
-      <span className="text-[10px] opacity-70">{hijri}</span>
+      <span className="whitespace-nowrap">{gregorian}</span>
+      <span className="text-[10px] opacity-70 whitespace-nowrap">{hijri}</span>
     </span>
   );
 }

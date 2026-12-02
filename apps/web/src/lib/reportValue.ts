@@ -43,3 +43,14 @@ export function shownColumns(columns: readonly ReportDatasetColumn[]): ReportDat
   const named = new Set(columns.map((c) => c.nameAr).filter((k): k is string => !!k));
   return columns.filter((c) => !c.companionOf && !named.has(c.key));
 }
+
+/**
+ * 🔴 19B exit (walk defect 15) — a report cell's class. A date, an amount, a count, and any value with no space in it (a
+ * document number, an ISO date) is drawn on one line: narrow columns broke them at their hyphens ("2026-11-" / "27",
+ * "INV-2026-" / "000001"). Words may still wrap. The table scrolls inside its frame when it is wider (ScrollFrame).
+ */
+export function cellClass(c: { kind?: string }, shown: unknown): string {
+  const token = typeof shown === "string" && shown !== "" && !/\s/.test(shown);
+  const oneLine = c.kind === "date" || c.kind === "money" || c.kind === "int" || token;
+  return ["py-2 pe-3", c.kind === "money" ? "font-mono" : "", oneLine ? "whitespace-nowrap" : ""].filter(Boolean).join(" ");
+}

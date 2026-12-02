@@ -11,6 +11,7 @@
  * A named period ("last calendar month") is resolved at each run by `@workspace/shared`'s one resolver from the
  * business day — the same function the server's schedules use.
  */
+import { ScrollFrame } from "@/components/ScrollFrame";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ import {
 } from "@workspace/api-client-react";
 import { REPORT_PERIOD_KINDS, REPORT_PERIOD_LABELS, businessToday, resolveReportPeriod, type ReportPeriod, type ReportPeriodKind } from "@workspace/shared";
 import { apiDownload, fmtNum } from "@/lib/api";
-import { askedColumns, valueText } from "@/lib/reportValue";
+import { askedColumns, cellClass, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -373,7 +374,7 @@ function Results({ applied, offset, setOffset, needs, names, grandLabel }: { app
   const columns = askedColumns(data?.columns ?? []);
   return (
     <Card className="border-border bg-card">
-      <CardContent className="pt-4 overflow-x-auto" data-testid="builder-results">
+      <CardContent className="pt-4" data-testid="builder-results">
         {refusal && <p className="text-sm text-attention" data-testid="builder-refusal">{refusalWords(error)}</p>}
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
@@ -383,7 +384,7 @@ function Results({ applied, offset, setOffset, needs, names, grandLabel }: { app
           <>
             {data.withheld.length > 0 && <p className="text-xs text-muted-foreground pb-2" data-testid="builder-withheld-note">{t("Some values are withheld for your role; each is marked where it would be.", "بعض القيم محجوبة لدورك، وكل منها مُعلَّم في مكانه.")}</p>}
             {data.groupedBy && data.groups && <GroupTotals groupedBy={data.groupedBy} groups={data.groups} grandTotal={data.grandTotal} columns={data.columns} withheld={data.withheld} names={names} grandLabel={grandLabel} testId="builder-groups" />}
-            <table className="w-full text-sm" data-testid="builder-table">
+            <ScrollFrame><table className="w-full text-sm" data-testid="builder-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
                   {columns.map((c) => (
@@ -397,11 +398,11 @@ function Results({ applied, offset, setOffset, needs, names, grandLabel }: { app
               <tbody>
                 {data.rows.map((r, i) => (
                   <tr key={i} className="border-b border-border/50" data-testid="builder-row">
-                    {columns.map((c) => <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r as Record<string, unknown>)}</td>)}
+                    {columns.map((c) => { const v = cell(c, r as Record<string, unknown>); return <td key={c.key} className={cellClass(c, v)}>{v}</td>; })}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></ScrollFrame>
             <div className="flex items-center justify-between pt-3 text-xs text-muted-foreground">
               <span data-testid="builder-count">{t(`${offset + 1}–${offset + data.rows.length} of ${data.total}`, `${offset + 1}–${offset + data.rows.length} من ${data.total}`)}</span>
               <div className="flex gap-2">

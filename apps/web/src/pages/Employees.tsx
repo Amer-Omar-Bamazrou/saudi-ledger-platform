@@ -1,3 +1,4 @@
+import { ScrollFrame } from "@/components/ScrollFrame";
 import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, fmtNum } from "@/lib/api";
@@ -123,7 +124,7 @@ export default function Employees() {
           {isLoading ? <div className="text-muted-foreground text-sm p-4">{t("Loading...", "جارٍ التحميل...")}</div> : employees.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground"><Users className="w-8 h-8 mx-auto mb-3 opacity-40" /><p>{t("No employees found.", "لا يوجد موظفون.")}</p></div>
           ) : (
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <ScrollFrame><table className="w-full text-sm">
               <thead><tr className="border-b border-border text-muted-foreground text-xs uppercase">{[t("Employee","الموظف"),t("Department","القسم"),t("Nationality","الجنسية"),t("Basic Salary","الراتب الأساسي"),t("Gross","الإجمالي"),t("GOSI law","نظام التأمينات"),t("GOSI Emp","تأمين الموظف"),t("GOSI Er","تأمين صاحب العمل"),t("Join Date","تاريخ الالتحاق"),t("End Date","تاريخ انتهاء الخدمة"),t("Status","الحالة"),""].map((h, i)=><th key={`${h}-${i}`} className="text-start pb-2 pe-3 font-medium">{h}</th>)}</tr></thead>
               <tbody>{employees.map(e=>(
                 <tr key={e.id} className="border-b border-border/50 hover:bg-secondary/20 transition-colors" data-testid={`employee-row-${e.id}`}>
@@ -156,7 +157,7 @@ export default function Employees() {
                   <td className="py-3">{canEdit && <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" data-testid={`employee-edit-${e.id}`} onClick={() => setEditing(e)}><Pencil className="w-3 h-3" />{t("Edit", "تعديل")}</Button>}</td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </table></ScrollFrame>
           )}
           <ListPagination
             page={paged?.page}

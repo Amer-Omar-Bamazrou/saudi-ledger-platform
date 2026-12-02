@@ -6,11 +6,12 @@
  * export is explained in the server's own words, never hidden (CLAUDE.md §3). The total is the true count; the page is
  * paged, never capped silently.
  */
+import { ScrollFrame } from "@/components/ScrollFrame";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { useListReportDatasets, useRunJournalLinesDataset, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
-import { shownColumns, valueText } from "@/lib/reportValue";
+import { cellClass, shownColumns, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -127,13 +128,13 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
       )}
 
       <Card className="border-border bg-card">
-        <CardContent className="pt-4 overflow-x-auto">
+        <CardContent className="pt-4">
           {isLoading ? (
             <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : data && data.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="journal-lines-empty">{t("No journal lines in this window.", "لا توجد سطور قيود في هذه الفترة.")}</p>
           ) : data ? (
-            <table className="w-full text-sm" data-testid="journal-lines-table">
+            <ScrollFrame><table className="w-full text-sm" data-testid="journal-lines-table">
               <thead>
                 <tr className="text-muted-foreground border-b border-border">
                   {columns.map((c) => (
@@ -148,12 +149,12 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
                 {data.rows.map((r, i) => (
                   <tr key={String((r as Record<string, unknown>).lineId ?? i)} className="border-b border-border/50" data-testid="journal-lines-row">
                     {columns.map((c) => (
-                      <td key={c.key} className={`py-2 pe-3 ${c.kind === "money" ? "font-mono" : ""}`}>{cell(c, r as Record<string, unknown>)}</td>
+                      (() => { const v = cell(c, r as Record<string, unknown>); return <td key={c.key} className={cellClass(c, v)}>{v}</td>; })()
                     ))}
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></ScrollFrame>
           ) : null}
           {data && data.total > 0 && (
             <div className="flex items-center justify-between pt-3 text-xs text-muted-foreground">
