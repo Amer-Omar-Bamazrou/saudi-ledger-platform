@@ -242,7 +242,7 @@ export default function UserManagement() {
               <div>
                 <Label className="text-xs text-muted-foreground">{t("Full name *", "الاسم الكامل *")}</Label>
                 <Input value={newUser.name} onChange={e => setNewUser(p => ({ ...p, name: e.target.value }))}
-                  className="mt-1 h-8 text-sm" placeholder="Ahmed Al-Rashidi" />
+                  className="mt-1 h-8 text-sm" placeholder={t("Ahmed Al-Rashidi", "أحمد الراشدي")} />
               </div>
               <div>
                 <Label className="text-xs text-muted-foreground">{t("Email *", "البريد الإلكتروني *")}</Label>
@@ -293,7 +293,7 @@ export default function UserManagement() {
                   </div>
                   <div>
                     <p className="text-xl sm:text-2xl font-bold font-mono text-foreground">{count}</p>
-                    <p className="text-xs text-muted-foreground">{({ viewer: t("Viewers", "المشاهدون"), bookkeeper: t("Bookkeepers", "مدخلو البيانات"), accountant: t("Accountants", "المحاسبون"), admin: t("Admins", "المسؤولون") } as Record<string, string>)[role] ?? role}</p>
+                    <p className="text-xs text-muted-foreground">{({ viewer: t("Viewers", "المشاهدون"), bookkeeper: t("Bookkeepers", "ماسكو الدفاتر"), accountant: t("Accountants", "المحاسبون"), admin: t("Admins", "المسؤولون") } as Record<string, string>)[role] ?? role}</p>
                   </div>
                 </div>
               </CardContent>

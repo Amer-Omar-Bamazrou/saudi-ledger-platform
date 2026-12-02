@@ -67,7 +67,7 @@ export default function Products() {
               </div>
               <div><Label className="text-xs text-muted-foreground">{t("Code / SKU", "الرمز / الكود")}</Label><Input value={form.code} onChange={f("code")} className="mt-1 h-8 text-sm" /></div>
               <div className="col-span-2"><Label className="text-xs text-muted-foreground">{t("Name *", "الاسم *")}</Label><Input value={form.name} onChange={f("name")} className="mt-1 h-8 text-sm" /></div>
-              <div className="col-span-2"><Label className="text-xs text-muted-foreground">الاسم بالعربي</Label><Input value={form.nameAr} onChange={f("nameAr")} className="mt-1 h-8 text-sm" dir="rtl" /></div>
+              <div className="col-span-2"><Label className="text-xs text-muted-foreground">{t("Arabic name", "الاسم بالعربية")}</Label><Input value={form.nameAr} onChange={f("nameAr")} className="mt-1 h-8 text-sm" dir="rtl" /></div>
               <div><Label className="text-xs text-muted-foreground">{t("Unit Price (SAR) *", "سعر الوحدة (ر.س) *")}</Label><Input type="number" value={form.unitPrice} onChange={f("unitPrice")} className="mt-1 h-8 text-sm font-mono" /></div>
               <div><Label className="text-xs text-muted-foreground">{t("Unit Cost (SAR)", "تكلفة الوحدة (ر.س)")}</Label><Input type="number" value={form.unitCost} onChange={f("unitCost")} className="mt-1 h-8 text-sm font-mono" /></div>
               <div><Label className="text-xs text-muted-foreground">{t("Unit of Measure", "وحدة القياس")}</Label><Input value={form.unit} onChange={f("unit")} className="mt-1 h-8 text-sm" placeholder={t("unit, hr, kg...", "وحدة، ساعة، كجم...")} /></div>

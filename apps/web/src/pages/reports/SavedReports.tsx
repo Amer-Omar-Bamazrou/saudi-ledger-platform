@@ -69,7 +69,7 @@ export default function SavedReports() {
                     <p className="text-xs text-muted-foreground mt-0.5" data-testid={`saved-owner-${d.id}`}>
                       {d.mine
                         ? d.sharedRoles.length
-                          ? t(`Yours · shared with ${d.sharedRoles.map((r) => ROLE_WORDS[r]?.[0] ?? r).join(", ")}`, `تقريرك · مشترك مع ${d.sharedRoles.map((r) => ROLE_WORDS[r]?.[1] ?? r).join("، ")}`)
+                          ? t(`Yours · shared with ${d.sharedRoles.map((r) => ROLE_WORDS[r]?.[0] ?? r).join(", ")}`, `تقريرك · مشترك مع: ${d.sharedRoles.map((r) => ROLE_WORDS[r]?.[1] ?? r).join("، ")}`)
                           : t("Yours · not shared", "تقريرك · غير مشترك")
                         : t(`Shared by ${d.ownerName}`, `مشترك من ${d.ownerName}`)}
                     </p>
