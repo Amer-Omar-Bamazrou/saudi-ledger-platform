@@ -8,13 +8,13 @@ import { askedColumns, cellClass, groupText, shownColumns, valueText } from "./r
 
 const col = (key: string, extra: Partial<ReportDatasetColumn> = {}): ReportDatasetColumn =>
   ({ key, label: key, labelAr: key, kind: "text", class: "standard", level: "read", filterable: false, sortable: false, ...extra }) as ReportDatasetColumn;
-const status = col("status", { values: [{ value: "posted", labelAr: "مرحّل" }] });
+const status = col("status", { values: [{ value: "posted", label: "Posted", labelAr: "مرحّل" }] });
 const account = col("accountName", { nameAr: "accountNameAr" });
 
 describe("valueText", () => {
-  it("in Arabic: a coded value by its label, a name by the row's Arabic name; otherwise, and in English, as stored", () => {
+  it("a coded value by its words in the reader's language (19B exit, walk defect 16: English too); a name by the row's Arabic name in Arabic; otherwise as stored", () => {
     expect(valueText(status, { status: "posted" }, "ar")).toBe("مرحّل");
-    expect(valueText(status, { status: "posted" }, "en")).toBe("posted");
+    expect(valueText(status, { status: "posted" }, "en")).toBe("Posted");
     expect(valueText(status, { status: "nobody_labelled_me" }, "ar")).toBe("nobody_labelled_me");
     expect(valueText(account, { accountName: "Cash", accountNameAr: "النقد" }, "ar")).toBe("النقد");
     expect(valueText(account, { accountName: "Cash", accountNameAr: null }, "ar")).toBe("Cash");
@@ -25,7 +25,9 @@ describe("valueText", () => {
 
 describe("groupText", () => {
   it("a coded key by its label and the name beside a key in Arabic; a name grouped by itself by its Arabic name", () => {
-    expect(groupText(col("documentType", { values: [{ value: "invoice", labelAr: "فاتورة" }] }), { key: "invoice", label: null }, "ar")).toEqual({ key: "فاتورة", label: null });
+    expect(groupText(col("documentType", { values: [{ value: "invoice", label: "Invoice", labelAr: "فاتورة" }] }), { key: "invoice", label: null }, "ar")).toEqual({ key: "فاتورة", label: null });
+    // 19B exit (walk defect 16): in English a coded group key reads as its English words
+    expect(groupText(col("documentType", { values: [{ value: "invoice", label: "Invoice", labelAr: "فاتورة" }] }), { key: "invoice", label: null }, "en")).toEqual({ key: "Invoice", label: null });
     expect(groupText(col("accountId"), { key: "7", label: "Cash", labelAr: "النقد" }, "ar")).toEqual({ key: "7", label: "النقد" });
     expect(groupText(col("accountId"), { key: "7", label: "Cash", labelAr: "النقد" }, "en")).toEqual({ key: "7", label: "Cash" });
     expect(groupText(col("categoryName", { nameAr: "categoryNameAr" }), { key: "Office rent", label: null, labelAr: "إيجار المكتب" }, "ar")).toEqual({ key: "إيجار المكتب", label: null });

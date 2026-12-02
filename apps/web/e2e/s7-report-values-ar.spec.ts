@@ -172,11 +172,12 @@ test.describe.serial("19B 19.17 — stored values in the reader's language", () 
     await close();
   });
 
-  test("accountant (English, desktop): the same screens show the values as stored", async ({ browser }) => {
+  test("accountant (English, desktop): the same screens show the values in English words, never their codes (19B exit, walk defect 16)", async ({ browser }) => {
     const { page, close } = await pageAs(browser, "accountant", "/reports/builder", "en", DESKTOP);
     await runBuilder(page);
     const lines = await rowsOf(page, "builder-row");
-    expect(lines.some((r) => r.includes(ar.name) && r.includes("posted") && r.includes("invoice")), JSON.stringify(lines)).toBe(true);
+    expect(lines.some((r) => r.includes(ar.name) && r.includes("Posted") && r.includes("Invoice")), JSON.stringify(lines)).toBe(true);
+    expect(lines.flat().filter((c) => c === "posted" || c === "invoice"), "stored codes").toEqual([]);
     expect(lines.flat()).not.toContain(ar.nameAr);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/builder-values_accountant_en_1280.png`, fullPage: true });
     await close();

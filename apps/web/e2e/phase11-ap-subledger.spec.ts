@@ -269,7 +269,7 @@ test.describe.serial("the AP subledger, end to end", () => {
 
     // post it by clicking
     await page.getByTestId(`approve-note-${noteId}`).click();
-    await expect(page.getByTestId(`note-status-${noteId}`)).not.toHaveText("draft");
+    await expect(page.getByTestId(`note-status-${noteId}`)).not.toHaveText("Draft");
 
     // apply it, and count the journal entries either side
     const entriesBefore = ((await (await api.get("/api/journal-entries?limit=1")).json()).page?.total) as number;

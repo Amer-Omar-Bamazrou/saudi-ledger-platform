@@ -85,7 +85,7 @@ test.describe.serial("accruals and prepayments, end to end", () => {
     // it is a DRAFT and has recognised nothing
     const row = page.getByTestId(`schedule-row-${REF}`);
     await expect(row).toBeVisible();
-    await expect(page.getByTestId(`status-${REF}`)).toHaveText("draft");
+    await expect(page.getByTestId(`status-${REF}`)).toHaveText("Draft");
     await expect(page.getByTestId(`recognised-${REF}`)).toContainText("0.00");
 
     const list = await (await api.get("/api/recognition-schedules")).json();
@@ -95,7 +95,7 @@ test.describe.serial("accruals and prepayments, end to end", () => {
 
     // activate — the periods appear and still nothing has posted
     await page.getByTestId(`activate-${REF}`).click();
-    await expect(page.getByTestId(`status-${REF}`)).toHaveText("active");
+    await expect(page.getByTestId(`status-${REF}`)).toHaveText("Active");
     const detail = await (await api.get(`/api/recognition-schedules/${createdId}`)).json();
     expect((detail.rows as Array<{ period: string; amount: number; journalEntryId: number | null }>).map((r) => [r.period, r.amount])).toEqual([
       ["2026-06", 10000], ["2026-07", 10000], ["2026-08", 10000],
@@ -124,7 +124,7 @@ test.describe.serial("accruals and prepayments, end to end", () => {
     await page.getByTestId(`open-schedule-${REF}`).click();
     await expect(page.getByTestId("schedule-detail")).toBeVisible();
     await expect(page.getByTestId("period-2026-06")).toContainText("#");        // posted, shows its entry
-    await expect(page.getByTestId("period-2026-07")).toContainText("planned");  // not yet
+    await expect(page.getByTestId("period-2026-07")).toContainText("Planned");  // not yet
   });
 
   test("🔴 stopping requires a REASON and keeps what is already in the books", async ({ page }) => {
@@ -136,7 +136,7 @@ test.describe.serial("accruals and prepayments, end to end", () => {
     await page.getByTestId("cancel-reason").fill("Engagement ended early");
     await page.getByTestId("cancel-submit").click();
 
-    await expect(page.getByTestId(`status-${REF}`)).toHaveText("cancelled");
+    await expect(page.getByTestId(`status-${REF}`)).toHaveText("Cancelled");
     // 🔴 the recognised period STAYS — cancelling stops the future, it reverses nothing
     await expect(page.getByTestId(`recognised-${REF}`)).toContainText("10,000.00");
     const after = await (await api.get(`/api/recognition-schedules/${createdId}`)).json();
