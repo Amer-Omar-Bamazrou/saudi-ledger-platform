@@ -21,6 +21,7 @@ import { useUpdateVendor, type VendorInputFields } from "@workspace/api-client-r
 import { computeAging, toFetched, DETAIL_FETCH_LIMIT, type FetchedDocs } from "@/lib/partyDetail";
 import type { Paged } from "@/lib/pagedList";
 import { PartyIbanLine } from "@/components/PartyIbanLine";
+import { ageingDaysLabel } from "@/lib/ageingLabels";
 
 /**
  * One vendor, everything about them — the mirror of CustomerDetail.
@@ -285,10 +286,11 @@ export default function VendorDetail() {
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-5 text-sm">
             {[
               { l: t("Current", "جارٍ"), v: aging.current },
-              { l: t("1–30 days", "1–30 يوم"), v: aging.d1to30 },
-              { l: t("31–60 days", "31–60 يوم"), v: aging.d31to60 },
-              { l: t("61–90 days", "61–90 يوم"), v: aging.d61to90 },
-              { l: t("90+ days", "أكثر من 90 يوم"), v: aging.d90plus },
+              // owner, 2026-12-03 (review table E11): the day buckets' words, one definition with the migration's open items
+              { l: ageingDaysLabel("1-30", t), v: aging.d1to30 },
+              { l: ageingDaysLabel("31-60", t), v: aging.d31to60 },
+              { l: ageingDaysLabel("61-90", t), v: aging.d61to90 },
+              { l: ageingDaysLabel("90+", t), v: aging.d90plus },
             ].map((b) => (
               <div key={b.l} className="rounded-md border border-border p-3">
                 <p className="text-xs text-muted-foreground mb-1">{b.l}</p>

@@ -26,8 +26,8 @@ export const withReportError =
   };
 
 const q = (req: Request) => req.query as Record<string, string>;
-/** 19.17: the file language refusal, in Arabic too. */
-const LANG_AR = "يجب أن تكون لغة الملف en أو ar.";
+/** 19.17: the file language refusal, in Arabic too — the languages in words, the codes for whoever built the link (owner, 2026-12-03, C1). */
+const LANG_AR = "يجب أن تكون لغة الملف العربية (ar) أو الإنجليزية (en).";
 
 /** 19B S4: the role's grants, as decide() asks them — from the one matrix, the cache `requirePermission` just read. */
 export const hasFor = (req: Request): Has => {
@@ -82,7 +82,7 @@ export const reportsController = {
   export: withReportError(async (req, res) => {
     const format = String(req.query.format ?? "csv");
     const lang = String(req.query.lang ?? "en");
-    if (format !== "csv" && format !== "pdf") throw new BadRequestError("format must be 'csv' or 'pdf'.", "يجب أن تكون صيغة الملف csv أو pdf.");
+    if (format !== "csv" && format !== "pdf") throw new BadRequestError("format must be 'csv' or 'pdf'.", "يجب أن تكون صيغة الملف CSV أو PDF.");
     if (lang !== "en" && lang !== "ar") throw new BadRequestError("lang must be 'en' or 'ar'.", LANG_AR);
     const out = await exportReport(String(req.params.report), q(req), format, lang, deciderFor(req.tenant?.role, peekPermissions()));
     res

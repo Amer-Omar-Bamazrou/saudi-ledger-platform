@@ -17145,12 +17145,13 @@ components:
 
     VatAdjustmentReport:
       type: object
-      required: [status, reason, companyId, companyName, vatTaxPeriod, proportionalDeduction, assets]
+      required: [status, reason, reasonAr, companyId, companyName, vatTaxPeriod, proportionalDeduction, assets]
       properties:
         status:
           type: string
           enum: [computed, tax_period_not_declared]
         reason: { type: ["string", "null"] }
+        reasonAr: { type: ["string", "null"], description: "The same reason in Arabic (19B exit, owner 2026-12-03, review table F5); null exactly when `reason` is." }
         companyId: { type: string }
         companyName: { type: string }
         vatTaxPeriod: { type: ["string", "null"] }
@@ -17278,12 +17279,13 @@ components:
 
     IncomeTaxPoolReport:
       type: object
-      required: [status, companyId, companyName, ownershipType, foreignOwnershipPct, anchorYear, rates, frameLimits, years, reason]
+      required: [status, companyId, companyName, ownershipType, foreignOwnershipPct, anchorYear, rates, frameLimits, years, reason, reasonAr]
       properties:
         status:
           type: string
           enum: [computed, regime_not_declared, not_applicable, fiscal_year_not_declared, anchor_not_declared]
         reason: { type: ["string", "null"], description: "Why there are no figures, and the act that supplies the missing input." }
+        reasonAr: { type: ["string", "null"], description: "The same reason in Arabic (19B exit, owner 2026-12-03, review table F5); null exactly when `reason` is." }
         companyId: { type: string }
         companyName: { type: string }
         ownershipType: { type: ["string", "null"] }

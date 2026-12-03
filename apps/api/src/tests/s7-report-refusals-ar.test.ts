@@ -47,11 +47,21 @@ describeDb("19B 19.17 — a report route's refusal carries its Arabic", () => {
     ["a fixed report file in an unknown format", "GET", `/reports/export/trial-balance?${WINDOW}&format=docx`, undefined, 400, "format must be 'csv' or 'pdf'."],
     ["a fixed report file in an unknown language", "GET", `/reports/export/trial-balance?${WINDOW}&lang=fr`, undefined, 400, "lang must be 'en' or 'ar'."],
   ];
+  // 🔴 owner, 2026-12-03 (ARABIC-WORDING-FOR-REVIEW.txt group C): the approved words, exactly — C1, C2 and C5 changed,
+  // C4 and C12 approved as written
+  const APPROVED_AR: Record<string, string> = {
+    "Report not found": "لم يُعثر على هذا التقرير المحفوظ. ربما أُزيل أو أنه غير مشترك مع دورك.",
+    "Schedule not found": "لم يُعثر على هذه الجدولة. ربما أُوقفت أو أنها ليست لك.",
+    "Delivery not found": "لم يُعثر على هذه النسخة من التقرير.",
+    "lang must be 'en' or 'ar'.": "يجب أن تكون لغة الملف العربية (ar) أو الإنجليزية (en).",
+    "format must be 'csv' or 'pdf'.": "يجب أن تكون صيغة الملف CSV أو PDF.",
+  };
   for (const [what, method, path, body, status, english] of cases) {
-    it(`🔴 ${what}: ${status}, its English unchanged and an Arabic sentence of its own beside it`, async () => {
+    it(`🔴 ${what}: ${status}, its English unchanged and an Arabic sentence of its own beside it — the owner's words`, async () => {
       const r = await h.api("accountant", method, path, body);
       expect([r.status, r.body?.error]).toEqual([status, english]);
       expect(r.body?.errorAr, r.text).toMatch(ARABIC);
+      expect(r.body?.errorAr, r.text).toBe(APPROVED_AR[english]);
       // its OWN Arabic: not the generic sentence with the English appended
       expect(r.body?.errorAr, r.text).not.toContain("بالإنجليزية");
       expect(r.body?.errorAr, r.text).not.toContain(english);
@@ -86,5 +96,28 @@ describe("19B 19.17 — the frame: no refusal without its own Arabic in the code
     }
     expect(seen).toBeGreaterThan(15);
     expect(missing).toEqual([]);
+  });
+
+  it("🔴 owner, 2026-12-03 (review table group C): each approved refusal is in the code verbatim, and the four it replaced are gone", () => {
+    const src = FILES.map((rel) => readFileSync(join(__dirname, "..", rel), "utf8")).join("\n");
+    const approved: [string, string][] = [
+      ["C1", "\"يجب أن تكون لغة الملف العربية (ar) أو الإنجليزية (en).\""],
+      ["C2", "\"يجب أن تكون صيغة الملف CSV أو PDF.\""],
+      ["C3", "\"أدخل البريد الإلكتروني للمستخدم.\""],
+      ["C4", "\"لم يُعثر على هذا التقرير المحفوظ. ربما أُزيل أو أنه غير مشترك مع دورك.\""],
+      ["C5", "\"لم يُعثر على هذه النسخة من التقرير.\""],
+      ["C6", "`يجب أن يكون ${name} عدداً صحيحاً موجباً.`"],
+      ["C7", "\"اختر الموازنة المراد تصديرها (budget_id).\""],
+      ["C8", "\"اختر شهر الإقرار (YYYY-MM) لتصدير إقرار ضريبة الاستقطاع.\""],
+      ["C9", "\"اختر الاحتساب الضريبي المراد تصديره (computation_id).\""],
+      ["C10", "\"لا يوجد إصدار من هذا الاحتساب لتصديره.\""],
+      ["C11", "`لا يمكن تصدير «${report}». التقارير القابلة للتصدير: "],
+      ["C12", "\"لم يُعثر على هذه الجدولة. ربما أُوقفت أو أنها ليست لك.\""],
+      ["C13", "\"يجب أن تكون مسؤولاً في هذه المنشأة لعرض أحداثها الأمنية.\""],
+    ];
+    for (const [line, words] of approved) expect([line, src.includes(words)]).toEqual([line, true]);
+    for (const old of ["يجب أن تكون لغة الملف en أو ar.", "يجب أن تكون صيغة الملف csv أو pdf.", "\"لم يُعثر على هذه النسخة.\"", "لا توجد نسخة من هذا الاحتساب لتصديرها."]) {
+      expect([old, src.includes(old)]).toEqual([old, false]);
+    }
   });
 });

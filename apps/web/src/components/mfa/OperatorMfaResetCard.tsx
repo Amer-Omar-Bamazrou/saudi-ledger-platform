@@ -74,7 +74,8 @@ export function OperatorMfaResetCard() {
                   // 🔴 19B exit (walk defect 8): a count beside its label reads right for any number in both languages
                   // ("أُنهيت 2 جلسة وأُبطل 10 رمز", "1 session(s)")
                   `Reset. Sessions ended: ${fmtCount(result.sessionsEnded)} · Recovery codes invalidated: ${fmtCount(result.recoveryCodesInvalidated)}.`,
-                  `تمت إعادة التعيين. الجلسات المنتهية: ${fmtCount(result.sessionsEnded)} · رموز الاسترداد الملغاة: ${fmtCount(result.recoveryCodesInvalidated)}.`,
+                  // owner, 2026-12-03 (review table E10, corrected): what was DONE to each — ended, invalidated
+                  `تمت إعادة التعيين. الجلسات التي أُنهيت: ${fmtCount(result.sessionsEnded)} · رموز الاسترداد التي أُبطلت: ${fmtCount(result.recoveryCodesInvalidated)}.`,
                 )}{" "}
                 {result.notified === "email_and_next_sign_in"
                   ? t("The person was told by email, and will see it at their next sign-in.", "أُبلغ الشخص بالبريد، وسيراه عند دخوله التالي.")

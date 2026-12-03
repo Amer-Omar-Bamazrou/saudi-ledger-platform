@@ -98,9 +98,24 @@ test.describe.serial("the Art. 52 capital-asset adjustment, end to end", () => {
     await api.patch("/api/companies/current", { data: { vatTaxPeriod: null } });
     await page.goto("/assets/vat-adjustments");
     await expect(page.getByTestId("page-vat-capital-assets")).toBeVisible();
-    await expect(page.getByTestId("vat-status")).toHaveText("tax_period_not_declared");
+    // the status in words, never the stored code (19B exit, owner 2026-12-03; review table F3)
+    await expect(page.getByTestId("vat-status")).toHaveText("VAT tax period not declared");
     await expect(page.getByTestId("vat-reason")).toContainText("Art. 52(5)");
     await expect(page.getByTestId("vat-reason")).toContainText("Company Settings");
+    // in Arabic: the status and the server's Arabic reason, the article named with its regulation (F5)
+    await page.evaluate(() => localStorage.setItem("ksa_lang", "ar"));
+    await page.reload();
+    try {
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await expect(page.getByTestId("vat-status")).toHaveText("فترة ضريبة القيمة المضافة غير مُصرَّح بها");
+      await expect(page.getByTestId("vat-reason")).toContainText("المادة 52(5) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة");
+      await expect(page.getByTestId("vat-reason")).toContainText("صرّح بها في إعدادات الشركة.");
+      await expect(page.getByTestId("vat-reason")).not.toContainText("Company Settings");
+    } finally {
+      await page.evaluate(() => localStorage.setItem("ksa_lang", "en"));
+      await page.reload();
+    }
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
     // 🔴 nothing is rendered as if it were a figure
     await expect(page.getByTestId("vat-fraction")).toHaveCount(0);
     await expect(page.locator('[data-testid^="vat-asset-"]')).toHaveCount(0);

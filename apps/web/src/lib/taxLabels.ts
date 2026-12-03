@@ -258,3 +258,20 @@ export const assumptionCategoryLabel = (c: string, t: T) =>
   ({ financing: t("Financing", "تمويل"), capex: t("Capital expenditure", "إنفاق رأسمالي"), tax: t("Tax", "ضرائب"), payroll: t("Payroll", "رواتب"), receipt: t("Receipt", "مقبوضات"), payment: t("Payment", "مدفوعات"), other: t("Other", "أخرى") } as Record<string, string>)[c] ?? c;
 export const obligationKindLabel = (k: string, t: T) =>
   ({ wht: t("Withholding tax", "ضريبة الاستقطاع"), zakat: t("Zakat", "الزكاة"), income_tax: t("Income tax", "ضريبة الدخل"), vat: t("VAT", "ضريبة القيمة المضافة"), gosi: t("GOSI contributions", "اشتراكات التأمينات الاجتماعية") } as Record<string, string>)[k] ?? k;
+
+// ── Fixed assets: why a working paper shows no figures yet ──────────────────
+/**
+ * 🔴 19B exit (owner, 2026-12-03; review table F2–F3, approved as written) — the status the income-tax pool and the
+ * VAT capital-asset adjustments show INSTEAD of figures, in words: the badge printed the stored code in both languages.
+ * Each names the missing declaration the reason under it explains. `computed` is never shown as a badge; a code with no
+ * approved words stays as stored.
+ */
+export const poolStatusLabel = (s: string, t: T) =>
+  ({
+    regime_not_declared: t("Ownership share not declared", "نسبة الملكية غير مُصرَّح بها"),
+    not_applicable: t("Not applicable (Zakat only)", "لا ينطبق (زكاة فقط)"),
+    fiscal_year_not_declared: t("Fiscal year not declared", "السنة المالية غير مُحدَّدة"),
+    anchor_not_declared: t("Opening position not declared", "الرصيد الافتتاحي غير مُصرَّح به"),
+  } as Record<string, string>)[s] ?? s;
+export const vatAdjustmentStatusLabel = (s: string, t: T) =>
+  ({ tax_period_not_declared: t("VAT tax period not declared", "فترة ضريبة القيمة المضافة غير مُصرَّح بها") } as Record<string, string>)[s] ?? s;

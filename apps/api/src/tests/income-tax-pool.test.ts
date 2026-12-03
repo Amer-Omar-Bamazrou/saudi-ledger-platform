@@ -104,18 +104,23 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
     expect(r.status).toBe("regime_not_declared");
     expect(r.years).toEqual([]);
     expect(r.reason).toMatch(/non-Saudi\/non-GCC/);
+    // 🔴 19B exit (owner, 2026-12-03; review table F5): each reason travels in Arabic too — the owner's corrected words,
+    // every article named with its law (all numbers checked against the Arabic originals)
+    expect(r.reasonAr).toBe("لم تُصرّح الشركة بنسبة ملكية غير السعوديين وغير الخليجيين فيها. لا تنطبق المادة 17 من نظام ضريبة الدخل إلا على الخاضعين لذلك النظام (المادة 2 من نظام ضريبة الدخل)؛ ومن يؤدي الزكاة وحدها له أساس واحد هو الأساس الدفتري. صرّح بالنسبة في إعدادات الشركة.");
 
     // 2. declared ZERO: a Zakat payer. Not an error, not an empty pool — NOT APPLICABLE.
     await setCompany("foreign_ownership_pct = 0, ownership_type = 'SAUDI_GCC'", []);
     r = await inTenant(() => incomeTaxPoolService.report());
     expect(r.status).toBe("not_applicable");
     expect(r.reason).toMatch(/Zakat/);
+    expect(r.reasonAr).toBe("هذه الشركة مملوكة بالكامل لسعوديين أو خليجيين، فتؤدي الزكاة لا ضريبة الدخل (المادة 6(1) من اللائحة التنفيذية لجباية الزكاة). لا تنطبق مجموعات الأصول في المادة 17 من نظام ضريبة الدخل؛ ويأخذ وعاء الزكاة الأرقام الدفترية (المادتان 48(1)(ب) و63(2) من اللائحة التنفيذية لجباية الزكاة).");
     expect(r.years).toEqual([]);
 
     // 3. an income-tax payer with no fiscal year: there is no taxable year to compute over.
     await setCompany("foreign_ownership_pct = 40, ownership_type = 'MIXED'", []);
     r = await inTenant(() => incomeTaxPoolService.report());
     expect(r.status).toBe("fiscal_year_not_declared");
+    expect(r.reasonAr).toBe("لم تُحدِّد الشركة سنتها المالية، وتُحسب مجموعات الأصول لكل سنة ضريبية (المادة 22 من نظام ضريبة الدخل). حدِّدها في إعدادات الشركة.");
 
     // 4. the chain has no start. 🔴 The register is NOT empty by now in later
     //    tests, and it still would not help: a pool balance is not a carrying
@@ -124,6 +129,7 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
     r = await inTenant(() => incomeTaxPoolService.report());
     expect(r.status).toBe("anchor_not_declared");
     expect(r.reason).toMatch(/own return/);
+    expect(r.reasonAr).toBe("ليس لمجموعات الأصول رصيد افتتاحي. رصيد المجموعة في نهاية سنة قُدِّم إقرارها يُؤخذ من إقرار المكلَّف نفسه — ولا يُنتجه أي سجل دفتري (تُدخل المادة 81(أ) من نظام ضريبة الدخل الأصول السابقة للنظام بتكلفتها ناقصاً الاستهلاك المسموح به سابقاً). صرّح بسنة البداية لكل مجموعة؛ والشركة التي لا تاريخ لها في هذه المجموعات تُصرّح بصفر، ويُسجَّل تصريحها.");
     expect([r.foreignOwnershipPct, r.ownershipType]).toEqual([40, "MIXED"]);
     // the frame travels even when there are no figures
     expect(r.frameLimits.map((f) => f.article)).toEqual(["17(a)", "17(f)", "17(j)", "17(k)", "17(l)"]);
@@ -158,6 +164,8 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
     // must be real, so it is asserted before the movement that removes it.
     let r = await inTenant(() => incomeTaxPoolService.report({ toYear: 2026 }));
     expect(r.status).toBe("computed");
+    // with figures there is no reason, in either language
+    expect([r.reason, r.reasonAr]).toEqual([null, null]);
     expect(r.anchorYear).toBe(2024);
     expect(chain(r, 3)).toEqual([
       { year: 2025, opening: 80_000, addHalf: 10_000, dispHalf: 0, deduction: 22_500, closing: 67_500 },

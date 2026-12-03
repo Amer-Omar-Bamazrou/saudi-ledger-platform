@@ -112,7 +112,7 @@ export const OPEN_ITEM_FIELDS: readonly FieldSpec[] = [
   { name: "historicalVat.amount", label: "Historical VAT amount", labelAr: "مبلغ الضريبة التاريخي", kind: "number" },
   { name: "historicalVat.reportedPeriod", label: "Reported in return period", labelAr: "الفترة الضريبية المبلَّغ فيها", kind: "text" },
   {
-    name: "historicalVat.badDebtReliefClaimed", label: "Bad-debt relief claimed (Art. 40(7))", labelAr: "المطالبة بإعفاء الديون المعدومة (المادة 40(7))", kind: "select", options: yesNoUnknown,
+    name: "historicalVat.badDebtReliefClaimed", label: "Bad-debt relief claimed (Art. 40(7))", labelAr: "المطالبة بتخفيض ضريبة المخرجات عن الديون المعدومة (المادة 40(7))", kind: "select", options: yesNoUnknown,
     hint: "A structured fact on the opening receivable: when money later arrives, the Art. 40(9) recovery document is declared from it. It never restricts a payment.", hintAr: "حقيقة مهيكلة على الذمة الافتتاحية: عند وصول المال لاحقًا يُعلن مستند الاسترداد (المادة 40(9)) منها. ولا تقيّد أبدًا أي دفعة.",
   },
   { name: "historicalVat.badDebtReliefClaimedOn", label: "Relief claimed on (YYYY-MM-DD)", labelAr: "تاريخ المطالبة بالإعفاء", kind: "date", hint: "Only with relief claimed = yes.", hintAr: "فقط مع المطالبة بالإعفاء = نعم." },

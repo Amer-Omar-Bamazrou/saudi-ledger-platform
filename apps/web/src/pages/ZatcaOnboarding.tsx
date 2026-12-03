@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ShieldCheck, AlertTriangle, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { CertificateRenewal } from "@/components/CertificateRenewal";
+import { certificateStatusLabel } from "@/lib/zatcaLabels";
 
 /**
  * ZATCA Phase 2 onboarding (M12.4).
@@ -51,8 +52,9 @@ interface OnboardResult {
 }
 
 /** Renewal needs the tenant's own action, so warn well before expiry. */
-function expiryTone(days: number | null): { label: string; className: string } {
-  if (days === null) return { label: "unknown", className: "text-muted-foreground" };
+function expiryTone(days: number | null, t: (en: string, ar: string) => string): { label: string; className: string } {
+  // owner, 2026-12-03 (review table F7): the platform's word for unknown
+  if (days === null) return { label: t("unknown", "غير معروف"), className: "text-muted-foreground" };
   if (days <= 7) return { label: `${days} days left`, className: "text-destructive font-semibold" };
   if (days <= 30) return { label: `${days} days left`, className: "text-destructive" };
   if (days <= 90) return { label: `${days} days left`, className: "text-yellow-600" };
@@ -115,7 +117,7 @@ export default function ZatcaOnboarding() {
   if (!status) return <div className="p-6">{t("Unable to load onboarding status.", "تعذّر تحميل حالة التسجيل.")}</div>;
 
   const cert = status.certificate;
-  const tone = expiryTone(cert?.daysUntilExpiry ?? null);
+  const tone = expiryTone(cert?.daysUntilExpiry ?? null, t);
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
@@ -147,14 +149,16 @@ export default function ZatcaOnboarding() {
         <CardContent>
           {cert ? (
             <div className="space-y-1 text-sm">
-              <div>
-                Status: <span className="font-medium">{cert.status}</span>
+              {/* 🔴 19B exit (owner, 2026-12-03; review table F4, F6, F7): the status in words and both labels in the
+                  reader's language — the line printed the stored code after an English "Status:" */}
+              <div data-testid="certificate-status">
+                {t("Status:", "الحالة:")} <span className="font-medium">{certificateStatusLabel(cert.status, t)}</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2" data-testid="certificate-expires">
                 <Clock className="h-4 w-4" />
-                Expires:{" "}
+                {t("Expires:", "تنتهي في:")}{" "}
                 <span className="font-medium">
-                  {cert.notAfter ? fmtDate(cert.notAfter) : "unknown"}
+                  {cert.notAfter ? fmtDate(cert.notAfter) : t("unknown", "غير معروف")}
                 </span>
                 <span className={tone.className}>({tone.label})</span>
               </div>

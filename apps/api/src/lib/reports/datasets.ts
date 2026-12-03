@@ -77,8 +77,8 @@ const SALES_TYPE_AR = {
   advance_credit_note: "إشعار دائن — دفعة مقدمة", recovery_invoice: "فاتورة ضريبية — استرداد (م. 40(9))",
 } as const;
 // bill: apps/web/src/lib/journalSourceLabels.ts:22; notes: apps/web/src/pages/SupplierStatements.tsx:33-34. The two advance
-// documents use the sales side's labels for the same document type (CustomerStatement.tsx:34, :36), which the owner is
-// asked to confirm (named in the 19B exit report).
+// documents use the sales side's labels for the same document type (CustomerStatement.tsx:34, :36) — confirmed by the
+// owner, 2026-12-03 (ARABIC-WORDING-FOR-REVIEW.txt D1–D2, approved as written).
 const PURCHASE_TYPE_AR = {
   bill: "فاتورة مورد", credit_note: "إشعار دائن", debit_note: "إشعار مدين",
   advance_invoice: SALES_TYPE_AR.advance_invoice, advance_credit_note: SALES_TYPE_AR.advance_credit_note,
@@ -90,10 +90,19 @@ const PURCHASE_STATUS_AR = { received: "مستلمة", approved: "معتمدة",
 const INPUT_VAT_AR = { claimed: "ضريبة المدخلات مخصومة", awaiting_evidence: "الضريبة محتجزة — بانتظار الإثبات", not_deductible: "الضريبة ضمن التكلفة — غير قابلة للخصم" } as const;
 // apps/web/src/pages/Upload.tsx:537-538
 const DIRECTION_AR = { debit: "مدين", credit: "دائن" } as const;
-// apps/web/src/pages/Transactions.tsx:217, :254 (operating and matched: none — review list)
-const CASH_KIND_AR = { transfer: "تحويل", settlement: "تسوية" } as const;
-// apps/web/src/pages/Transactions.tsx:277 (accepted: none for a bank line — review list)
-const REVIEW_AR = { pending_review: "بانتظار المراجعة" } as const;
+// apps/web/src/pages/Transactions.tsx:217, :254; operating and matched: OWNER_APPROVED (A4, A5)
+const CASH_KIND_AR = { transfer: "تحويل", settlement: "تسوية", operating: "إيراد أو مصروف", matched: "مطابَقة لسجل آخر" } as const;
+// apps/web/src/pages/Transactions.tsx:277; accepted: OWNER_APPROVED (A6)
+const REVIEW_AR = { pending_review: "بانتظار المراجعة", accepted: "مقبولة" } as const;
+// every value OWNER_APPROVED (A1–A3; A1 and A2 as the owner corrected them)
+const TEXT_ORIGIN_AR = { document: "من المنصة", bank_line: "من كشف البنك", unknown: "غير معروف" } as const;
+// every value OWNER_APPROVED (A7–A13; A13 as the owner corrected it: VAT IR Art. 40(7) reduces the OUTPUT TAX after the
+// debt is written off — "إعفاء الديون" would read as forgiving the debt)
+const VAT_SOURCE_AR = {
+  invoice_line: "بند فاتورة", invoice_header: "إجمالي فاتورة بلا بنود", advance_adjustment: "دفعة مقدمة مطبّقة على الفاتورة",
+  bill_line: "بند فاتورة مورد", bill_header: "إجمالي فاتورة مورد بلا بنود", supplier_advance_adjustment: "دفعة مقدمة لمورد مطبّقة على الفاتورة",
+  bad_debt_relief: "تخفيض ضريبة المخرجات عن دين معدوم",
+} as const;
 // apps/web/src/nav/tree.ts:148, :201
 const VAT_SIDE_AR = { sales: "المبيعات", purchases: "المشتريات" } as const;
 // apps/web/src/pages/Invoices.tsx:473-476
@@ -135,10 +144,18 @@ const PURCHASE_STATUS_EN = { received: "Received", approved: "Approved", paid: "
 const INPUT_VAT_EN = { claimed: "Input VAT claimed", awaiting_evidence: "VAT held — awaiting evidence", not_deductible: "VAT in cost — not deductible" } as const;
 // apps/web/src/pages/Upload.tsx:537-538
 const DIRECTION_EN = { debit: "Debit", credit: "Credit" } as const;
-// apps/web/src/pages/Transactions.tsx:217, :254
-const CASH_KIND_EN = { transfer: "Transfer", settlement: "Settlement" } as const;
-// apps/web/src/pages/Transactions.tsx:277
-const REVIEW_EN = { pending_review: "Pending review" } as const;
+// apps/web/src/pages/Transactions.tsx:217, :254; operating and matched follow the approved Arabic (A4, A5)
+const CASH_KIND_EN = { transfer: "Transfer", settlement: "Settlement", operating: "Income or expense", matched: "Matched to another record" } as const;
+// apps/web/src/pages/Transactions.tsx:277; accepted follows the approved Arabic (A6)
+const REVIEW_EN = { pending_review: "Pending review", accepted: "Accepted" } as const;
+// follow the approved Arabic (A1–A3)
+const TEXT_ORIGIN_EN = { document: "From the platform", bank_line: "From the bank statement", unknown: "Unknown" } as const;
+// follow the approved Arabic (A7–A13)
+const VAT_SOURCE_EN = {
+  invoice_line: "Invoice line", invoice_header: "Invoice total, no lines", advance_adjustment: "Advance applied to the invoice",
+  bill_line: "Supplier bill line", bill_header: "Supplier bill total, no lines", supplier_advance_adjustment: "Supplier advance applied to the bill",
+  bad_debt_relief: "Output tax reduced for a bad debt",
+} as const;
 // apps/web/src/nav/tree.ts:148, :201
 const VAT_SIDE_EN = { sales: "Sales", purchases: "Purchases" } as const;
 // apps/web/src/pages/Invoices.tsx:473-476
@@ -148,22 +165,33 @@ const TAX_CATEGORY_EN = { S: "Standard rated", Z: "Zero-rated", E: "Exempt", O: 
  * 19.17 — stored values with NO approved Arabic: shown as stored, in every language, until the owner approves a term
  * (owner, 2026-11-29: "list any term with no approved Arabic for my review, never invent one"). `candidate` is an
  * existing Arabic label for the same code ON ANOTHER THING, not applied. tests/s7-report-values-ar.test.ts holds the list
- * complete over the closed value sets.
+ * complete over the closed value sets. EMPTY since 2026-12-03: the owner approved a term for each of the thirteen
+ * (OWNER_APPROVED below). A new coded value with no approved words goes back on this list, never into a map.
  */
-export const UNTRANSLATED_FOR_REVIEW: readonly { dataset: string; column: string; value: string; candidate?: string }[] = [
-  { dataset: "journal_lines", column: "textOrigin", value: "document" },
-  { dataset: "journal_lines", column: "textOrigin", value: "bank_line" },
-  { dataset: "journal_lines", column: "textOrigin", value: "unknown" },
-  { dataset: "cash_movements", column: "kind", value: "operating" },
-  { dataset: "cash_movements", column: "kind", value: "matched" },
-  { dataset: "cash_movements", column: "reviewStatus", value: "accepted", candidate: "مقبولة (an invitation's status, walkLabels.ts:25)" },
-  { dataset: "vat_lines", column: "source", value: "invoice_line" },
-  { dataset: "vat_lines", column: "source", value: "invoice_header" },
-  { dataset: "vat_lines", column: "source", value: "advance_adjustment" },
-  { dataset: "vat_lines", column: "source", value: "bill_line" },
-  { dataset: "vat_lines", column: "source", value: "bill_header" },
-  { dataset: "vat_lines", column: "source", value: "supplier_advance_adjustment" },
-  { dataset: "vat_lines", column: "source", value: "bad_debt_relief" },
+export const UNTRANSLATED_FOR_REVIEW: readonly { dataset: string; column: string; value: string; candidate?: string }[] = [];
+
+/**
+ * 🔴 19B exit (owner, 2026-12-03) — the values whose Arabic is the OWNER'S OWN APPROVED WORDING rather than a label the
+ * web already shows: the thirteen of the review table's group A (ARABIC-WORDING-FOR-REVIEW.txt; A3–A12 approved as
+ * written, A1, A2 and A13 as corrected). Each `review` is the table's line. The "never invented" rule holds: a label is
+ * found verbatim in the web's source OR is one of these, and tests/s7-report-values-ar.test.ts pins each one's words.
+ * The English beside each follows the approved Arabic (the review table: "the English label … will match the Arabic you
+ * approve").
+ */
+export const OWNER_APPROVED: readonly { review: string; dataset: string; column: string; value: string }[] = [
+  { review: "A1", dataset: "journal_lines", column: "textOrigin", value: "document" },
+  { review: "A2", dataset: "journal_lines", column: "textOrigin", value: "bank_line" },
+  { review: "A3", dataset: "journal_lines", column: "textOrigin", value: "unknown" },
+  { review: "A4", dataset: "cash_movements", column: "kind", value: "operating" },
+  { review: "A5", dataset: "cash_movements", column: "kind", value: "matched" },
+  { review: "A6", dataset: "cash_movements", column: "reviewStatus", value: "accepted" },
+  { review: "A7", dataset: "vat_lines", column: "source", value: "invoice_line" },
+  { review: "A8", dataset: "vat_lines", column: "source", value: "invoice_header" },
+  { review: "A9", dataset: "vat_lines", column: "source", value: "advance_adjustment" },
+  { review: "A10", dataset: "vat_lines", column: "source", value: "bill_line" },
+  { review: "A11", dataset: "vat_lines", column: "source", value: "bill_header" },
+  { review: "A12", dataset: "vat_lines", column: "source", value: "supplier_advance_adjustment" },
+  { review: "A13", dataset: "vat_lines", column: "source", value: "bad_debt_relief" },
 ];
 
 export interface DatasetDef {
@@ -225,7 +253,7 @@ export const JOURNAL_LINES: DatasetDef = {
     // or a correction of a migrated amount, whatever its date (one shared set: JOURNAL_OPENING_SOURCES)
     OPENING_COLUMN,
     // review follow-up (2026-11-24): where the line text came from — the bank's own text on a bank line or unknown origin
-    text("textOrigin", "Text origin", "مصدر النص"),
+    text("textOrigin", "Text origin", "مصدر النص", { valuesAr: TEXT_ORIGIN_AR, valuesEn: TEXT_ORIGIN_EN }),
     text("reference", "Reference", "المرجع"),
     // 19.12: by account, an account's debits and credits are the trial balance's period columns
     text("accountId", "Account id", "معرّف الحساب", { kind: "int", filterable: true, groupable: true, groupLabel: "accountName" }),
@@ -397,7 +425,7 @@ export const VAT_LINES: DatasetDef = {
   columns: [
     text("lineNo", "Line", "السطر", { kind: "int" }),
     text("side", "Side", "الجانب", { groupable: true, valuesAr: VAT_SIDE_AR, valuesEn: VAT_SIDE_EN }),
-    text("source", "Source", "المصدر"),
+    text("source", "Source", "المصدر", { valuesAr: VAT_SOURCE_AR, valuesEn: VAT_SOURCE_EN }),
     text("documentId", "Document id", "معرّف المستند", { kind: "int" }),
     text("documentNumber", "Number", "الرقم"),
     text("documentType", "Type", "النوع", { valuesAr: { ...SALES_TYPE_AR, bill: PURCHASE_TYPE_AR.bill }, valuesEn: { ...SALES_TYPE_EN, bill: PURCHASE_TYPE_EN.bill } }),

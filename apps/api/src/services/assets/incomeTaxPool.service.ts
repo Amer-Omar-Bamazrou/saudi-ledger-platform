@@ -54,6 +54,20 @@ export const ART17_GROUPS: Art17Group[] = [1, 2, 3, 4, 5];
 
 export type PoolStatus = "computed" | "regime_not_declared" | "not_applicable" | "fiscal_year_not_declared" | "anchor_not_declared";
 
+/**
+ * 🔴 19B exit (owner, 2026-12-03; review table F5) — each reason in Arabic, sent beside the English (as a refusal carries
+ * `errorAr`). Every article is named with its law by the law's official Arabic title, and every number was checked against
+ * the Arabic originals (the Income Tax Law at the Bureau of Experts; the Zakat Collection Implementing Regulations, the
+ * Umm al-Qura text and ZATCA's amended PDF): all match. Art. 17's groups are «مجموعات», the Law's own word — it has no
+ * word for a "pool".
+ */
+export const POOL_REASON_AR = {
+  regime_not_declared: "لم تُصرّح الشركة بنسبة ملكية غير السعوديين وغير الخليجيين فيها. لا تنطبق المادة 17 من نظام ضريبة الدخل إلا على الخاضعين لذلك النظام (المادة 2 من نظام ضريبة الدخل)؛ ومن يؤدي الزكاة وحدها له أساس واحد هو الأساس الدفتري. صرّح بالنسبة في إعدادات الشركة.",
+  not_applicable: "هذه الشركة مملوكة بالكامل لسعوديين أو خليجيين، فتؤدي الزكاة لا ضريبة الدخل (المادة 6(1) من اللائحة التنفيذية لجباية الزكاة). لا تنطبق مجموعات الأصول في المادة 17 من نظام ضريبة الدخل؛ ويأخذ وعاء الزكاة الأرقام الدفترية (المادتان 48(1)(ب) و63(2) من اللائحة التنفيذية لجباية الزكاة).",
+  fiscal_year_not_declared: "لم تُحدِّد الشركة سنتها المالية، وتُحسب مجموعات الأصول لكل سنة ضريبية (المادة 22 من نظام ضريبة الدخل). حدِّدها في إعدادات الشركة.",
+  anchor_not_declared: "ليس لمجموعات الأصول رصيد افتتاحي. رصيد المجموعة في نهاية سنة قُدِّم إقرارها يُؤخذ من إقرار المكلَّف نفسه — ولا يُنتجه أي سجل دفتري (تُدخل المادة 81(أ) من نظام ضريبة الدخل الأصول السابقة للنظام بتكلفتها ناقصاً الاستهلاك المسموح به سابقاً). صرّح بسنة البداية لكل مجموعة؛ والشركة التي لا تاريخ لها في هذه المجموعات تُصرّح بصفر، ويُسجَّل تصريحها.",
+} as const;
+
 const FRAME_LIMITS = [
   { article: "17(a)", limit: "Land is not depreciable, and the register carries no land marker — a category put into an Art. 17 group is treated as depreciable here." },
   { article: "17(f)", limit: "A conversion to personal use is a deemed disposal AT MARKET VALUE. The register stores the proceeds actually received, so a withdrawal enters the pool at 0 unless a value is recorded; each one is listed beside the figures." },
@@ -97,14 +111,14 @@ export const incomeTaxPoolService = {
 
     // ── the two gates that are facts about the COMPANY, not about assets ──
     if (company.foreignOwnershipPct == null) {
-      return { ...base, status: "regime_not_declared" as PoolStatus, reason: "The company has not declared its non-Saudi/non-GCC ownership share. Income Tax Law Art. 17 applies only to persons subject to that Law (Art. 2); a Zakat-only payer has one basis, the book basis. Declare the share in Company Settings." };
+      return { ...base, status: "regime_not_declared" as PoolStatus, reason: "The company has not declared its non-Saudi/non-GCC ownership share. Income Tax Law Art. 17 applies only to persons subject to that Law (Art. 2); a Zakat-only payer has one basis, the book basis. Declare the share in Company Settings.", reasonAr: POOL_REASON_AR.regime_not_declared };
     }
     const foreignPct = Number(company.foreignOwnershipPct);
     if (foreignPct === 0) {
-      return { ...base, status: "not_applicable" as PoolStatus, reason: "This company is 100 % Saudi/GCC-owned, so it pays Zakat and not income tax (Zakat Regulations Art. 6(1)). The Art. 17 pool does not apply; the Zakat base takes the BOOK figures (Art. 48(1)(b), 63(2))." };
+      return { ...base, status: "not_applicable" as PoolStatus, reason: "This company is 100 % Saudi/GCC-owned, so it pays Zakat and not income tax (Zakat Regulations Art. 6(1)). The Art. 17 pool does not apply; the Zakat base takes the BOOK figures (Art. 48(1)(b), 63(2)).", reasonAr: POOL_REASON_AR.not_applicable };
     }
     if (company.fiscalYearStart == null) {
-      return { ...base, status: "fiscal_year_not_declared" as PoolStatus, reason: "The company has not declared its fiscal year, and the pool is computed per taxable year (Art. 22). Declare it in Company Settings." };
+      return { ...base, status: "fiscal_year_not_declared" as PoolStatus, reason: "The company has not declared its fiscal year, and the pool is computed per taxable year (Art. 22). Declare it in Company Settings.", reasonAr: POOL_REASON_AR.fiscal_year_not_declared };
     }
 
     const settings = { fiscalYearStart: company.fiscalYearStart, calendar: (isFiscalCalendar(company.fiscalCalendar) ? company.fiscalCalendar : "gregorian") as FiscalCalendar };
@@ -114,7 +128,7 @@ export const incomeTaxPoolService = {
     const declarations = await assetsRepository.poolDeclarations();
     const anchors = declarations.filter((d) => d.closingBalanceDeclared != null);
     if (anchors.length === 0) {
-      return { ...base, status: "anchor_not_declared" as PoolStatus, reason: "The pool has no opening position. A group's balance at the end of an already-filed year comes from the taxpayer's own return — no book register can produce it (Art. 81(a) puts pre-Law assets in at cost less depreciation previously allowed). Declare the anchor year, per group; a company with no pool history declares nil, which is an act and is recorded as one." };
+      return { ...base, status: "anchor_not_declared" as PoolStatus, reason: "The pool has no opening position. A group's balance at the end of an already-filed year comes from the taxpayer's own return — no book register can produce it (Art. 81(a) puts pre-Law assets in at cost less depreciation previously allowed). Declare the anchor year, per group; a company with no pool history declares nil, which is an act and is recorded as one.", reasonAr: POOL_REASON_AR.anchor_not_declared };
     }
     // 🔴 ONE anchor year for the whole pool. Per-group anchor years would make
     // "which year does the chain start in" a per-group fact, and a group with a
@@ -188,7 +202,7 @@ export const incomeTaxPoolService = {
       years.push({ taxYear: y, startDate: period.startDate, endDate: period.endDate, groups });
     }
 
-    return { ...base, status: "computed" as PoolStatus, reason: null, anchorYear, years };
+    return { ...base, status: "computed" as PoolStatus, reason: null, reasonAr: null, anchorYear, years };
   },
 
   /** The declarations as stated — the pool's only stored input, listed so it can be corrected. */

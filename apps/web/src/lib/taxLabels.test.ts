@@ -9,7 +9,24 @@
  * not recognised in EVERY part stays verbatim — never half-translated.
  */
 import { describe, expect, it } from "vitest";
-import { articleRef, legalRef, poolLimitLabel } from "./taxLabels";
+import { articleRef, legalRef, poolLimitLabel, poolStatusLabel, vatAdjustmentStatusLabel } from "./taxLabels";
+
+const tl = (lang: "en" | "ar") => (en: string, ar: string) => (lang === "ar" ? ar : en);
+
+describe("19B exit (owner, 2026-12-03; review table F2–F3) — a working paper's blocked status, in words", () => {
+  it("🔴 the income-tax pool's four states and the VAT adjustments' one, in the owner's words, English beside each", () => {
+    const pool = ["regime_not_declared", "not_applicable", "fiscal_year_not_declared", "anchor_not_declared"];
+    expect(pool.map((s) => poolStatusLabel(s, tl("ar")))).toEqual(["نسبة الملكية غير مُصرَّح بها", "لا ينطبق (زكاة فقط)", "السنة المالية غير مُحدَّدة", "الرصيد الافتتاحي غير مُصرَّح به"]);
+    expect(pool.map((s) => poolStatusLabel(s, tl("en")))).toEqual(["Ownership share not declared", "Not applicable (Zakat only)", "Fiscal year not declared", "Opening position not declared"]);
+    expect(vatAdjustmentStatusLabel("tax_period_not_declared", tl("ar"))).toBe("فترة ضريبة القيمة المضافة غير مُصرَّح بها");
+    expect(vatAdjustmentStatusLabel("tax_period_not_declared", tl("en"))).toBe("VAT tax period not declared");
+  });
+
+  it("a state with no approved words stays as stored, rather than reading as one of these", () => {
+    expect(poolStatusLabel("a_state_nobody_labelled", tl("ar"))).toBe("a_state_nobody_labelled");
+    expect(vatAdjustmentStatusLabel("a_state_nobody_labelled", tl("ar"))).toBe("a_state_nobody_labelled");
+  });
+});
 
 /** Every distinct `legal_reference` the 0113 seed writes — the strings the pages actually receive. */
 const SEEDED = [

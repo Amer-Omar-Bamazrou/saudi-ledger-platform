@@ -3,6 +3,10 @@
  *
  * Record: docs/product/fixed-assets-decision-pack.md §24.
  *
+ * 🔴 Its Arabic uses the Income Tax Law's own words (owner, 2026-12-03): Art. 17 divides assets into «مجموعات» and
+ * depreciates them («استهلاك»); the Law has no word for a "pool", and «الوعاء الضريبي» is its word for the tax BASE.
+ * The title and the reasons say «مجموعات الأصول»; the page's other «وعاء» are listed for the owner's review.
+ *
  * 🔴 This page shows a SECOND basis, and says so before it shows a figure. The
  * book register on /assets is the IFRS basis, and it is the Zakat basis too
  * (Zakat Regulations Art. 48(1)(b), 63(2)). Income tax is pooled, declining
@@ -32,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Scale, Info, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { articleRef, poolLimitLabel } from "@/lib/taxLabels";
+import { articleRef, poolLimitLabel, poolStatusLabel } from "@/lib/taxLabels";
 import { Link } from "wouter";
 import type { IncomeTaxPoolReport, IncomeTaxPoolGroupYear, IncomeTaxPoolDeclaration } from "@workspace/api-client-react";
 
@@ -75,7 +79,7 @@ export default function IncomeTaxPool() {
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-full" data-testid="page-income-tax-pool">
       <div>
-        <h1 className="text-2xl font-semibold flex items-center gap-2"><Scale className="w-6 h-6" />{t("Income tax — Art. 17 depreciation pool", "ضريبة الدخل — وعاء الإهلاك وفق المادة 17")}</h1>
+        <h1 className="text-2xl font-semibold flex items-center gap-2"><Scale className="w-6 h-6" />{t("Income tax — Art. 17 depreciation pool", "ضريبة الدخل — استهلاك مجموعات الأصول وفق المادة 17")}</h1>
         <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
           {t("A working paper, not an entry: nothing here posts to the ledger. Income Tax Law Art. 17 depreciates assets POOLED by group on a declining balance, which is a different figure from the book depreciation on the register — and the book figure is the one Zakat uses (Zakat Regulations Art. 48(1)(b), 63(2)). The two are meant to disagree.",
              "ورقة عمل لا قيد: لا يُرحَّل شيء هنا إلى دفتر الأستاذ. تُهلك المادة 17 من نظام ضريبة الدخل الأصول بطريقة الوعاء لكل مجموعة على أساس الرصيد المتناقص، وهو رقم يختلف عن الإهلاك الدفتري في السجل — والرقم الدفتري هو ما تعتمده الزكاة (لائحة الزكاة المادتان 48(1)(ب) و63(2)). والاختلاف بينهما مقصود.")}
@@ -87,8 +91,10 @@ export default function IncomeTaxPool() {
         <Card data-testid="pool-blocked">
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><Info className="w-4 h-4" />{t("No figures yet — and this is not an empty pool", "لا توجد أرقام بعد — وليس هذا وعاءً فارغًا")}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <Badge variant="outline" data-testid="pool-status">{data.status}</Badge>
-            <p className="text-sm" data-testid="pool-reason">{data.reason}</p>
+            {/* 🔴 19B exit (owner, 2026-12-03; review table F2, F5): the status in words, and the server's reason in the
+                reader's language — both printed the stored code / the English on an Arabic page */}
+            <Badge variant="outline" data-testid="pool-status">{poolStatusLabel(data.status, t)}</Badge>
+            <p className="text-sm" data-testid="pool-reason">{lang === "ar" && data.reasonAr ? data.reasonAr : data.reason}</p>
             {data.status === "anchor_not_declared" && <AnchorForm onSubmit={(b) => declare.mutate(b)} busy={declare.isPending} t={t} groupName={groupName} />}
           </CardContent>
         </Card>

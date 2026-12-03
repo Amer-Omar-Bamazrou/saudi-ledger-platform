@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Receipt, Info, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { vatAdjustmentStatusLabel } from "@/lib/taxLabels";
 import { Link } from "wouter";
 import type { VatAdjustmentReport, VatAdjustmentAsset, VatAdjustmentWindow } from "@workspace/api-client-react";
 
@@ -75,8 +76,10 @@ export default function VatCapitalAssets() {
         <Card data-testid="vat-blocked">
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><Info className="w-4 h-4" />{t("No windows yet — and this is not a company with no capital assets", "لا توجد فترات بعد — وليست هذه منشأة بلا أصول رأسمالية")}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <Badge variant="outline" data-testid="vat-status">{data.status}</Badge>
-            <p className="text-sm" data-testid="vat-reason">{data.reason}</p>
+            {/* 🔴 19B exit (owner, 2026-12-03; review table F3, F5): the status in words, and the server's reason in the
+                reader's language */}
+            <Badge variant="outline" data-testid="vat-status">{vatAdjustmentStatusLabel(data.status, t)}</Badge>
+            <p className="text-sm" data-testid="vat-reason">{lang === "ar" && data.reasonAr ? data.reasonAr : data.reason}</p>
           </CardContent>
         </Card>
       ) : (

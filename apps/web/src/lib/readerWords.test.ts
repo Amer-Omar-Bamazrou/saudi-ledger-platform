@@ -15,8 +15,8 @@ const t = (lang: "en" | "ar") => (en: string, ar: string) => (lang === "ar" ? ar
 const ARABIC = /[؀-ۿ]/;
 
 describe("periodKeyText — the period a schedule's run is for", () => {
-  it("🔴 a week in words, in the reader's language; a day and a month as they are", () => {
-    expect(periodKeyText("W2026-11-22", t("ar"))).toBe("الأسبوع من 2026-11-22");
+  it("🔴 a week in words, in the reader's language — the Arabic names the week's first day (owner, 2026-12-03, B3); a day and a month as they are", () => {
+    expect(periodKeyText("W2026-11-22", t("ar"))).toBe("الأسبوع الذي يبدأ في 2026-11-22");
     expect(periodKeyText("W2026-11-22", t("en"))).toBe("the week from 2026-11-22");
     expect(periodKeyText("2026-11-22", t("ar"))).toBe("2026-11-22");
     expect(periodKeyText("2026-11", t("ar"))).toBe("2026-11");
@@ -25,9 +25,9 @@ describe("periodKeyText — the period a schedule's run is for", () => {
 });
 
 describe("clientText — a session's device", () => {
-  it("🔴 the server's words for a client it does not know read in Arabic; a browser's or a system's own name stays", () => {
-    expect(clientText("Other browser · Other system", t("ar"))).toBe("متصفح آخر · نظام آخر");
-    expect(clientText("Chrome · Other system", t("ar"))).toBe("Chrome · نظام آخر");
+  it("🔴 the server's words for a client it does not know read in Arabic — the system is the operating system (owner, 2026-12-03, B1–B2); a browser's or a system's own name stays", () => {
+    expect(clientText("Other browser · Other system", t("ar"))).toBe("متصفح آخر · نظام تشغيل آخر");
+    expect(clientText("Chrome · Other system", t("ar"))).toBe("Chrome · نظام تشغيل آخر");
     expect(clientText("Other browser · Windows", t("ar"))).toBe("متصفح آخر · Windows");
     expect(clientText("Other browser · Other system", t("en"))).toBe("Other browser · Other system");
     expect(clientText("Safari · iOS", t("ar"))).toBe("Safari · iOS");
