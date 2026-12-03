@@ -596,9 +596,23 @@ Nothing about the pool is stored, for the reason the VAT return is not stored: a
 second value space beside the rows that produce it drifts. `computePoolYear`
 (`services/assets/incomeTaxPool.ts`) is **pure** — every input is passed in — and
 `incomeTaxPool.service.ts` is the part that knows about companies, fiscal years
-and rows. The tax year is the company's own fiscal year through `lib/fiscalYear.ts`
-(Art. 22(a)–(b) takes the taxpayer's twelve-month period); there is no second
-definition of a year.
+and rows. The tax year is the company's own fiscal year through `lib/fiscalYear.ts`;
+there is no second definition of a year.
+
+> 🔴 **Corrected 2026-12-04 (owner).** This section said "Art. 22(a)–(b) takes the taxpayer's
+> twelve-month period". The Arabic text says otherwise (Income Tax Law, Bureau of Experts
+> consolidated text, read 2026-12-03):
+>
+> - **22(أ)** «السنة الضريبية هي السنة المالية للدولة .» — the tax year IS the State's fiscal year.
+> - **22(ب)** «يجوز للمكلف استخدام فترة اثني عشر شهرا مختلفة عما ورد في الفقرة (أ) من هذه المادة
+>   كسنة ضريبية وفقا للضوابط التي تحددها اللائحة .» — the taxpayer MAY use a different twelve-month
+>   period, under the Implementing Regulations' conditions.
+>
+> The State's fiscal year is the default and the company's own year the permitted alternative.
+> Nothing changes in the product: the pool reads the company's declared fiscal year and
+> refuses (`fiscal_year_not_declared`) until one is declared. Whether an undeclared company
+> should instead default to the State's fiscal year is put to the tax adviser
+> (`docs/product/advisor-questions.md`, TX-4).
 
 Two inputs are **not** in the register, and `asset_tax_pool_declarations` is
 where the taxpayer states them. Neither is ever assumed:
