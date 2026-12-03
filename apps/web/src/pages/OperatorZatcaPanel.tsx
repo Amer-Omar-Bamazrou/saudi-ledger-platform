@@ -95,8 +95,9 @@ export default function OperatorZatcaPanel() {
 
   // 🔴 the endpoint answers with a PAGE envelope ({ items, page }), not an array: read as an array, `.length` was
   // undefined and the list always said "No companies." — the certificate statuses below were never shown (found with
-  // group H, d, 2026-12-04). The first page only (the server's default 50); the cap is recorded for the owner.
-  const { data: onboardingPage } = useQuery<{ items: Onboarding[]; page: { limit: number; offset: number; total: number } }>({
+  // group H, d, 2026-12-04). The first page only (the server's default 50); the cap is recorded for the owner. The type
+  // names only what is read, in the picker shape tests/list-response-shape.test.ts scans.
+  const { data: onboardingPage } = useQuery<{ items: Onboarding[] }>({
     queryKey: ["operator-zatca-onboarding"],
     queryFn: () => apiFetch("/operator/zatca/onboarding"),
     retry: false,
