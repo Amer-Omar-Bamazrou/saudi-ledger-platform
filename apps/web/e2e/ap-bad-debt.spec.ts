@@ -106,7 +106,8 @@ async function writeOffFromList(page: Page, inv: Invoice, lang: "en" | "ar"): Pr
   await dialog.getByTestId("bad-debt-not-related-check").click();
   await expect(dialog.getByTestId("bad-debt-submit")).toBeEnabled();
   await dialog.getByTestId("bad-debt-submit").click();
-  await expect(toast(page, lang === "ar" ? "شُطب الدين — وطُلب إعفاء الضريبة" : "Written off — VAT relief claimed")).toBeVisible();
+  // owner, 2026-12-04 (group H, a): the relief is a reduction of OUTPUT TAX (VAT IR Art. 40(7)), never «إعفاء»
+  await expect(toast(page, lang === "ar" ? "شُطب الدين — وطُلب تخفيض ضريبة دين معدوم" : "Written off — VAT relief claimed")).toBeVisible();
   const after = await invoice(inv.id);
   expect(after.writtenOffAmount).toBe(inv.total - inv.paidAmount);
   expect(after.badDebtRelief?.source).toBe("recorded");
@@ -226,8 +227,10 @@ test.describe("Bad debts — Arabic / RTL phone", () => {
     await expectFits(dialog, PHONE.width, "the Arabic write-off dialog fits the phone");
     await dialog.getByTestId("bad-debt-certificate").fill("CA-E2E-AR");
     await dialog.getByTestId("bad-debt-not-related-check").click();
+    // owner, 2026-12-04 (group H, a): the button names the act — a reduction of the output tax on a bad debt
+    await expect(dialog.getByTestId("bad-debt-submit")).toHaveText("شطب وطلب تخفيض ضريبة دين معدوم");
     await dialog.getByTestId("bad-debt-submit").click();
-    await expect(toast(page, "شُطب الدين — وطُلب إعفاء الضريبة")).toBeVisible();
+    await expect(toast(page, "شُطب الدين — وطُلب تخفيض ضريبة دين معدوم")).toBeVisible();
     await noSidewaysScroll(page, PHONE.width, "the Arabic invoices list after the write-off");
     const rcpt = await seedReceiptOnAccount(460, (await invoice(inv.id)).badDebtRelief!.claimedOn);
     await findRow(page, inv.id);

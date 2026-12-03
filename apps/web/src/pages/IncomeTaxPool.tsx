@@ -5,7 +5,7 @@
  *
  * 🔴 Its Arabic uses the Income Tax Law's own words (owner, 2026-12-03): Art. 17 divides assets into «مجموعات» and
  * depreciates them («استهلاك»); the Law has no word for a "pool", and «الوعاء الضريبي» is its word for the tax BASE.
- * The title and the reasons say «مجموعات الأصول»; the page's other «وعاء» are listed for the owner's review.
+ * The title, the reasons and every other mention of the pool say «مجموعات الأصول» (owner, 2026-12-04, group H).
  *
  * 🔴 This page shows a SECOND basis, and says so before it shows a figure. The
  * book register on /assets is the IFRS basis, and it is the Zakat basis too
@@ -74,7 +74,7 @@ export default function IncomeTaxPool() {
   const groupName = (g: number) => (lang === "ar" ? GROUP_LABELS[g]?.[1] : GROUP_LABELS[g]?.[0]) ?? `${g}`;
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</div>;
-  if (error || !data) return <div className="p-6 text-sm text-destructive">{t("The pool could not be loaded.", "تعذر تحميل الوعاء.")} {(error as Error)?.message}</div>;
+  if (error || !data) return <div className="p-6 text-sm text-destructive">{t("The pool could not be loaded.", "تعذر تحميل مجموعات الأصول.")} {(error as Error)?.message}</div>;
 
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-full" data-testid="page-income-tax-pool">
@@ -82,14 +82,14 @@ export default function IncomeTaxPool() {
         <h1 className="text-2xl font-semibold flex items-center gap-2"><Scale className="w-6 h-6" />{t("Income tax — Art. 17 depreciation pool", "ضريبة الدخل — استهلاك مجموعات الأصول وفق المادة 17")}</h1>
         <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
           {t("A working paper, not an entry: nothing here posts to the ledger. Income Tax Law Art. 17 depreciates assets POOLED by group on a declining balance, which is a different figure from the book depreciation on the register — and the book figure is the one Zakat uses (Zakat Regulations Art. 48(1)(b), 63(2)). The two are meant to disagree.",
-             "ورقة عمل لا قيد: لا يُرحَّل شيء هنا إلى دفتر الأستاذ. تُهلك المادة 17 من نظام ضريبة الدخل الأصول بطريقة الوعاء لكل مجموعة على أساس الرصيد المتناقص، وهو رقم يختلف عن الإهلاك الدفتري في السجل — والرقم الدفتري هو ما تعتمده الزكاة (لائحة الزكاة المادتان 48(1)(ب) و63(2)). والاختلاف بينهما مقصود.")}
+             "ورقة عمل لا قيد: لا يُرحَّل شيء هنا إلى دفتر الأستاذ. تُهلك المادة 17 من نظام ضريبة الدخل الأصول ضمن مجموعات الأصول، لكل مجموعة على أساس الرصيد المتناقص، وهو رقم يختلف عن الإهلاك الدفتري في السجل — والرقم الدفتري هو ما تعتمده الزكاة (المادتان 48(1)(ب) و63(2) من اللائحة التنفيذية لجباية الزكاة). والاختلاف بينهما مقصود.")}
         </p>
         <Link href="/assets" className="text-sm text-primary hover:underline" data-testid="link-register">{t("The book register →", "السجل الدفتري ←")}</Link>
       </div>
 
       {data.status !== "computed" ? (
         <Card data-testid="pool-blocked">
-          <CardHeader><CardTitle className="text-base flex items-center gap-2"><Info className="w-4 h-4" />{t("No figures yet — and this is not an empty pool", "لا توجد أرقام بعد — وليس هذا وعاءً فارغًا")}</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base flex items-center gap-2"><Info className="w-4 h-4" />{t("No figures yet — and this is not an empty pool", "لا توجد أرقام بعد — وليست هذه مجموعات أصول فارغة")}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {/* 🔴 19B exit (owner, 2026-12-03; review table F2, F5): the status in words, and the server's reason in the
                 reader's language — both printed the stored code / the English on an Arabic page */}
@@ -116,7 +116,7 @@ export default function IncomeTaxPool() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs uppercase">
-                      {[t("Group", "المجموعة"), t("Rate", "المعدل"), t("Opening", "الرصيد الافتتاحي"), t("+50% additions", "+50% الإضافات"), t("−50% disposals", "−50% الاستبعادات"), t("Art. 18 into pool", "المادة 18 إلى الوعاء"), t("Balance", "الرصيد"), t("Deduction", "الحسم"), t("Closing", "الرصيد الختامي"), ""].map((h, i) => (
+                      {[t("Group", "المجموعة"), t("Rate", "المعدل"), t("Opening", "الرصيد الافتتاحي"), t("+50% additions", "+50% الإضافات"), t("−50% disposals", "−50% الاستبعادات"), t("Art. 18 into pool", "المادة 18 إلى مجموعات الأصول"), t("Balance", "الرصيد"), t("Deduction", "الحسم"), t("Closing", "الرصيد الختامي"), ""].map((h, i) => (
                         <th key={i} className="text-start pb-2 pe-3 font-medium whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -249,7 +249,7 @@ function AnchorForm({ onSubmit, busy, t, groupName }: { onSubmit: (b: Record<str
     <div className="space-y-3 border-t border-border pt-3" data-testid="anchor-form">
       <p className="text-xs text-muted-foreground">
         {t("Take these from the LAST FILED return: the group's balance after that year's deduction, and that year's own additions and disposals — Art. 17(e) carries 50 % of them into the following year. If the company has no pool history, declare zeros; that is a statement, not a blank.",
-           "خذ هذه الأرقام من آخر إقرار مقدَّم: رصيد المجموعة بعد حسم تلك السنة، وإضافات واستبعادات تلك السنة نفسها — إذ تنقل المادة 17(هـ) 50% منها إلى السنة التالية. وإن لم يكن للمنشأة تاريخ وعاء، فأقرّ بأصفار؛ فذلك إفادة لا فراغ.")}
+           "خذ هذه الأرقام من آخر إقرار مقدَّم: رصيد المجموعة بعد حسم تلك السنة، وإضافات واستبعادات تلك السنة نفسها — إذ تنقل المادة 17(هـ) 50% منها إلى السنة التالية. وإن لم يكن للمنشأة تاريخ في مجموعات الأصول، فأقرّ بأصفار؛ فذلك إفادة لا فراغ.")}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
         <div><Label className="text-xs">{t("Group", "المجموعة")}</Label>
@@ -295,7 +295,7 @@ function YearDeclarationDialog({ group, taxYear, name, existing, row, busy, t, o
             <Input value={repairs} onChange={(e) => setRepairs(e.target.value)} placeholder={t("not declared", "غير مُقرّ")} data-testid="declare-repairs" dir="ltr" />
             <p className="text-[11px] text-muted-foreground mt-1">
               {t("Deductible up to 4 % of the group's balance; the excess is added to the pool (Art. 18(b)–(c)). The platform cannot attribute repair expense to an Art. 17 group, so this figure is yours — and leaving it blank reads as NOT DECLARED, which is not the same as zero.",
-                 "يُحسم حتى 4% من رصيد المجموعة، ويُضاف الفائض إلى الوعاء (المادة 18(ب)–(ج)). ولا تستطيع المنصة نسبة مصروف الإصلاح إلى مجموعة المادة 17، فهذا الرقم منك — وتركه فارغًا يُقرأ «غير مُقرّ»، وهو غير الصفر.")}
+                 "يُحسم حتى 4% من رصيد المجموعة، ويُضاف الفائض إلى مجموعات الأصول (المادة 18(ب)–(ج)). ولا تستطيع المنصة نسبة مصروف الإصلاح إلى مجموعة المادة 17، فهذا الرقم منك — وتركه فارغًا يُقرأ «غير مُقرّ»، وهو غير الصفر.")}
             </p>
           </div>
           {row && (

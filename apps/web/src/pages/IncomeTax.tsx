@@ -30,7 +30,7 @@ export default function IncomeTax() {
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Scale className="w-6 h-6 text-muted-foreground" />{t("Income tax", "ضريبة الدخل")}</h1>
         <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
           {t("Corporate income tax on the non-Saudi share of a resident company's taxable income (Income Tax Law Arts 2(a), 6(a)), at 20 % (Art. 7). Book depreciation is replaced by the Art. 17 pool; losses carried forward offset at most 25 % of the year's income (Art. 21). Approving a year posts the tax as an expense on its own income-statement line. The platform does not file with ZATCA.",
-            "ضريبة الدخل على حصة غير السعوديين من الدخل الخاضع للضريبة للشركة المقيمة (نظام ضريبة الدخل المادتان 2(أ) و6(أ))، بنسبة 20% (المادة 7). يحل وعاء المادة 17 محل الإهلاك الدفتري؛ وتُخصم الخسائر المرحلة في حدود 25% من دخل السنة (المادة 21). اعتماد السنة يرحّل الضريبة مصروفًا في بند مستقل في قائمة الدخل. لا تقدّم المنصة الإقرار إلى الهيئة.")}
+            "ضريبة الدخل على حصة غير السعوديين من الدخل الخاضع للضريبة للشركة المقيمة (نظام ضريبة الدخل المادتان 2(أ) و6(أ))، بنسبة 20% (المادة 7). يحل استهلاك مجموعات الأصول وفق المادة 17 محل الإهلاك الدفتري؛ وتُخصم الخسائر المرحلة في حدود 25% من دخل السنة (المادة 21). اعتماد السنة يرحّل الضريبة مصروفًا في بند مستقل في قائمة الدخل. لا تقدّم المنصة الإقرار إلى الهيئة.")}
         </p>
       </div>
 
@@ -46,7 +46,7 @@ export default function IncomeTax() {
               : <>{t("Declared mixed-owned: income tax applies to the non-Saudi share of", "مُصرَّح بأنها مختلطة الملكية: تنطبق ضريبة الدخل على حصة غير السعوديين البالغة")} <span className="font-mono" dir="ltr">{pct}%</span>{t("; Zakat applies to the rest but is not computed here for a mixed company (open question Z-5).", "؛ وتنطبق الزكاة على الباقي لكنها لا تُحتسب هنا للشركة المختلطة (سؤال مفتوح Z-5).")}</>}</p>}
           <div className="flex flex-wrap gap-2">
             <Link href="/company"><Button size="sm" variant="outline" className="h-7">{t("Company Settings", "إعدادات الشركة")}</Button></Link>
-            <Link href="/assets/income-tax-pool"><Button size="sm" variant="outline" className="h-7">{t("Art. 17 depreciation pool", "وعاء الإهلاك وفق المادة 17")}</Button></Link>
+            <Link href="/assets/income-tax-pool"><Button size="sm" variant="outline" className="h-7">{t("Art. 17 depreciation pool", "استهلاك مجموعات الأصول وفق المادة 17")}</Button></Link>
           </div>
         </CardContent>
       </Card>

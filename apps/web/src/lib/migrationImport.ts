@@ -49,7 +49,7 @@ export interface FieldSpec {
 
 const yesNoUnknown = [
   { value: "", label: "Unknown / not provided", labelAr: "غير معروف / غير مُقدَّم" },
-  { value: "true", label: "Yes — relief was claimed", labelAr: "نعم — تمت المطالبة بالإعفاء" },
+  { value: "true", label: "Yes — relief was claimed", labelAr: "نعم — تمت المطالبة بتخفيض ضريبة دين معدوم" },
   { value: "false", label: "No — not claimed", labelAr: "لا — لم تتم المطالبة" },
 ] as const;
 
@@ -115,8 +115,8 @@ export const OPEN_ITEM_FIELDS: readonly FieldSpec[] = [
     name: "historicalVat.badDebtReliefClaimed", label: "Bad-debt relief claimed (Art. 40(7))", labelAr: "المطالبة بتخفيض ضريبة المخرجات عن الديون المعدومة (المادة 40(7))", kind: "select", options: yesNoUnknown,
     hint: "A structured fact on the opening receivable: when money later arrives, the Art. 40(9) recovery document is declared from it. It never restricts a payment.", hintAr: "حقيقة مهيكلة على الذمة الافتتاحية: عند وصول المال لاحقًا يُعلن مستند الاسترداد (المادة 40(9)) منها. ولا تقيّد أبدًا أي دفعة.",
   },
-  { name: "historicalVat.badDebtReliefClaimedOn", label: "Relief claimed on (YYYY-MM-DD)", labelAr: "تاريخ المطالبة بالإعفاء", kind: "date", hint: "Only with relief claimed = yes.", hintAr: "فقط مع المطالبة بالإعفاء = نعم." },
-  { name: "historicalVat.badDebtReliefVatAmount", label: "Relief VAT amount", labelAr: "مبلغ ضريبة الإعفاء", kind: "number", hint: "The Output Tax the previous system relieved, when known.", hintAr: "ضريبة المخرجات التي أعفاها النظام السابق، إن عُرفت." },
+  { name: "historicalVat.badDebtReliefClaimedOn", label: "Relief claimed on (YYYY-MM-DD)", labelAr: "تاريخ المطالبة بتخفيض ضريبة دين معدوم", kind: "date", hint: "Only with relief claimed = yes.", hintAr: "فقط مع المطالبة بتخفيض ضريبة دين معدوم = نعم." },
+  { name: "historicalVat.badDebtReliefVatAmount", label: "Relief VAT amount", labelAr: "مبلغ تخفيض ضريبة دين معدوم", kind: "number", hint: "The Output Tax the previous system relieved, when known.", hintAr: "ضريبة المخرجات التي خفّضها النظام السابق، إن عُرفت." },
   {
     name: "einvoicingStatus", label: "E-invoicing status (AR only)", labelAr: "حالة الفوترة الإلكترونية (الذمم المدينة فقط)", kind: "select",
     options: [{ value: "", label: "Not stated", labelAr: "غير مذكورة" }, { value: "cleared", label: "Cleared (standard)", labelAr: "معتمدة (قياسية)" }, { value: "reported", label: "Reported (simplified)", labelAr: "مبلَّغ عنها (مبسَّطة)" }, { value: "pre_einvoicing", label: "Issued before e-invoicing", labelAr: "صدرت قبل الفوترة الإلكترونية" }],

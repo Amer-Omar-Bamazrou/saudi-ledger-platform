@@ -39,11 +39,17 @@ const api = {} as Record<Who, APIRequestContext>;
 const ids = {} as Record<Who, number>;
 let vendorId = 0;
 let invoiceNumber = "";
+let companyId = 0;
+let credentialId = "";
 
 async function removeTenant() {
   await db.query("BEGIN");
   await db.query("SET LOCAL session_replication_role = replica");
   const orgs = `(SELECT id FROM organizations WHERE slug = '${SLUG}')`;
+  // the certificate the operator panel shows (group H, d) — its tables carry no organization_id
+  const creds = `(SELECT id FROM zatca_credentials WHERE company_id IN (SELECT id FROM companies WHERE organization_id IN ${orgs}))`;
+  await db.query(`DELETE FROM zatca_credential_reminders WHERE credential_id IN ${creds}`);
+  await db.query(`DELETE FROM zatca_credentials WHERE company_id IN (SELECT id FROM companies WHERE organization_id IN ${orgs})`);
   const emails = Object.values(USERS).map((e) => `'${e}'`).join(",");
   const users = `(SELECT id FROM users WHERE email IN (${emails}))`;
   const tables = (await db.query(
@@ -68,7 +74,7 @@ test.beforeAll(async () => {
   const bcrypt = (await import("bcryptjs")).default;
   const hash = await bcrypt.hash(PASSWORD, 4);
   const orgId = (await db.query(`INSERT INTO organizations (name, slug, verification_status) VALUES ('E2E W19 Wording Org', $1, 'approved') RETURNING id`, [SLUG])).rows[0].id;
-  await db.query(`INSERT INTO companies (organization_id, name, cr_number, vat_number, building_number, street, district, city, postal_code, fiscal_year_start, fiscal_calendar) VALUES ($1,'E2E W19 WD Co','1010707079','319292929292985','1234','King Fahd Road','Al Olaya','Riyadh','12345',1,'gregorian')`, [orgId]);
+  await db.query(`INSERT INTO companies (organization_id, name, cr_number, vat_number, building_number, street, district, city, postal_code, fiscal_year_start, fiscal_calendar) VALUES ($1,'E2E W19 WD Co','1010707079','319292929292985','1234','King Fahd Road','Al Olaya','Riyadh','12345',1,'gregorian') RETURNING id`, [orgId]).then((r) => { companyId = r.rows[0].id; });
   for (const who of Object.keys(USERS) as Who[]) {
     ids[who] = (await db.query(`INSERT INTO users (email, name, password_hash, role, is_active) VALUES ($1,$2,$3,'viewer',true) RETURNING id`, [USERS[who], `E2E W19 ${who}`, hash])).rows[0].id;
     if (who !== "operator") await db.query(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ($1,$2,$3,'active')`, [orgId, ids[who], who === "member" ? "bookkeeper" : who]);
@@ -97,6 +103,14 @@ test.beforeAll(async () => {
   const inv = await post("/api/invoices", { date: today, dueDate: today, customerId: customer.id, items: [{ description: "W19 F1", quantity: 1, unitPrice: 100, vatRate: 15 }] });
   await post(`/api/invoices/${inv.id}/submit`, {}, 200);
   invoiceNumber = (await post(`/api/invoices/${inv.id}/approve`, {}, 200)).invoiceNumber ?? inv.invoiceNumber;
+  // group H (d): an ACTIVE sandbox certificate expiring in 45 days, AFTER the invoice is issued (nothing here signs). Its key
+  // material is placeholder bytes; the operator panel only reads its status and dates.
+  const zero = Buffer.from([0]);
+  credentialId = (await db.query(
+    `INSERT INTO zatca_credentials (company_id, environment, status, kms_provider, kms_key_id, wrapped_data_key, encrypted_private_key, private_key_iv, private_key_auth_tag, egs_serial_number, not_before, not_after, activated_at)
+     VALUES ($1,'sandbox','active','local-dev','e2e-w19-placeholder',$2,$2,$2,$2,$3, now() - interval '5 years' + interval '45 days', now() + interval '45 days', now()) RETURNING id`,
+    [companyId, zero, `EGS-W19-${STAMP}`],
+  )).rows[0].id;
   const def = await post("/api/report-definitions", { name: REPORT, dataset: "journal_lines", columns: ["date", "debit"], period: { kind: "this_month" }, filters: {}, sort: null });
   const shared = await api.admin.put(`/api/report-definitions/${def.id}/share`, { data: { roles: ["viewer"] } });
   expect(shared.status(), await shared.text()).toBe(200);
@@ -186,6 +200,10 @@ test.describe.serial("19B exit — the walk's wording, through the pages", () =>
     await expect(result).toContainText("الجلسات التي أُنهيت: 1 · رموز الاسترداد التي أُبطلت: 10.");
     await expect(result).not.toContainText("الملغاة");
     await expect(result).not.toContainText("المنتهية");
+    // owner, 2026-12-04 (group H, c and d): the certificate's status in F4's words, never the stored code; the days left
+    // as a label and its count
+    await expect(page.getByTestId(`operator-zatca-status-${companyId}`)).toHaveText("نشطة");
+    await expect(page.getByTestId(`operator-zatca-cert-days-${credentialId}`)).toHaveText(/^الأيام المتبقية: \d+$/);
     await close();
   });
 
@@ -223,6 +241,9 @@ test.describe.serial("19B exit — the walk's wording, through the pages", () =>
     await expect(page.locator("body")).toContainText("background worker is off");
     await expect(page.locator("body")).not.toContainText("ZATCA_WORKER_ENABLED=false");
     await expect(page.getByTestId("operator-mfa-reset")).toBeVisible();
+    // group H (c, d) in English: the status in words, the days left as a label and its count
+    await expect(page.getByTestId(`operator-zatca-status-${companyId}`)).toHaveText("Active");
+    await expect(page.getByTestId(`operator-zatca-cert-days-${credentialId}`)).toHaveText(/^Days left: \d+$/);
     // every top-level card on the page (the ones that are not inside another card) ends at the same right edge
     const rights = await page.locator("div.rounded-lg.border.bg-card").evaluateAll((els) =>
       els.filter((e) => !e.parentElement?.closest("div.rounded-lg.border.bg-card")).map((e) => Math.round(e.getBoundingClientRect().right)));

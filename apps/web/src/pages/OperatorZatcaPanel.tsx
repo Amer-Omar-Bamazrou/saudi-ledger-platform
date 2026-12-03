@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, fmtDate } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { certificateStatusLabel } from "@/lib/zatcaLabels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -92,11 +93,15 @@ export default function OperatorZatcaPanel() {
     retry: false,
   });
 
-  const { data: onboarding } = useQuery<Onboarding[]>({
+  // 🔴 the endpoint answers with a PAGE envelope ({ items, page }), not an array: read as an array, `.length` was
+  // undefined and the list always said "No companies." — the certificate statuses below were never shown (found with
+  // group H, d, 2026-12-04). The first page only (the server's default 50); the cap is recorded for the owner.
+  const { data: onboardingPage } = useQuery<{ items: Onboarding[]; page: { limit: number; offset: number; total: number } }>({
     queryKey: ["operator-zatca-onboarding"],
     queryFn: () => apiFetch("/operator/zatca/onboarding"),
     retry: false,
   });
+  const onboarding = onboardingPage?.items;
 
   const runJob = useMutation({
     mutationFn: (name: string) => apiFetch(`/operator/zatca/jobs/${name}/run`, { method: "POST" }),
@@ -205,7 +210,7 @@ export default function OperatorZatcaPanel() {
           ) : (
             <div className="space-y-2">
               {certificates.map((c) => (
-                <div key={c.credentialId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+                <div key={c.credentialId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3" data-testid={`operator-zatca-cert-${c.credentialId}`}>
                   <div>
                     <div className="text-sm font-medium">{c.companyName ?? c.companyId}</div>
                     <div className="text-xs text-muted-foreground">
@@ -232,7 +237,7 @@ export default function OperatorZatcaPanel() {
                     >
                       {c.expired
                         ? t("EXPIRED — cannot invoice", "منتهية — لا يمكن إصدار فواتير")
-                        : t(`${c.daysRemaining} days left`, `${c.daysRemaining} يوماً`)}
+                        : <span data-testid={`operator-zatca-cert-days-${c.credentialId}`}>{t(`Days left: ${c.daysRemaining}`, `الأيام المتبقية: ${c.daysRemaining}`)}</span>}
                     </span>
                   </div>
                 </div>
@@ -253,7 +258,7 @@ export default function OperatorZatcaPanel() {
           ) : (
             <div className="space-y-2">
               {onboarding.map((c) => (
-                <div key={c.companyId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3">
+                <div key={c.companyId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3" data-testid={`operator-zatca-company-${c.companyId}`}>
                   <div>
                     <div className="text-sm font-medium">{c.companyName}</div>
                     <div className="text-xs text-muted-foreground">
@@ -266,8 +271,10 @@ export default function OperatorZatcaPanel() {
                         {t("No VAT number", "لا يوجد رقم ضريبي")}
                       </span>
                     )}
-                    <span className={`rounded border px-2 py-0.5 text-xs ${CRED_COLOR[c.credentialStatus] ?? CRED_COLOR.not_onboarded}`}>
-                      {c.credentialStatus}
+                    {/* owner, 2026-12-04 (group H, d): a certificate's status in F4's approved words; `not_onboarded` has none
+                        approved and stays as stored */}
+                    <span className={`rounded border px-2 py-0.5 text-xs ${CRED_COLOR[c.credentialStatus] ?? CRED_COLOR.not_onboarded}`} data-testid={`operator-zatca-status-${c.companyId}`}>
+                      {certificateStatusLabel(c.credentialStatus, t)}
                     </span>
                   </div>
                 </div>
