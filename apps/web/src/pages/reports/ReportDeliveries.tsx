@@ -105,7 +105,7 @@ function Opened({ id }: { id: number }) {
     <Card className="border-border bg-card">
       <CardContent className="pt-4" data-testid="delivery-opened">
         {isLoading && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
-        {error != null && <p className="text-sm text-attention" data-testid="delivery-refusal">{refusal ? refusalWords(error) : t("This copy was not found.", "لم يُعثر على هذه النسخة.")}</p>}
+        {error != null && <p className="text-sm text-attention" data-testid="delivery-refusal">{refusal ? refusalWords(error) : t("This copy was not found.", "لم يُعثر على هذه النسخة من التقرير.")}</p>}
         {data?.status === "expired" && <p className="text-sm text-muted-foreground" data-testid="delivery-expired">{lang === "ar" ? data.messageAr ?? data.message : data.message}</p>}
         {data?.status === "available" && (
           <>

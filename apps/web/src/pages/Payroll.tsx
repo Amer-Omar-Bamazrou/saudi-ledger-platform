@@ -85,7 +85,7 @@ function runRefusal(e: Error, t: (en: string, ar: string) => string): { title: s
         // 🔴 19B exit (walk defect 10): says what the role is shown — net pay and the GOSI totals show (13.1); each
         // person's salary and allowances are withheld. It said "without the pay figures".
         "Payroll runs are generated and submitted by an accountant or admin, who can read pay. Your role can see each run, who it leaves out, and its net pay and GOSI totals; each person's salary and allowances are withheld. Nothing was changed.",
-        "يُنشئ مسيرات الرواتب ويقدّمها للاعتماد محاسبٌ أو مسؤول ممن يطّلعون على الرواتب. ويتيح لك دورك رؤية كل مسير ومن استُبعد منه، وإجمالي صافي الرواتب واشتراكات التأمينات؛ أما رواتب الأفراد وبدلاتهم فمحجوبة. لم يتغيّر شيء.",
+        "يُنشئ مسيرات الرواتب ويقدّمها للاعتماد محاسبٌ أو مسؤول ممن يطّلعون على الرواتب. ويتيح لك دورك رؤية كل مسير ومن استُبعد منه، وإجمالي صافي الرواتب واشتراكات التأمينات الاجتماعية؛ أما رواتب الأفراد وبدلاتهم فمحجوبة. لم يتغيّر شيء.",
       ),
     };
   }

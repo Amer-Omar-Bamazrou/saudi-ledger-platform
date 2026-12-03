@@ -28,8 +28,8 @@ import { reportAuditService } from "./reportAudit.service";
 import type { DefinitionActor } from "./reportDefinitions.service";
 
 const MAX_ID = 2_147_483_647;
-/** 19.17: a copy that is not there, or not this reader's — one answer, in Arabic too. */
-const NOT_FOUND_AR = "لم يُعثر على هذه النسخة.";
+/** 19.17: a copy that is not there, or not this reader's — one answer, in Arabic too; a copy OF THE REPORT (owner, 2026-12-03, C5). */
+const NOT_FOUND_AR = "لم يُعثر على هذه النسخة من التقرير.";
 const isExpired = (row: { expiredAt: Date | null; expiresAt: Date }, now: Date) => row.expiredAt != null || row.expiresAt.getTime() <= now.getTime();
 
 const facts = (row: Pick<ReportDeliveryRow, "id" | "reportName" | "dataset" | "windowFrom" | "windowTo" | "rowCount" | "createdAt" | "expiresAt" | "expiredAt">, now: Date) => ({

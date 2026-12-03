@@ -14987,6 +14987,7 @@ export const GetVatCapitalAssetAdjustmentsQueryParams = zod.object({
 export const GetVatCapitalAssetAdjustmentsResponse = zod.object({
   "status": zod.enum(['computed', 'tax_period_not_declared']),
   "reason": zod.string().nullable(),
+  "reasonAr": zod.string().nullable().describe('The same reason in Arabic (19B exit, owner 2026-12-03, review table F5); null exactly when `reason` is.'),
   "companyId": zod.string(),
   "companyName": zod.string(),
   "vatTaxPeriod": zod.string().nullable(),
@@ -15126,6 +15127,7 @@ export const GetIncomeTaxPoolQueryParams = zod.object({
 export const GetIncomeTaxPoolResponse = zod.object({
   "status": zod.enum(['computed', 'regime_not_declared', 'not_applicable', 'fiscal_year_not_declared', 'anchor_not_declared']),
   "reason": zod.string().nullable().describe('Why there are no figures, and the act that supplies the missing input.'),
+  "reasonAr": zod.string().nullable().describe('The same reason in Arabic (19B exit, owner 2026-12-03, review table F5); null exactly when `reason` is.'),
   "companyId": zod.string(),
   "companyName": zod.string(),
   "ownershipType": zod.string().nullable(),

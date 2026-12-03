@@ -104,6 +104,9 @@ describeMaybe("FA-F — the VAT IR Art. 52 capital-asset adjustment (real rows)"
     expect(r.status).toBe("tax_period_not_declared");
     expect(r.assets).toEqual([]);
     expect(r.reason).toMatch(/Art\. 52\(5\)/);
+    // 🔴 19B exit (owner, 2026-12-03; review table F5): the reason in Arabic too, the article named with its regulation
+    // (52(5) checked against the Arabic original)
+    expect(r.reasonAr).toBe("لم تُصرّح الشركة بفترة ضريبة القيمة المضافة. تفتح المادة 52(5) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة أول نافذة من اثني عشر شهراً للأصل الرأسمالي في بداية الفترة الضريبية التي اقتُني فيها، ويُقدَّم التعديل في إقرار آخر فترة ضريبية داخل تلك النافذة — فتُنتج الفترة الشهرية والربع سنوية نوافذ وإقرارات مختلفة للشراء نفسه. صرّح بها في إعدادات الشركة.");
     expect(r.vatTaxPeriod).toBeNull();
   }, 60_000);
 
@@ -121,6 +124,7 @@ describeMaybe("FA-F — the VAT IR Art. 52 capital-asset adjustment (real rows)"
 
     const r = await inTenant(() => vatCapitalAssetService.report());
     expect(r.status).toBe("computed");
+    expect([r.reason, r.reasonAr]).toEqual([null, null]);
     const a = assetIn(r, machineId);
     // 🔴 the VAT clock is NOT the accounting clock: a 120-month machine
     // depreciates over ten years and adjusts over the statutory six.

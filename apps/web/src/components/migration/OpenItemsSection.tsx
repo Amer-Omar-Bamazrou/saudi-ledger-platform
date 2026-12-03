@@ -28,6 +28,7 @@ import { EmptyState, Money, Problems, focusClass, useCanDeclareOpeningVat, useCa
 import { ImportDialog, RowEditorDialog } from "./StagingEditors";
 import { CorrectOpenItemDialog, RecordIdentityDialog } from "./OpenItemActions";
 import { OpeningVatDeclarationDialog } from "./OpeningVatDeclarationDialog";
+import { ageingDaysLabel } from "@/lib/ageingLabels";
 import { useListOpeningVatDeclarations, type MigrationOpenItem, type OpeningVatDeclaration } from "@workspace/api-client-react";
 
 export function OpenItemsSection({ batchId, editable, side, openingDate, committed }: { batchId: number; editable: boolean; side: "ar" | "ap"; openingDate: string; committed: boolean }) {
@@ -63,7 +64,7 @@ export function OpenItemsSection({ batchId, editable, side, openingDate, committ
     DEDUCTED: t("deducted", "مخصومة"), NOT_DEDUCTED: t("never deducted — in cost", "لم تُخصم — في التكلفة"),
     BLOCKED_ART50: t("blocked (Art. 50)", "محظورة (المادة 50)"), REVERSED_ART40_10: t("reversed (Art. 40(10))", "معكوسة (المادة 40(10))"),
   } as Record<string, string>)[s] ?? s;
-  const bucketLabel = (b: ReturnType<typeof ageingBucket>["bucket"]) => ({ current: t("current", "جارٍ"), "1-30": t("1–30 days", "1–30 يوم"), "31-60": t("31–60 days", "31–60 يوم"), "61-90": t("61–90 days", "61–90 يوم"), "90+": t("90+ days", "أكثر من 90 يوم") })[b];
+  const bucketLabel = (b: ReturnType<typeof ageingBucket>["bucket"]) => ({ current: t("current", "جارٍ"), "1-30": ageingDaysLabel("1-30", t), "31-60": ageingDaysLabel("31-60", t), "61-90": ageingDaysLabel("61-90", t), "90+": ageingDaysLabel("90+", t) })[b];
 
   return (
     <div className="space-y-4">
@@ -143,7 +144,7 @@ export function OpenItemsSection({ batchId, editable, side, openingDate, committ
                           })()}
                           {isAr && (
                             <span className="block mt-1" data-testid={`relief-${r.documentNumber}`}>
-                              <span className="text-muted-foreground">{t("Bad-debt relief claimed", "المطالبة بإعفاء الديون المعدومة")}:</span> <Badge variant="outline" className="text-[10px]">{reliefLabel(r.historicalVat?.badDebtReliefClaimed, lang)}</Badge>
+                              <span className="text-muted-foreground">{t("Bad-debt relief claimed", "المطالبة بتخفيض ضريبة المخرجات عن الديون المعدومة")}:</span> <Badge variant="outline" className="text-[10px]">{reliefLabel(r.historicalVat?.badDebtReliefClaimed, lang)}</Badge>
                             </span>
                           )}
                         </td>
@@ -179,7 +180,7 @@ export function OpenItemsSection({ batchId, editable, side, openingDate, committ
                 </tfoot>
               </table>
             </div>
-            {isAr && <p className="text-[11px] text-muted-foreground mt-2">{t("A migrated bad-debt relief (Art. 40(7)) is a structured fact on the opening receivable: when money later arrives, the Art. 40(9) recovery document is declared from it (Invoices → Declare recovery). It never restricts a payment or an allocation. A credit note against a migrated document names it through Fatoora, so its e-invoicing identity must be stated — here at staging, or recorded once after commit.", "إعفاء الديون المعدومة المرحَّل (المادة 40(7)) حقيقة مهيكلة على الذمة الافتتاحية: عند وصول المال لاحقًا يُعلن مستند الاسترداد (المادة 40(9)) منها (الفواتير ← إعلان استرداد). ولا يقيّد أبدًا دفعة أو تخصيصًا. أي إشعار دائن على مستند مرحَّل يسميه عبر فاتورة، لذا يجب ذكر هوية فوترته الإلكترونية — هنا عند التجهيز، أو تسجيلها مرة واحدة بعد الاعتماد.")}</p>}
+            {isAr && <p className="text-[11px] text-muted-foreground mt-2">{t("A migrated bad-debt relief (Art. 40(7)) is a structured fact on the opening receivable: when money later arrives, the Art. 40(9) recovery document is declared from it (Invoices → Declare recovery). It never restricts a payment or an allocation. A credit note against a migrated document names it through Fatoora, so its e-invoicing identity must be stated — here at staging, or recorded once after commit.", "تخفيض ضريبة المخرجات عن الديون المعدومة المرحَّل (المادة 40(7)) حقيقة مهيكلة على الذمة الافتتاحية: عند وصول المال لاحقًا يُعلن مستند الاسترداد (المادة 40(9)) منها (الفواتير ← إعلان استرداد). ولا يقيّد أبدًا دفعة أو تخصيصًا. أي إشعار دائن على مستند مرحَّل يسميه عبر فاتورة، لذا يجب ذكر هوية فوترته الإلكترونية — هنا عند التجهيز، أو تسجيلها مرة واحدة بعد الاعتماد.")}</p>}
           </CardContent>
         </Card>
       )}

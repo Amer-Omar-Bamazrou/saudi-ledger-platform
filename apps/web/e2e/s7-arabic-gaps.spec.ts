@@ -106,14 +106,17 @@ test.describe.serial("19B 19.17 — the weekly run key and an unknown device, in
     const sunday = key.slice(1);
     const { page, close } = await pageAs(browser, "/reports/saved", "ar", PHONE);
     const last = page.getByTestId(`schedule-last-${scheduleId}`);
-    await expect(last).toContainText(`الأسبوع من ${sunday}`);
+    // owner, 2026-12-03 (review table B3): the Arabic names the week's first day
+    await expect(last).toContainText(`الأسبوع الذي يبدأ في ${sunday}`);
+    await expect(last).not.toContainText(`الأسبوع من ${sunday}`);
     await expect(last).not.toContainText(key);
     await fitsAtPhoneWidth(page, "the saved reports page");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/saved-reports-weekly_accountant_ar_390.png`, fullPage: true });
 
     await page.goto("/security/sessions", { waitUntil: "networkidle" });
     const own = page.locator('[data-testid^="my-session-"]').filter({ hasText: "متصفح آخر" });
-    await expect(own.first()).toContainText("متصفح آخر · نظام آخر");
+    // owner, 2026-12-03 (review table B1–B2): the system is the operating system
+    await expect(own.first()).toContainText("متصفح آخر · نظام تشغيل آخر");
     await expect(page.getByTestId("my-session-current").first()).toBeVisible();
     expect(await page.locator("body").innerText()).not.toContain("Other browser");
     await fitsAtPhoneWidth(page, "the sessions page");

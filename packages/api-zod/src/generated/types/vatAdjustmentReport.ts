@@ -13,6 +13,11 @@ export interface VatAdjustmentReport {
   status: VatAdjustmentReportStatus;
   /** @nullable */
   reason: string | null;
+  /**
+     * The same reason in Arabic (19B exit, owner 2026-12-03, review table F5); null exactly when `reason` is.
+     * @nullable
+     */
+  reasonAr: string | null;
   companyId: string;
   companyName: string;
   /** @nullable */

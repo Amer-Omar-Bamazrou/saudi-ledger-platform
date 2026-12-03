@@ -28,7 +28,7 @@ const SURFACES = [
   { href: "/assets", testId: null, en: /Fixed Assets/i, ar: /الأصول الثابتة/ },
   { href: "/asset-schedule", testId: null, en: /Fixed Asset Schedule|Asset Schedule/i, ar: /جدول الأصول/ },
   { href: "/assets/report", testId: "page-fixed-asset-report", en: /movement and reconciliation/i, ar: /الحركة والمطابقة/ },
-  { href: "/assets/income-tax-pool", testId: "page-income-tax-pool", en: /Art\. 17 depreciation pool/i, ar: /وعاء الإهلاك وفق المادة 17/ },
+  { href: "/assets/income-tax-pool", testId: "page-income-tax-pool", en: /Art\. 17 depreciation pool/i, ar: /استهلاك مجموعات الأصول وفق المادة 17/ },
   { href: "/assets/vat-adjustments", testId: "page-vat-capital-assets", en: /capital-asset adjustments/i, ar: /تعديلات الأصول الرأسمالية/ },
 ] as const;
 

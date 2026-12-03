@@ -13,6 +13,10 @@ import { test, expect, request as pwRequest, type APIRequestContext, type Browse
  * 14. The operator page's English banner showed a raw setting ("ZATCA_WORKER_ENABLED=false").
  *
  * Each asserts the words now shown and the old ones gone. 🔴 Its OWN tenant and operator, created and removed here.
+ *
+ * 🔴 The owner's review of these words (2026-12-03, ARABIC-WORDING-FOR-REVIEW.txt group E): E10, E11 and E13 corrected —
+ * the reset's counts say what was DONE («التي أُنهيت», «التي أُبطلت»), the ageing's days take the accusative («يوماً»), and
+ * the payroll refusal names GOSI in full («اشتراكات التأمينات الاجتماعية»).
  */
 
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>; end: () => Promise<void> };
@@ -33,6 +37,8 @@ const ARABIC = /[؀-ۿ]/;
 let db: Db;
 const api = {} as Record<Who, APIRequestContext>;
 const ids = {} as Record<Who, number>;
+let vendorId = 0;
+let invoiceNumber = "";
 
 async function removeTenant() {
   await db.query("BEGIN");
@@ -84,7 +90,13 @@ test.beforeAll(async () => {
     expect(r.status(), `${path}: ${await r.text()}`).toBe(status);
     return r.json();
   };
-  await post("/api/vendors", { name: "مورد الصياغة", taxNumber: "300000000000003" });
+  vendorId = (await post("/api/vendors", { name: "مورد الصياغة", taxNumber: "300000000000003" })).id;
+  // F1: an ISSUED invoice, so the credit-notes page offers it for a note
+  const customer = await post("/api/customers", { name: "عميل الصياغة" });
+  const today = new Date().toISOString().slice(0, 10);
+  const inv = await post("/api/invoices", { date: today, dueDate: today, customerId: customer.id, items: [{ description: "W19 F1", quantity: 1, unitPrice: 100, vatRate: 15 }] });
+  await post(`/api/invoices/${inv.id}/submit`, {}, 200);
+  invoiceNumber = (await post(`/api/invoices/${inv.id}/approve`, {}, 200)).invoiceNumber ?? inv.invoiceNumber;
   const def = await post("/api/report-definitions", { name: REPORT, dataset: "journal_lines", columns: ["date", "debit"], period: { kind: "this_month" }, filters: {}, sort: null });
   const shared = await api.admin.put(`/api/report-definitions/${def.id}/share`, { data: { roles: ["viewer"] } });
   expect(shared.status(), await shared.text()).toBe(200);
@@ -170,7 +182,39 @@ test.describe.serial("19B exit — the walk's wording, through the pages", () =>
     const result = card.getByTestId("mfa-reset-result");
     await expect(result).toContainText("تمت إعادة التعيين");
     await expect(result).not.toContainText("جلسة وأُبطل");
-    await expect(result).toContainText("رموز الاسترداد الملغاة: 10");
+    // owner, 2026-12-03 (E10, corrected): what was done to each, beside its count
+    await expect(result).toContainText("الجلسات التي أُنهيت: 1 · رموز الاسترداد التي أُبطلت: 10.");
+    await expect(result).not.toContainText("الملغاة");
+    await expect(result).not.toContainText("المنتهية");
+    await close();
+  });
+
+  test("🔴 E11 (Arabic, 390 px): a supplier's ageing names its day buckets with the accusative the owner approved", async ({ browser }) => {
+    const { page, close } = await pageAs(browser, "admin", "ar", `/vendors/${vendorId}`);
+    const main = page.locator("main");
+    await expect(main).toContainText("أعمار الذمم");
+    for (const words of ["1–30 يوماً", "31–60 يوماً", "61–90 يوماً", "أكثر من 90 يوماً"]) await expect(main).toContainText(words);
+    // and no bucket in the old form ("1–30 يوم" followed by anything but the accusative ending)
+    expect(await main.innerText()).not.toMatch(/(?:1–30|31–60|61–90|أكثر من 90) يوم(?!اً)/);
+    await close();
+  });
+
+  test("🔴 F1 (Arabic, 390 px): creating a credit note says so in Arabic — the toast read \"Note created\" in English only", async ({ browser }) => {
+    const { page, close } = await pageAs(browser, "admin", "ar", "/credit-notes");
+    await page.getByTestId("new-note").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId("note-original").click();
+    await page.getByRole("option", { name: new RegExp(invoiceNumber) }).click();
+    await dialog.getByPlaceholder("بضاعة مرتجعة").fill("بضاعة مرتجعة");
+    // the innermost block holding the label holds its input (the form's labels are not bound to their inputs)
+    const field = (label: string) => dialog.locator("div", { has: page.getByText(label, { exact: true }) }).last().locator("input");
+    await field("الوصف").fill("إرجاع");
+    await field("سعر الوحدة").fill("10");
+    await dialog.getByRole("button", { name: "إنشاء الإشعار" }).click();
+    // owner, 2026-12-03 (review table F1): the page's own word for a note, "الإشعار"
+    await expect(page.getByText("أُنشئ الإشعار", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Note created", { exact: true })).toHaveCount(0);
     await close();
   });
 
@@ -195,6 +239,8 @@ test.describe.serial("19B exit — the walk's wording, through the pages", () =>
     await expect(toast).toBeVisible();
     await expect(toast).not.toContainText("دون أرقام الرواتب");
     await expect(toast).toContainText("صافي");
+    // owner, 2026-12-03 (E13, corrected): GOSI by its full name
+    await expect(toast).toContainText("وإجمالي صافي الرواتب واشتراكات التأمينات الاجتماعية؛");
     const bar = await page.locator("header").first().boundingBox();
     const box = await toast.boundingBox();
     expect(bar && box, "the top bar and the toast are on screen").toBeTruthy();

@@ -36,6 +36,15 @@ export const VAT_USE_BASES = ["exclusive_use", "approved_alternative_method", "y
 
 export type VatAdjustmentStatus = "computed" | "tax_period_not_declared";
 
+/**
+ * 🔴 19B exit (owner, 2026-12-03; review table F5) — the reason in Arabic, sent beside the English (as a refusal carries
+ * `errorAr`). The article is named with its regulation, by the regulation's official Arabic title; 52(5) was checked
+ * against the Arabic original (docs/zatca/specs/KSA_VAT_Implementing_Regulations_AR_10th_Edition_2025-04.txt).
+ */
+export const VAT_REASON_AR = {
+  tax_period_not_declared: "لم تُصرّح الشركة بفترة ضريبة القيمة المضافة. تفتح المادة 52(5) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة أول نافذة من اثني عشر شهراً للأصل الرأسمالي في بداية الفترة الضريبية التي اقتُني فيها، ويُقدَّم التعديل في إقرار آخر فترة ضريبية داخل تلك النافذة — فتُنتج الفترة الشهرية والربع سنوية نوافذ وإقرارات مختلفة للشراء نفسه. صرّح بها في إعدادات الشركة.",
+} as const;
+
 /** Art. 51(4)(a)–(b): the calendar year whose supplies give a window its default use. */
 const calendarYearOf = (isoDate: string) => Number(isoDate.slice(0, 4));
 
@@ -63,13 +72,14 @@ export const vatCapitalAssetService = {
         ...base,
         status: "tax_period_not_declared" as VatAdjustmentStatus,
         reason: "The company has not declared its VAT tax period. Art. 52(5) opens a capital asset's first twelve-month window at the start of the TAX PERIOD in which it was acquired, and files the adjustment in the return for the last tax period inside that window — so monthly and quarterly produce different windows and different returns for the same purchase. Declare it in Company Settings.",
+        reasonAr: VAT_REASON_AR.tax_period_not_declared,
       };
     }
     const taxPeriod = company.vatTaxPeriod as VatTaxPeriod;
 
     const assets = await assetsRepository.vatCapitalAssets(opts.assetId);
     if (assets.length === 0) {
-      return { ...base, status: "computed" as VatAdjustmentStatus, reason: null };
+      return { ...base, status: "computed" as VatAdjustmentStatus, reason: null, reasonAr: null };
     }
 
     // Every calendar year any window touches — Art. 51's fraction is annual and
@@ -162,6 +172,7 @@ export const vatCapitalAssetService = {
       ...base,
       status: "computed" as VatAdjustmentStatus,
       reason: null,
+      reasonAr: null,
       proportionalDeduction: [...years].sort().map((y) => {
         const f = fractionOf(y);
         return { calendarYear: y, taxableSupplies: f.taxable, exemptSupplies: f.exempt, pct: f.pct };

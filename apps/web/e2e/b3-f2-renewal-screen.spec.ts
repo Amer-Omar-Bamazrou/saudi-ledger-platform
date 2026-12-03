@@ -122,6 +122,22 @@ async function renewWith(page: Page, otp: string) {
   return card;
 }
 
+test("🔴 19B exit (owner, 2026-12-03; review table F4, F6): the certificate's status and expiry read in the reader's language, the status in words", async ({ browser }) => {
+  const { page, close } = await openArabic(browser, admin);
+  await expect(page.getByTestId("certificate-status")).toHaveText("الحالة: نشطة");
+  await expect(page.getByTestId("certificate-expires")).toContainText("تنتهي في:");
+  await expect(page.getByTestId("certificate-expires")).not.toContainText("Expires");
+  await close();
+  // and in English: the words, never the stored code
+  const ctx = await browser.newContext({ storageState: await admin.storageState() });
+  await ctx.addInitScript(() => { try { localStorage.setItem("ksa_lang", "en"); } catch { /* the default language */ } });
+  const en = await ctx.newPage();
+  await en.goto("/zatca", { waitUntil: "networkidle" });
+  await expect(en.getByTestId("certificate-status")).toHaveText("Status: Active");
+  await expect(en.getByTestId("certificate-expires")).toContainText("Expires:");
+  await ctx.close();
+});
+
 // Not `.serial`: each test reads its own before-state, so one failing does not hide the other (the suite runs a
 // file's tests in order, `fullyParallel: false`).
 test.describe("certificate renewal (Arabic, 390 px)", () => {

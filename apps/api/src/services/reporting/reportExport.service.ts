@@ -464,7 +464,7 @@ export async function buildReportDocument(report: string, q: Q, lang: ExportLang
       // an APPROVED version exports its frozen working paper — the figure that was approved, never a recomputation
       const frozen = (d.approvedSnapshot as { computation?: typeof d.live } | null)?.computation ?? null;
       const comp = frozen ?? d.live;
-      if (!comp) throw new BadRequestError("This computation has no version to export.", "لا توجد نسخة من هذا الاحتساب لتصديرها.");
+      if (!comp) throw new BadRequestError("This computation has no version to export.", "لا يوجد إصدار من هذا الاحتساب لتصديره.");
       const isZakat = d.kind === "zakat";
       const v = d.version;
       const stepRows = (steps: { key: string; article: string; amount: number }[]): Row[] => steps.map((s) => ({ kind: "row" as const, cells: [s.key.replace(/_/g, " "), s.article, s.amount] }));

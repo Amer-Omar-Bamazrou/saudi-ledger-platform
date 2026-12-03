@@ -25,7 +25,7 @@ import { JOURNAL_SOURCE_TYPES, pool, PERMISSION_MATRIX } from "@workspace/db";
 import { DOCUMENT_TYPES } from "@workspace/shared";
 import { primePermissionCache } from "../lib/rbac";
 import { TEXT_ORIGINS } from "../lib/fieldClasses/conditions";
-import { CASH_MOVEMENTS, DATASETS, JOURNAL_LINES, PURCHASE_DOCUMENTS, SALES_DOCUMENTS, UNTRANSLATED_FOR_REVIEW, VAT_LINES, columnClass, type DatasetDef } from "../lib/reports/datasets";
+import { CASH_MOVEMENTS, DATASETS, JOURNAL_LINES, OWNER_APPROVED, PURCHASE_DOCUMENTS, SALES_DOCUMENTS, UNTRANSLATED_FOR_REVIEW, VAT_LINES, columnClass, type DatasetDef } from "../lib/reports/datasets";
 import { decide, NO_USE } from "../lib/reports/decide";
 import { groupRows } from "../lib/reports/grouping";
 import { buildDatasetDocument } from "../services/reporting/reportDatasets.service";
@@ -46,7 +46,7 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
     expect(cells(SALES_DOCUMENTS, ["documentNumber", "documentType", "status"], rows, "ar")).toEqual([["INV-1", "فاتورة", "صادرة"], ["CN-1", "إشعار دائن", "مدفوعة"], ["X", "فاتورة", "a_status_nobody_labelled"]]);
     expect(cells(SALES_DOCUMENTS, ["documentNumber", "documentType", "status"], rows, "en")).toEqual([["INV-1", "Invoice", "Sent"], ["CN-1", "Credit note", "Paid"], ["X", "Invoice", "a_status_nobody_labelled"]]);
     expect(cells(JOURNAL_LINES, ["status", "sourceType"], [{ status: "posted", sourceType: "bank_transaction", textOrigin: "bank_line" }], "en")).toEqual([["Posted", "Bank statement line"]]);
-    expect(cells(CASH_MOVEMENTS, ["type", "kind", "reviewStatus"], [{ type: "debit", kind: "operating", reviewStatus: "accepted" }], "en")).toEqual([["Debit", "operating", "accepted"]]);
+    expect(cells(CASH_MOVEMENTS, ["type", "kind", "reviewStatus"], [{ type: "debit", kind: "operating", reviewStatus: "accepted" }], "en")).toEqual([["Debit", "Income or expense", "Accepted"]]);
     expect(cells(PURCHASE_DOCUMENTS, ["documentType", "status", "inputVat"], [{ documentType: "bill", status: "received", inputVat: "awaiting_evidence" }], "ar")).toEqual([["فاتورة مورد", "مستلمة", "الضريبة محتجزة — بانتظار الإثبات"]]);
     expect(cells(VAT_LINES, ["side", "taxCategory", "documentType"], [{ side: "purchases", taxCategory: "Z", documentType: "bill" }], "ar")).toEqual([["المشتريات", "خاضع لنسبة الصفر", "فاتورة مورد"]]);
     expect(cells(CASH_MOVEMENTS, ["type", "kind", "reviewStatus"], [{ type: "debit", kind: "transfer", reviewStatus: "pending_review" }], "ar")).toEqual([["مدين", "تحويل", "بانتظار المراجعة"]]);
@@ -85,7 +85,11 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
     }
   });
 
-  it("🔴 never invented: every Arabic label a column carries is found, verbatim, in the web's own source", () => {
+  // a value whose words are the owner's own approved wording (2026-12-03, review table group A) — the other way a label
+  // may exist; every other label must be one the web already shows
+  const approved = new Set(OWNER_APPROVED.map((a) => `${a.dataset}.${a.column}.${a.value}`));
+
+  it("🔴 never invented: every Arabic label a column carries is found, verbatim, in the web's own source — or is the owner's approved wording", () => {
     const root = join(__dirname, "../../../web/src");
     const files: string[] = [];
     const walk = (dir: string) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) { if (n !== "generated") walk(p); } else if (/\.(ts|tsx)$/.test(n) && !/\.test\./.test(n)) files.push(p); } };
@@ -95,12 +99,13 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
     let n = 0;
     for (const ds of Object.values(DATASETS)) for (const c of ds.columns) for (const [value, ar] of Object.entries(c.valuesAr ?? {})) {
       n += 1;
-      expect([ds.name, c.key, value, ar, web.includes(`"${ar}"`)]).toEqual([ds.name, c.key, value, ar, true]);
+      const ok = web.includes(`"${ar}"`) || approved.has(`${ds.name}.${c.key}.${value}`);
+      expect([ds.name, c.key, value, ar, ok]).toEqual([ds.name, c.key, value, ar, true]);
     }
     expect(n).toBeGreaterThan(60);
   });
 
-  it("🔴 19B exit (walk defect 16): English words for exactly the values that have Arabic, each found verbatim in the web's own source", () => {
+  it("🔴 19B exit (walk defect 16): English words for exactly the values that have Arabic, each found verbatim in the web's own source — or following the owner's approved Arabic", () => {
     const root = join(__dirname, "../../../web/src");
     const files: string[] = [];
     const walk = (dir: string) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) { if (n !== "generated") walk(p); } else if (/\.(ts|tsx)$/.test(n) && !/\.test\./.test(n)) files.push(p); } };
@@ -111,10 +116,43 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
       expect([ds.name, c.key, Object.keys(c.valuesEn ?? {}).sort()]).toEqual([ds.name, c.key, Object.keys(c.valuesAr ?? {}).sort()]);
       for (const [value, en] of Object.entries(c.valuesEn ?? {})) {
         n += 1;
-        expect([ds.name, c.key, value, en, web.includes(`"${en}"`)]).toEqual([ds.name, c.key, value, en, true]);
+        const ok = web.includes(`"${en}"`) || approved.has(`${ds.name}.${c.key}.${value}`);
+        expect([ds.name, c.key, value, en, ok]).toEqual([ds.name, c.key, value, en, true]);
       }
     }
     expect(n).toBeGreaterThan(60);
+  });
+
+  it("🔴 19B exit (owner, 2026-12-03): the thirteen approved values read the owner's words — in a file, in Arabic and in English — and only they pass as approved", () => {
+    // the review table's group A, the words as approved (A1, A2 and A13 as the owner corrected them); English follows
+    const expected: Record<string, [DatasetDef, string, string, string, string]> = {
+      A1: [JOURNAL_LINES, "textOrigin", "document", "من المنصة", "From the platform"],
+      A2: [JOURNAL_LINES, "textOrigin", "bank_line", "من كشف البنك", "From the bank statement"],
+      A3: [JOURNAL_LINES, "textOrigin", "unknown", "غير معروف", "Unknown"],
+      A4: [CASH_MOVEMENTS, "kind", "operating", "إيراد أو مصروف", "Income or expense"],
+      A5: [CASH_MOVEMENTS, "kind", "matched", "مطابَقة لسجل آخر", "Matched to another record"],
+      A6: [CASH_MOVEMENTS, "reviewStatus", "accepted", "مقبولة", "Accepted"],
+      A7: [VAT_LINES, "source", "invoice_line", "بند فاتورة", "Invoice line"],
+      A8: [VAT_LINES, "source", "invoice_header", "إجمالي فاتورة بلا بنود", "Invoice total, no lines"],
+      A9: [VAT_LINES, "source", "advance_adjustment", "دفعة مقدمة مطبّقة على الفاتورة", "Advance applied to the invoice"],
+      A10: [VAT_LINES, "source", "bill_line", "بند فاتورة مورد", "Supplier bill line"],
+      A11: [VAT_LINES, "source", "bill_header", "إجمالي فاتورة مورد بلا بنود", "Supplier bill total, no lines"],
+      A12: [VAT_LINES, "source", "supplier_advance_adjustment", "دفعة مقدمة لمورد مطبّقة على الفاتورة", "Supplier advance applied to the bill"],
+      A13: [VAT_LINES, "source", "bad_debt_relief", "تخفيض ضريبة المخرجات عن دين معدوم", "Output tax reduced for a bad debt"],
+    };
+    expect(OWNER_APPROVED.map((a) => a.review)).toEqual(Object.keys(expected));
+    for (const a of OWNER_APPROVED) {
+      const [ds, key, value, ar, en] = expected[a.review]!;
+      expect([a.review, a.dataset, a.column, a.value]).toEqual([a.review, ds.name, key, value]);
+      // the words a file prints — the run, a delivered copy and the screens read the same column definition
+      expect([a.review, cells(ds, [key], [{ [key]: value }], "ar")]).toEqual([a.review, [[ar]]]);
+      expect([a.review, cells(ds, [key], [{ [key]: value }], "en")]).toEqual([a.review, [[en]]]);
+    }
+    // the old word for A13 (it reads as forgiving the debt) is nowhere in the report labels
+    expect(JSON.stringify(Object.values(DATASETS))).not.toContain("إعفاء");
+    // D1–D2 (approved as written): a supplier's advance documents keep the sales side's labels
+    expect(cells(PURCHASE_DOCUMENTS, ["documentType"], [{ documentType: "advance_invoice" }, { documentType: "advance_credit_note" }], "ar"))
+      .toEqual([["فاتورة ضريبية عن دفعة مقدمة"], ["إشعار دائن — دفعة مقدمة"]]);
   });
 
   it("🔴 the review list is complete over the closed value sets: each value is labelled or listed, never both", () => {
@@ -144,7 +182,11 @@ describe("19B 19.17 — stored values in the reader's language (pure)", () => {
     // and the list names only values of those sets
     const known = new Set(closed.flatMap(([ds, key, values]) => values.map((v) => `${ds.name}.${key}.${v}`)));
     for (const id of listed) expect([id, known.has(id)]).toEqual([id, true]);
-    expect(listed.size).toBeGreaterThan(0);
+    // 🔴 since the owner's approval (2026-12-03) the list is EMPTY: every value of every closed set has words. The check
+    // above is not vacuous — it ran over every value — and the approved values are values of those sets
+    expect(listed.size).toBe(0);
+    expect(closed.reduce((n, [, , values]) => n + values.length, 0)).toBeGreaterThan(70);
+    for (const a of OWNER_APPROVED) expect([a.review, known.has(`${a.dataset}.${a.column}.${a.value}`)]).toEqual([a.review, true]);
   });
 });
 

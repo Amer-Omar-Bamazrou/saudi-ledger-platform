@@ -137,7 +137,8 @@ export default function CreditNotes() {
       setOpen(false);
       setForm(makeEmpty());
       setError("");
-      toast({ title: "Note created" });
+      // owner, 2026-12-03 (review table F1): the page calls credit and debit notes "الإشعارات"
+      toast({ title: t("Note created", "أُنشئ الإشعار") });
     },
     // The server's message is the useful one — it names the ZATCA rule or the
     // remaining creditable amount.

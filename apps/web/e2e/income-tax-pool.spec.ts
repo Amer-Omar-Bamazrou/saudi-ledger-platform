@@ -27,6 +27,24 @@ let api: APIRequestContext;
 let original: { ownershipType: string | null; foreignOwnershipPct: number | null; fiscalYearStart: number | null } =
   { ownershipType: null, foreignOwnershipPct: null, fiscalYearStart: null };
 
+/**
+ * 🔴 19B exit (owner, 2026-12-03; review table F2, F5): the refusal's status and reason in the reader's language. Reload
+ * the page in Arabic, read both, and put the language back — and reload, so what the test reads next is the English
+ * page again.
+ */
+const inArabic = async (page: Page, read: () => Promise<void>) => {
+  await page.evaluate(() => localStorage.setItem("ksa_lang", "ar"));
+  await page.reload();
+  try {
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await read();
+  } finally {
+    await page.evaluate(() => localStorage.setItem("ksa_lang", "en"));
+    await page.reload();
+  }
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+};
+
 const noSidewaysScroll = async (page: Page, width: number, what: string) => {
   const w = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(w, `${what}: no sideways page scroll`).toBeLessThanOrEqual(width + 1);
@@ -67,8 +85,16 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
     await api.patch("/api/companies/current", { data: { ownershipType: null } });
     await page.goto("/assets/income-tax-pool");
     await expect(page.getByTestId("page-income-tax-pool")).toBeVisible();
-    await expect(page.getByTestId("pool-status")).toHaveText("regime_not_declared");
+    // the status in words, never the stored code (review table F2)
+    await expect(page.getByTestId("pool-status")).toHaveText("Ownership share not declared");
     await expect(page.getByTestId("pool-reason")).toContainText("Company Settings");
+    await inArabic(page, async () => {
+      await expect(page.getByTestId("pool-status")).toHaveText("نسبة الملكية غير مُصرَّح بها");
+      // F5: the server's Arabic reason, each article named with its law
+      await expect(page.getByTestId("pool-reason")).toContainText("(المادة 2 من نظام ضريبة الدخل)");
+      await expect(page.getByTestId("pool-reason")).toContainText("صرّح بالنسبة في إعدادات الشركة.");
+      await expect(page.getByTestId("pool-reason")).not.toContainText("Company Settings");
+    });
     // 🔴 no figures at all — a zeroed table would read like a company with no assets
     await expect(page.getByTestId("anchor-form")).toHaveCount(0);
     await expect(page.locator('[data-testid^="pool-year-"]')).toHaveCount(0);
@@ -102,8 +128,17 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
     // status is asserted on an undeclared company in income-tax-pool.test.ts,
     // and the settings control is driven by phase18-g23-fiscal-year-frozen.spec.
     await page.goto("/assets/income-tax-pool");
-    await expect(page.getByTestId("pool-status")).toHaveText("anchor_not_declared");
+    await expect(page.getByTestId("pool-status")).toHaveText("Opening position not declared");
     await expect(page.getByTestId("anchor-form")).toBeVisible();
+    await inArabic(page, async () => {
+      await expect(page.getByTestId("pool-status")).toHaveText("الرصيد الافتتاحي غير مُصرَّح به");
+      // F5 as the owner corrected it: the Law's word for the groups, the law named beside the article, the closing sentence
+      await expect(page.getByTestId("pool-reason")).toContainText("ليس لمجموعات الأصول رصيد افتتاحي.");
+      await expect(page.getByTestId("pool-reason")).toContainText("المادة 81(أ) من نظام ضريبة الدخل");
+      await expect(page.getByTestId("pool-reason")).toContainText("والشركة التي لا تاريخ لها في هذه المجموعات تُصرّح بصفر، ويُسجَّل تصريحها.");
+      await expect(page.getByTestId("pool-reason")).not.toContainText("مجمّع");
+      await expect(page.getByTestId("anchor-form")).toBeVisible();
+    });
   });
 
   test("🔴 declaring the opening position turns the refusal into a working paper, and the figures are the server's", async ({ page }) => {
@@ -163,7 +198,9 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
     await page.evaluate(() => localStorage.setItem("ksa_lang", "ar"));
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByRole("heading", { name: /وعاء الإهلاك وفق المادة 17/ })).toBeVisible();
+    // owner, 2026-12-03: the title uses the Law's own words — Art. 17's «مجموعات», depreciated («استهلاك»)
+    await expect(page.getByRole("heading", { name: /استهلاك مجموعات الأصول وفق المادة 17/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /وعاء الإهلاك/ })).toHaveCount(0);
     await expect(page.getByTestId("pool-frame")).toContainText("الإطار جزء من الرقم");
     await noSidewaysScroll(page, 1280, "ar income-tax pool");
     await page.evaluate(() => localStorage.setItem("ksa_lang", "en"));
