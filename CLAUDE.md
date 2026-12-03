@@ -54,7 +54,7 @@ When in doubt, favor evolving the existing system over replacing it.
 
 ## 2. Current State
 
-**Last updated: 2026-11-16.** Full as-built narrative for everything below:
+**Last updated: 2026-12-04.** Full as-built narrative for everything below:
 [`docs/history/milestone-as-built-records.md`](docs/history/milestone-as-built-records.md).
 
 **2026-09-20** — 🔴 **BATCH 1B (D-4) + 1C MERGED**; A4/A5 as invariants (§4); follow-ups built ([`1C pack`](docs/product/batch-1c-migration-opening-balances-decision-pack.md) §17). Open: the partly-settled item (§16.12.5), the PIH question (ZATCA).
@@ -63,7 +63,7 @@ When in doubt, favor evolving the existing system over replacing it.
 **2026-09-27** — 🔴 **PHASE 13 13A/13C/13E BUILT, accountant X1–X5 APPLIED** ([`pack`](docs/product/phase-13-expenses-decision-pack.md) §9); 13D waits on P13-N1.
 **2026-10-03 → 11-19** — 🔴 **MERGED: PHASES 14+15 (#189), 16+17 (#190), RATE LIMITING (#191); PHASE 18 #192–#306, CLOSED 11-06; CARRY-OVER #309–#318; AUDIT ROUND #319–#337; OWNER DECISIONS #339–#347**. Record: [`standing check`](docs/history/phase-18-standing-check.md).
 **2026-11-20** — 🔴 **19A BUILT** (#352–#354): sessions, MFA, security settings; production MFA needs C3 (§5).
-**2026-11-29** — 🔴 **19B BUILT, AWAITING ACCEPTANCE** (#364–#408): builder, field permissions (default deny on), exports, in-app schedules, report audit; email waits on B1 ([`policies`](docs/product/phase-19b-reporting-policies.md)).
+**2026-12-04** — 🔴 **19B ACCEPTED** (#364–#423): builder, field permissions (default deny on), exports, in-app schedules, report audit; email waits on B1 ([`policies`](docs/product/phase-19b-reporting-policies.md)).
 **2026-09-29** — 🔴 **13B-3 BUILT (+13B-4 backfill/gate)**: VAT EVENTS are the source, bill columns a checked cache ([`arch`](docs/product/phase-13b-vat-claim-ledger-architecture.md) §26).
 **2026-09-23** — 🔴 **PHASE 12 BANKING 12A–12E BUILT** ([`pack`](docs/product/phase-12-banking-reconciliation-decision-pack.md) §7 names what stays open); invariant §4.
 
