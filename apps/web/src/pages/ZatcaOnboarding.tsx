@@ -55,10 +55,12 @@ interface OnboardResult {
 function expiryTone(days: number | null, t: (en: string, ar: string) => string): { label: string; className: string } {
   // owner, 2026-12-03 (review table F7): the platform's word for unknown
   if (days === null) return { label: t("unknown", "غير معروف"), className: "text-muted-foreground" };
-  if (days <= 7) return { label: `${days} days left`, className: "text-destructive font-semibold" };
-  if (days <= 30) return { label: `${days} days left`, className: "text-destructive" };
-  if (days <= 90) return { label: `${days} days left`, className: "text-yellow-600" };
-  return { label: `${days} days left`, className: "text-muted-foreground" };
+  // owner, 2026-12-04 (group H, c): the count beside its label, in the reader's language
+  const left = t(`Days left: ${days}`, `الأيام المتبقية: ${days}`);
+  if (days <= 7) return { label: left, className: "text-destructive font-semibold" };
+  if (days <= 30) return { label: left, className: "text-destructive" };
+  if (days <= 90) return { label: left, className: "text-yellow-600" };
+  return { label: left, className: "text-muted-foreground" };
 }
 
 /**

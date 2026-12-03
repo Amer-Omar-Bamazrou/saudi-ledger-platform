@@ -54,7 +54,7 @@ export function WriteOffBadDebtDialog({ invoice, open, onClose }: { invoice: Inv
     },
     onSuccess: (inv) => {
       qc.invalidateQueries({ queryKey: ["invoices"] });
-      toast({ title: t("Written off — VAT relief claimed", "شُطب الدين — وطُلب إعفاء الضريبة"), description: `${inv.invoiceNumber} · ${fmtNum(inv.writtenOffAmount)} · ${t("VAT", "الضريبة")} ${fmtNum(inv.badDebtRelief?.vatAmount ?? 0)}` });
+      toast({ title: t("Written off — VAT relief claimed", "شُطب الدين — وطُلب تخفيض ضريبة دين معدوم"), description: `${inv.invoiceNumber} · ${fmtNum(inv.writtenOffAmount)} · ${t("VAT", "الضريبة")} ${fmtNum(inv.badDebtRelief?.vatAmount ?? 0)}` });
       onClose();
     },
   });
@@ -102,7 +102,7 @@ export function WriteOffBadDebtDialog({ invoice, open, onClose }: { invoice: Inv
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>{t("Cancel", "إلغاء")}</Button>
             <Button onClick={() => mut.mutate()} disabled={!valid || mut.isPending} data-testid="bad-debt-submit">
-              {mut.isPending ? t("Writing off…", "جارٍ الشطب…") : t("Write off and claim relief", "شطب وطلب الإعفاء")}
+              {mut.isPending ? t("Writing off…", "جارٍ الشطب…") : t("Write off and claim relief", "شطب وطلب تخفيض ضريبة دين معدوم")}
             </Button>
           </div>
         </div>
@@ -156,7 +156,7 @@ export function BadDebtRecoveryDialog({ invoice, open, onClose }: { invoice: Inv
         </DialogHeader>
         <div className="space-y-1 rounded-md border border-border p-3 text-sm">
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Written-off invoice", "الفاتورة المشطوبة")}</span><span className="font-mono">{invoice.invoiceNumber}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Relief claimed on", "تاريخ طلب الإعفاء")}</span><span className="font-mono" dir="ltr">{invoice.badDebtRelief?.claimedOn}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Relief claimed on", "تاريخ طلب تخفيض ضريبة دين معدوم")}</span><span className="font-mono" dir="ltr">{invoice.badDebtRelief?.claimedOn}</span></div>
           {!migrated && <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Written off", "المشطوب")}</span><span className="font-mono">{fmtNum(invoice.writtenOffAmount ?? 0)}</span></div>}
         </div>
         <div className="space-y-3">

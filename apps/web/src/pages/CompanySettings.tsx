@@ -380,7 +380,7 @@ export default function CompanySettings() {
               <p className="text-[11px] text-muted-foreground">
                 {t(
                   "The part of the company subject to income tax rather than Zakat (Income Tax Law Art. 2; Zakat Regulations Art. 6(1)). 100% Saudi/GCC-owned is 0. The Income Tax Pool working paper needs this and will not assume it.",
-                  "الجزء الخاضع لضريبة الدخل بدل الزكاة (نظام ضريبة الدخل المادة 2؛ لائحة الزكاة المادة 6(1)). والمملوكة بالكامل لسعوديين أو خليجيين تساوي صفرًا. وتحتاج ورقة عمل وعاء ضريبة الدخل هذا الرقم ولا تفترضه.",
+                  "الجزء الخاضع لضريبة الدخل بدل الزكاة (نظام ضريبة الدخل المادة 2؛ لائحة الزكاة المادة 6(1)). والمملوكة بالكامل لسعوديين أو خليجيين تساوي صفرًا. وتحتاج ورقة عمل مجموعات الأصول لضريبة الدخل هذا الرقم ولا تفترضه.",
                 )}
               </p>
             </div>
