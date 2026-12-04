@@ -18,9 +18,22 @@
  *   `not_applicable`       — the share is 0 %: a Zakat payer, for whom there is
  *                            ONE basis and it is the book basis (Zakat Regs
  *                            Art. 48(1)(b), 63(2)).
- *   `fiscal_year_not_declared` — no tax year to compute over (Art. 22 takes the
- *                            taxpayer's own twelve-month period; M20.0 keeps
- *                            "not declared" a first-class state).
+ *   `fiscal_year_not_declared` — no tax year to compute over. The pool reads
+ *                            the company's DECLARED fiscal year and refuses
+ *                            until there is one (M20.0 keeps "not declared" a
+ *                            first-class state). Income Tax Law Art. 22, the
+ *                            Arabic text (Bureau of Experts, read 2026-12-03):
+ *                            «أ - السنة الضريبية هي السنة المالية للدولة .»
+ *                            «ب - يجوز للمكلف استخدام فترة اثني عشر شهرا
+ *                            مختلفة عما ورد في الفقرة (أ) من هذه المادة كسنة
+ *                            ضريبية وفقا للضوابط التي تحددها اللائحة .»
+ *                            The State's fiscal year is the default; the
+ *                            taxpayer's own twelve months is the alternative
+ *                            (ب) permits. Whether an undeclared company should
+ *                            default to the State's year is an adviser question
+ *                            (docs/product/advisor-questions.md, TX-4).
+ *                            🔴 Corrected 2026-12-04: this comment said Art. 22
+ *                            "takes the taxpayer's own twelve-month period".
  *   `anchor_not_declared`  — the chain has no start. See below.
  *
  * 🔴 WHY AN ANCHOR IS REQUIRED AND NEVER ASSUMED. A pool balance is a
