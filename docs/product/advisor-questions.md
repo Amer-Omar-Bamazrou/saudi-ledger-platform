@@ -741,6 +741,18 @@ open there: July 2026 is 20% in total, and each step falls on 1 July. No rate ch
 - **TX-2 (Q-J). Must the QR's seller name, tag 1, be the Arabic name?** A question only.
 - **TX-3 (Q-K). The QR timestamp, tag 3, is the moment of issue, not the invoice date, on
   a back-dated invoice. Is that right?** A question only.
+- **TX-4. The Art. 17 groups for a company that has not declared its fiscal year (added
+  2026-12-04, owner).** Income Tax Law Art. 22(أ): «السنة الضريبية هي السنة المالية
+  للدولة .»; 22(ب): «يجوز للمكلف استخدام فترة اثني عشر شهرا مختلفة عما ورد في الفقرة (أ)
+  من هذه المادة كسنة ضريبية وفقا للضوابط التي تحددها اللائحة .» The income-tax pool
+  (`/assets/income-tax-pool`) computes per tax year from the company's DECLARED fiscal
+  year, and refuses until one is declared. **Question:** for a company that has not
+  declared its fiscal year, should the pool default to the State's fiscal year (22(أ)),
+  or keep refusing until the year is declared? **If it defaults:** which dates the State's
+  fiscal year is to be read as, and whether a later declaration (22(ب)) re-reads the
+  years already shown. **Status:** open; nothing changes until it is answered.
+  **Source status:** VERIFIED: Art. 22, the Bureau of Experts consolidated Arabic text,
+  read 2026-12-03.
 
 ### For the PDPL adviser
 

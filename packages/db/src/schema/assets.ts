@@ -324,7 +324,11 @@ export const assetTaxPoolDeclarationsTable = pgTable(
     ...tenantColumns,
     /** Art. 17(b) group 1–5. */
     incomeTaxGroup: smallint("income_tax_group").notNull(),
-    /** The fiscal year LABEL as `lib/fiscalYear.ts` names it — the company's own calendar (Art. 22(a)–(b)). */
+    /**
+     * The fiscal year LABEL as `lib/fiscalYear.ts` names it — the company's own declared year. Income Tax Law Art. 22(أ)
+     * makes the State's fiscal year the tax year; 22(ب) permits the taxpayer's own twelve months (corrected 2026-12-04:
+     * this said the company's calendar was Art. 22(a)–(b)'s rule).
+     */
     taxYear: integer("tax_year").notNull(),
     /** The ANCHOR: the group balance at the END of this year, after that year's deduction, as filed. NULL on a row that only carries repairs or an election. */
     closingBalanceDeclared: numeric("closing_balance_declared", { precision: 15, scale: 2 }),
