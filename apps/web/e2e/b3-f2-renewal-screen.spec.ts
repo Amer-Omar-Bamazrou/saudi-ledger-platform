@@ -127,6 +127,9 @@ test("🔴 19B exit (owner, 2026-12-03; review table F4, F6): the certificate's 
   await expect(page.getByTestId("certificate-status")).toHaveText("الحالة: نشطة");
   await expect(page.getByTestId("certificate-expires")).toContainText("تنتهي في:");
   await expect(page.getByTestId("certificate-expires")).not.toContainText("Expires");
+  // owner, 2026-12-04 (group H, c): the days left as a label and its count, never "N days left"
+  await expect(page.getByTestId("certificate-expires")).toContainText(/الأيام المتبقية: \d+/);
+  await expect(page.getByTestId("certificate-expires")).not.toContainText("days left");
   await close();
   // and in English: the words, never the stored code
   const ctx = await browser.newContext({ storageState: await admin.storageState() });
@@ -135,6 +138,7 @@ test("🔴 19B exit (owner, 2026-12-03; review table F4, F6): the certificate's 
   await en.goto("/zatca", { waitUntil: "networkidle" });
   await expect(en.getByTestId("certificate-status")).toHaveText("Status: Active");
   await expect(en.getByTestId("certificate-expires")).toContainText("Expires:");
+  await expect(en.getByTestId("certificate-expires")).toContainText(/Days left: \d+/);
   await ctx.close();
 });
 

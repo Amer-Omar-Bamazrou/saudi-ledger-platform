@@ -94,6 +94,13 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
       await expect(page.getByTestId("pool-reason")).toContainText("(المادة 2 من نظام ضريبة الدخل)");
       await expect(page.getByTestId("pool-reason")).toContainText("صرّح بالنسبة في إعدادات الشركة.");
       await expect(page.getByTestId("pool-reason")).not.toContainText("Company Settings");
+      // owner, 2026-12-04 (group H, b and e): the pool is «مجموعات الأصول» everywhere on the page, never «وعاء» (the Law's
+      // word for the tax BASE); the intro names the Zakat regulations by their official title
+      await expect(page.getByTestId("pool-blocked")).toContainText("لا توجد أرقام بعد — وليست هذه مجموعات أصول فارغة");
+      await expect(page.getByTestId("page-income-tax-pool")).toContainText("(المادتان 48(1)(ب) و63(2) من اللائحة التنفيذية لجباية الزكاة)");
+      await expect(page.getByTestId("page-income-tax-pool")).toContainText("فيدخل السحب مجموعات الأصول بصفر");
+      await expect(page.getByTestId("page-income-tax-pool")).not.toContainText("وعاء");
+      await expect(page.getByTestId("page-income-tax-pool")).not.toContainText("لائحة الزكاة المادتان");
     });
     // 🔴 no figures at all — a zeroed table would read like a company with no assets
     await expect(page.getByTestId("anchor-form")).toHaveCount(0);
@@ -138,6 +145,9 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
       await expect(page.getByTestId("pool-reason")).toContainText("والشركة التي لا تاريخ لها في هذه المجموعات تُصرّح بصفر، ويُسجَّل تصريحها.");
       await expect(page.getByTestId("pool-reason")).not.toContainText("مجمّع");
       await expect(page.getByTestId("anchor-form")).toBeVisible();
+      // group H (b): the anchor form's own hint too
+      await expect(page.getByTestId("anchor-form")).toContainText("وإن لم يكن للمنشأة تاريخ في مجموعات الأصول، فأقرّ بأصفار");
+      await expect(page.getByTestId("page-income-tax-pool")).not.toContainText("وعاء");
     });
   });
 
@@ -202,6 +212,9 @@ test.describe.serial("the Art. 17 income-tax pool, end to end", () => {
     await expect(page.getByRole("heading", { name: /استهلاك مجموعات الأصول وفق المادة 17/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: /وعاء الإهلاك/ })).toHaveCount(0);
     await expect(page.getByTestId("pool-frame")).toContainText("الإطار جزء من الرقم");
+    // group H (b): with figures too — the Art. 18 column and every other mention say «مجموعات الأصول»
+    await expect(page.getByTestId("page-income-tax-pool")).toContainText("المادة 18 إلى مجموعات الأصول");
+    await expect(page.getByTestId("page-income-tax-pool")).not.toContainText("وعاء");
     await noSidewaysScroll(page, 1280, "ar income-tax pool");
     await page.evaluate(() => localStorage.setItem("ksa_lang", "en"));
   });

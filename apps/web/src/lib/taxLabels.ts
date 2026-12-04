@@ -151,8 +151,8 @@ const BLOCKER_LABEL: Record<string, [string, string]> = {
   income_tax_not_applicable: ["This company is 100 % Saudi/GCC-owned: it pays Zakat, not income tax.", "هذه الشركة مملوكة بالكامل لسعوديين/خليجيين: تدفع الزكاة لا ضريبة الدخل."],
   foreign_share_not_declared: ["A mixed-owned company declares its non-Saudi share in Company Settings.", "تصرّح الشركة المختلطة الملكية بحصة غير السعوديين في إعدادات الشركة."],
   income_tax_mixed_losses_open: ["For a mixed-owned company, losses carried forward are not computed — open question I-1.", "للشركة المختلطة الملكية لا تُحتسب الخسائر المرحلة — سؤال مفتوح I-1."],
-  income_tax_pool_not_computed: ["The Art. 17 depreciation pool cannot be computed for this year — resolve it on the income-tax pool page.", "تعذّر احتساب وعاء الإهلاك وفق المادة 17 لهذه السنة — عالجه في صفحة وعاء ضريبة الدخل."],
-  income_tax_pool_year_missing: ["The Art. 17 pool has no figures for this year (it starts at its declared anchor year).", "لا أرقام لوعاء المادة 17 لهذه السنة (يبدأ من سنة الأساس المُعلنة)."],
+  income_tax_pool_not_computed: ["The Art. 17 depreciation pool cannot be computed for this year — resolve it on the income-tax pool page.", "تعذّر احتساب استهلاك مجموعات الأصول وفق المادة 17 لهذه السنة — عالجه في صفحة مجموعات الأصول لضريبة الدخل."],
+  income_tax_pool_year_missing: ["The Art. 17 pool has no figures for this year (it starts at its declared anchor year).", "لا أرقام لمجموعات الأصول وفق المادة 17 لهذه السنة (يبدأ من سنة الأساس المُعلنة)."],
 };
 export const blockerLabel = (code: string, serverMessage: string, t: T) => (BLOCKER_LABEL[code] ? t(...BLOCKER_LABEL[code]) : serverMessage);
 
@@ -236,7 +236,7 @@ export function legalRef(ref: string | null | undefined, lang: Lang): string {
  */
 const POOL_LIMIT_AR: Record<string, string> = {
   "17(a)": "الأرض لا تُهلك، ولا يحمل السجل علامةً للأرض — فالفئة المُدرجة في مجموعة من مجموعات المادة 17 تُعامل هنا على أنها قابلة للإهلاك.",
-  "17(f)": "تحويل الأصل إلى الاستعمال الشخصي استبعادٌ حكميٌّ بالقيمة السوقية. ويحفظ السجل المتحصلات المقبوضة فعلًا، فيدخل السحب الوعاء بصفر ما لم تُسجَّل قيمة؛ ويُدرج كل سحب بجانب الأرقام.",
+  "17(f)": "تحويل الأصل إلى الاستعمال الشخصي استبعادٌ حكميٌّ بالقيمة السوقية. ويحفظ السجل المتحصلات المقبوضة فعلًا، فيدخل السحب مجموعات الأصول بصفر ما لم تُسجَّل قيمة؛ ويُدرج كل سحب بجانب الأرقام.",
   "17(j)": "الأرض المشتراة أو المبيعة مع المباني القائمة عليها يجب توزيع قيمتها بينهما. ولا يُجري شيء هنا هذا التوزيع.",
   "17(k)": "الاستخدام الجزئي في النشاط يقصر الحسم على الجزء المستخدم في النشاط. ولا يحمل السجل نسبةً للاستخدام في النشاط.",
   "17(l)": "الأصول المقامة بعقود البناء والتشغيل ونقل الملكية (BOT/BOOT) تُهلك على مدة العقد لا بنسبة المجموعة.",
