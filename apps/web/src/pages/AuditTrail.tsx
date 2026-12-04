@@ -72,6 +72,8 @@ export default function AuditTrail() {
       params.set("offset", String(offset));
       return apiFetch(`/audit-logs?${params}`);
     },
+    // the page says its own refusal (ReadRefusal below), so the failed-read notice leaves it alone
+    meta: { refusalShownBy: "audit-trail-refusal" },
   });
 
   const logs = data?.logs ?? [];

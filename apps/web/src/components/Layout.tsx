@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { FailedReadNotice } from "@/components/FailedReadNotice";
 import { useDeployment } from "@/hooks/useDeployment";
 import { Badge } from "@/components/ui/badge";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
@@ -436,6 +437,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             wide content (tables) scrolls inside its own container — the B-6
             rule applied to layout. Mobile e2e asserts this per route. */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-8">
+          {/* 🔴 a read that failed says so here, once, unless its page shows its own refusal (lib/failedRead.ts) */}
+          <FailedReadNotice />
           {children}
         </div>
       </main>

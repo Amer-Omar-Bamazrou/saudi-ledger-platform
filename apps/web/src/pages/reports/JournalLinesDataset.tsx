@@ -9,7 +9,7 @@
 import { ScrollFrame } from "@/components/ScrollFrame";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { useListReportDatasets, useRunJournalLinesDataset, type ReportDatasetColumn } from "@workspace/api-client-react";
+import { getRunJournalLinesDatasetQueryKey, useListReportDatasets, useRunJournalLinesDataset, type ReportDatasetColumn } from "@workspace/api-client-react";
 import { apiDownload, fmtNum } from "@/lib/api";
 import { cellClass, shownColumns, valueText } from "@/lib/reportValue";
 import { refusalWords } from "@/lib/readerWords";
@@ -50,7 +50,8 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
   const [exporting, setExporting] = useState(false);
 
   const params = { date_from: applied.from, date_to: applied.to, limit: PAGE, offset };
-  const { data, isLoading, error } = useRunJournalLinesDataset(params);
+  // the page says its own refusal (journal-lines-refusal), so the failed-read notice leaves this read alone
+  const { data, isLoading, error } = useRunJournalLinesDataset(params, { query: { queryKey: getRunJournalLinesDatasetQueryKey(params), meta: { refusalShownBy: "journal-lines-refusal" } } });
   const refusal = (error as { data?: { error?: string; errorAr?: string } } | null)?.data;
   // what this role may do with the dataset (decide(), server-side) — said up front; the button stays, and a refused
   // export is explained in the server's words
@@ -119,7 +120,8 @@ function JournalLinesInner({ range }: { range: ReportDefaultRange }) {
         </CardContent>
       </Card>
 
-      {refusal && (
+      {/* any failure, not only one with a body: the element owns this read's failure (it opted out of the notice) */}
+      {error != null && (
         <p className="text-sm text-attention" data-testid="journal-lines-refusal">{refusalWords(error)}</p>
       )}
 

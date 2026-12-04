@@ -17,7 +17,8 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Download, Play, Save } from "lucide-react";
 import {
-  getListReportDefinitionsQueryKey, useCreateReportDefinition, useGetReportDefinition, useListReportDatasets, useRunCashMovementsDataset,
+  getListReportDefinitionsQueryKey, getRunCashMovementsDatasetQueryKey, getRunJournalLinesDatasetQueryKey, getRunPurchaseDocumentsDatasetQueryKey,
+  getRunSalesDocumentsDatasetQueryKey, getRunVatLinesDatasetQueryKey, useCreateReportDefinition, useGetReportDefinition, useListReportDatasets, useRunCashMovementsDataset,
   useRunJournalLinesDataset, useRunPurchaseDocumentsDataset, useRunSalesDocumentsDataset, useRunVatLinesDataset, useShareReportDefinition,
   useUpdateReportDefinition, type ReportDatasetColumn, type ReportDatasetGroup, type ReportDatasetSummary, type ReportDatasetTotals, type ReportDatasetWithheld, type ReportDefinition, type ReportDefinitionInput,
 } from "@workspace/api-client-react";
@@ -50,11 +51,12 @@ interface RunParams { columns?: string; date_from: string; date_to: string; sort
 interface RowsResult { data?: { columns: ReportDatasetColumn[]; rows: object[]; total: number; withheld: ReportDatasetWithheld[]; groupedBy?: string | null; groups?: ReportDatasetGroup[] | null; grandTotal?: ReportDatasetTotals | null }; isLoading: boolean; error: unknown }
 /** Each dataset's rows through its own generated hook, and its export route as a literal path. */
 const RUNNERS: Record<string, { useRows: (p: RunParams) => RowsResult; exportPath: string }> = {
-  journal_lines: { useRows: (p) => useRunJournalLinesDataset(p), exportPath: "/reports/datasets/journal_lines/export" },
-  sales_documents: { useRows: (p) => useRunSalesDocumentsDataset(p), exportPath: "/reports/datasets/sales_documents/export" },
-  purchase_documents: { useRows: (p) => useRunPurchaseDocumentsDataset(p), exportPath: "/reports/datasets/purchase_documents/export" },
-  cash_movements: { useRows: (p) => useRunCashMovementsDataset(p), exportPath: "/reports/datasets/cash_movements/export" },
-  vat_lines: { useRows: (p) => useRunVatLinesDataset(p), exportPath: "/reports/datasets/vat_lines/export" },
+  // each run says its own refusal (builder-refusal), so the failed-read notice leaves it alone
+  journal_lines: { useRows: (p) => useRunJournalLinesDataset(p, { query: { queryKey: getRunJournalLinesDatasetQueryKey(p), meta: { refusalShownBy: "builder-refusal" } } }), exportPath: "/reports/datasets/journal_lines/export" },
+  sales_documents: { useRows: (p) => useRunSalesDocumentsDataset(p, { query: { queryKey: getRunSalesDocumentsDatasetQueryKey(p), meta: { refusalShownBy: "builder-refusal" } } }), exportPath: "/reports/datasets/sales_documents/export" },
+  purchase_documents: { useRows: (p) => useRunPurchaseDocumentsDataset(p, { query: { queryKey: getRunPurchaseDocumentsDatasetQueryKey(p), meta: { refusalShownBy: "builder-refusal" } } }), exportPath: "/reports/datasets/purchase_documents/export" },
+  cash_movements: { useRows: (p) => useRunCashMovementsDataset(p, { query: { queryKey: getRunCashMovementsDatasetQueryKey(p), meta: { refusalShownBy: "builder-refusal" } } }), exportPath: "/reports/datasets/cash_movements/export" },
+  vat_lines: { useRows: (p) => useRunVatLinesDataset(p, { query: { queryKey: getRunVatLinesDatasetQueryKey(p), meta: { refusalShownBy: "builder-refusal" } } }), exportPath: "/reports/datasets/vat_lines/export" },
 };
 
 interface Draft { name: string; dataset: string; columns: string[]; period: ReportPeriod; filters: Record<string, string>; sortKey: string; sortDesc: boolean; groupBy: string }
@@ -75,7 +77,8 @@ export default function ReportBuilder() {
   const definitionId = Number.isInteger(idParam) && idParam > 0 ? idParam : null;
 
   const datasets = useListReportDatasets();
-  const saved = useGetReportDefinition(definitionId ?? 0, { query: { enabled: definitionId != null, queryKey: ["report-definition", definitionId] } });
+  // the page says its own "not found" (builder-not-found), so the failed-read notice leaves this read alone
+  const saved = useGetReportDefinition(definitionId ?? 0, { query: { enabled: definitionId != null, queryKey: ["report-definition", definitionId], meta: { refusalShownBy: "builder-not-found" } } });
   const create = useCreateReportDefinition();
   const update = useUpdateReportDefinition();
   const share = useShareReportDefinition();
@@ -375,7 +378,8 @@ function Results({ applied, offset, setOffset, needs, names, grandLabel }: { app
   return (
     <Card className="border-border bg-card">
       <CardContent className="pt-4" data-testid="builder-results">
-        {refusal && <p className="text-sm text-attention" data-testid="builder-refusal">{refusalWords(error)}</p>}
+        {/* any failure, not only one with a body: the element owns the run's failure (it opted out of the notice) */}
+        {error != null && <p className="text-sm text-attention" data-testid="builder-refusal">{refusalWords(error)}</p>}
         {isLoading ? (
           <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
         ) : data && data.rows.length === 0 ? (
