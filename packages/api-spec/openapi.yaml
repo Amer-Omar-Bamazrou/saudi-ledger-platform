@@ -4479,7 +4479,7 @@ paths:
         "204":
           description: Deleted
         "409":
-          description: "Owner item 3 (2026-11-23): the employee is on a payroll run (paid, or on a draft), so the record is kept with the payroll history. Code `employee_on_payroll_run`, in both languages, with `nextStep: mark_inactive` and the runs' periods (`payrollRuns`). Nothing is deleted."
+          description: "Owner item 3 (2026-11-23): the employee is on a payroll run (paid, or on a draft), so the record is kept with the payroll history. Code `employee_on_payroll_run`, in both languages, with `nextStep: mark_inactive` and the runs' periods (`payrollRuns`). 19C B4: an employee held by its IBAN-change history (the dual-control record) is refused the same way with code `employee_in_use` and `holders: [{key, count}]`. Nothing is deleted."
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -5066,10 +5066,15 @@ paths:
     delete:
       operationId: deleteCustomer
       tags: [customers]
-      summary: Delete a customer
+      summary: Delete a customer that nothing holds
       responses:
         "204":
           description: Deleted
+        "409":
+          description: "19C B4 (#21): documents or postings hold the customer (invoices and notes, receipts, refunds, quotations, journal lines, migration records), so it is kept. Code `customer_in_use`, in both languages, naming the holders with counts (`holders: [{key, count}]`), with `nextStep: mark_inactive`. Nothing is deleted."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /customers/{id}/credits:
     get:
@@ -5281,10 +5286,15 @@ paths:
     delete:
       operationId: deleteVendor
       tags: [vendors]
-      summary: Delete a vendor
+      summary: Delete a vendor that nothing holds
       responses:
         "204":
           description: Deleted
+        "409":
+          description: "19C B4 (#57): documents, postings or IBAN-change history hold the supplier (bills and notes, purchase orders, payments, refunds, journal lines, recognition schedules, withholding-tax records, migration records, the dual-control IBAN history), so it is kept. Code `vendor_in_use`, in both languages, naming the holders with counts (`holders: [{key, count}]`), with `nextStep: mark_inactive`. Nothing is deleted."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /bills:
     get:

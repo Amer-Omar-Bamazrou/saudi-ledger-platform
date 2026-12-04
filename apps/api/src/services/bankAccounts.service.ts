@@ -8,7 +8,7 @@
  * `ledgerBalance`) and guards the one destructive act: a bank account whose
  * GL account carries ledger history cannot be deleted — deactivate it.
  */
-import { BusinessRuleError, ConflictError, NotFoundError } from "../lib/errors";
+import { BusinessRuleError, NotFoundError } from "../lib/errors";
 import { pick, assertAmount, assertSupportedCurrency, NUMERIC_15_2_MAX as MAX } from "../lib/writeGuards";
 import { withValidIban } from "../lib/ibanGuard";
 
@@ -20,8 +20,9 @@ const BANK_FIELDS = [
 import { auditService } from "./audit.service";
 import { bankDetailChangesService } from "./bankDetailChanges.service";
 import { bankAccountsRepository } from "../repositories/bankAccounts.repository";
-import { invoicesRepository } from "../repositories/invoices.repository";
 import type { bankAccountsTable } from "@workspace/db";
+import { partyHolders } from "../repositories/partyUsage.repository";
+import { partyInUse } from "../lib/partyInUse";
 
 type BankAccount = typeof bankAccountsTable.$inferSelect;
 type GlSide = { glAccountId: number; glAccountName: string; ledgerBalance: string; ledgerBalanceOnLeaf: string; attributedHistory: string };
@@ -159,21 +160,14 @@ export const bankAccountsService = {
     // deactivates the account instead. A bank with no postings deletes
     // cleanly: the leaf goes with it (FK cascade; the protection trigger
     // allows exactly that case).
+    // 🔴 G30: an issued invoice records the bank its payment details came from, so the account is part of that
+    // document's provenance — the same answer as posting history: deactivate, do not delete. 🔴 19C B4: the answer
+    // names everything that holds the account (documents, postings, IBAN-change history — lib/partyInUse.ts), with a
+    // code and the next step, in both languages.
     const lines = await bankAccountsRepository.ledgerLineCount(id);
-    if (lines > 0) {
-      throw new ConflictError(
-        `This bank account's GL cash account carries ${lines} ledger line(s). A bank account with posting history cannot be deleted — mark it inactive instead.`,
-      );
-    }
-    // 🔴 G30: an issued invoice records the bank its payment details came
-    // from, so the account is part of that document's provenance — the same
-    // answer as posting history: deactivate, do not delete.
-    const issued = await invoicesRepository.countIssuedNamingBank(id);
-    if (issued > 0) {
-      throw new ConflictError(
-        `This bank account's details are printed on ${issued} issued invoice(s). A bank account named on an issued document cannot be deleted — mark it inactive instead.`,
-      );
-    }
+    const holders = await partyHolders("bank_account", id);
+    if (lines > 0) holders.unshift({ key: "ledger_lines", count: lines, en: "ledger lines on its cash account", ar: "سطور القيود على حساب النقد الخاص به" });
+    if (holders.length > 0) throw partyInUse("bank_account", before.name, holders);
     await bankAccountsRepository.remove(id);
     await auditService.deleted("bank_account", id, before);
   },
