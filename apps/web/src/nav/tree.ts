@@ -505,7 +505,7 @@ export const NAV_TREE: readonly NavSection[] = [
       built("/payroll", "Payroll", "الرواتب", Banknote),
       built("/payroll-report", "Payroll Report", "تقرير الرواتب", BarChart3),
       built("/assets", "Fixed Assets", "الأصول الثابتة", Package),
-      built("/assets/income-tax-pool", "Income Tax Pool", "وعاء ضريبة الدخل", Scale),
+      built("/assets/income-tax-pool", "Income Tax Pool", "مجموعات الأصول لضريبة الدخل", Scale),
       built("/assets/vat-adjustments", "VAT Capital Assets", "الأصول الرأسمالية للضريبة", Receipt),
       built("/asset-schedule", "Asset Schedule", "جدول الأصول", PieChart),
       built("/assets/report", "Asset Movement", "حركة الأصول", Layers),
