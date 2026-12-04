@@ -77,7 +77,8 @@ export default function ReportDeliveries() {
 function Opened({ id }: { id: number }) {
   const { t, lang } = useLanguage();
   // never served from an earlier open: what the reader may see is decided at each one
-  const { data, isLoading, error } = useOpenReportDelivery(id, { query: { queryKey: ["report-delivery", id], staleTime: 0, gcTime: 0 } });
+  // the page says its own refusal (delivery-refusal), so the failed-read notice leaves this read alone
+  const { data, isLoading, error } = useOpenReportDelivery(id, { query: { queryKey: ["report-delivery", id], staleTime: 0, gcTime: 0, meta: { refusalShownBy: "delivery-refusal" } } });
   const refusal = (error as { data?: { error?: string; errorAr?: string } } | null)?.data;
   const needs = (c: ReportDatasetColumn) => {
     const [en, ar] = CLASS_WORDS[c.class] ?? [c.class, c.class];
