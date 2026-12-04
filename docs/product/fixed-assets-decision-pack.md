@@ -664,6 +664,14 @@ stating two different facts is refused with a sentence rather than merged —
 the same rule `companies_foreign_ownership_pct_chk` has pinned at the write
 boundary since migration 0088, which until now no service explained.
 
+**Status (2026-12-05): the declared share INCLUDES indirect holdings** (Income
+Tax Law Art. 2(أ), as amended by M/131; the Company Settings hint says so).
+**Shareholders in oil and hydrocarbon production are NOT modelled**: Art. 2(أ)
+taxes their share in a Saudi-owned company (M/153 excepts only their shares in
+resident companies listed on the Saudi exchange, and those listed companies' own
+holdings), and SAUDI_GCC ⇒ 0 % cannot express it. Current state authority:
+CLAUDE.md §2.
+
 ### 24.5 🔴 The frame is part of the count
 
 `frameLimits` travels with the figures, in the API and on the page, because five

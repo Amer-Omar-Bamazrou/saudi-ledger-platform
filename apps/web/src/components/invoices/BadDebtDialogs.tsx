@@ -73,7 +73,7 @@ export function WriteOffBadDebtDialog({ invoice, open, onClose }: { invoice: Inv
         <div className="space-y-1 rounded-md border border-border p-3 text-sm">
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Invoice", "الفاتورة")}</span><span className="font-mono">{invoice.invoiceNumber} · <span dir="ltr">{invoice.date}</span></span></div>
           <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("Unpaid — written off", "غير المسدد — يُشطب")}</span><span className="font-mono" data-testid="bad-debt-unpaid">{fmtNum(unpaid)}</span></div>
-          <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("VAT relieved (box 7)", "الضريبة المستردة (الخانة 7)")}</span><span className="font-mono" data-testid="bad-debt-relief-vat">{fmtNum(reliefVat)}</span></div>
+          <div className="flex justify-between gap-4"><span className="text-muted-foreground">{t("VAT relieved (box 7)", "مبلغ تخفيض ضريبة المخرجات عن دين معدوم (الخانة 7)")}</span><span className="font-mono" data-testid="bad-debt-relief-vat">{fmtNum(reliefVat)}</span></div>
         </div>
         <div className="space-y-3">
           <div>
@@ -151,7 +151,7 @@ export function BadDebtRecoveryDialog({ invoice, open, onClose }: { invoice: Inv
           <DialogTitle>{t("Declare a recovery — tax invoice (Art. 40(9))", "الإفصاح عن استرداد — فاتورة ضريبية (المادة 40(9))")}</DialogTitle>
           <DialogDescription>
             {t("Money received after the VAT was relieved must be declared on a NEW tax invoice, in the period the money arrived. Pick the receipt; the document is dated at the receipt and issued when approved. Its VAT becomes payable again.",
-               "المبلغ المستلم بعد استرداد الضريبة يُفصح عنه بفاتورة ضريبية جديدة في فترة استلامه. اختر الإيصال؛ تُؤرَّخ الوثيقة بتاريخ الإيصال وتُصدر عند الاعتماد، وتصبح ضريبتها مستحقة من جديد.")}
+               "المبلغ المستلم بعد تخفيض ضريبة المخرجات عن دين معدوم يُفصح عنه بفاتورة ضريبية جديدة في فترة استلامه. اختر الإيصال؛ تُؤرَّخ الوثيقة بتاريخ الإيصال وتُصدر عند الاعتماد، وتصبح ضريبتها مستحقة من جديد.")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1 rounded-md border border-border p-3 text-sm">

@@ -194,7 +194,7 @@ export default function FixedAssetReport() {
             <CardContent>
               <p className="text-xs text-muted-foreground mb-2">
                 {t("Zakat takes the BOOK figures (Zakat Regulations Art. 48(1)(b), 49, 63(2)) — the same closing net book value as above, stated once so the two cannot disagree. Income tax uses a different basis entirely; see the Art. 17 pool.",
-                   "تعتمد الزكاة الأرقام الدفترية (لائحة الزكاة المواد 48(1)(ب) و49 و63(2)) — وهي صافي القيمة الدفترية الختامية نفسها أعلاه، تُذكر مرة واحدة كي لا يختلفا. أما ضريبة الدخل فتقوم على أساس مختلف تمامًا؛ انظر مجموعات الأصول وفق المادة 17.")}
+                   "تعتمد الزكاة الأرقام الدفترية (المواد 48(1)(ب) و49 و63(2) من اللائحة التنفيذية لجباية الزكاة) — وهي صافي القيمة الدفترية الختامية نفسها أعلاه، تُذكر مرة واحدة كي لا يختلفا. أما ضريبة الدخل فتقوم على أساس مختلف تمامًا؛ انظر مجموعات الأصول وفق المادة 17.")}
               </p>
               <table className="w-full text-sm"><tbody>
                 {data.zakatNetFixedAssets.map((z) => (
