@@ -31,7 +31,6 @@ const SITES: [string, string, string][] = [
   ["apps/web/src/lib/migrationImport.ts", "ضريبة المخرجات التي أعفاها النظام السابق", "ضريبة المخرجات التي خفّضها النظام السابق"],
   // b. the Art. 17 pool
   ["apps/web/src/nav/tree.ts", "\"وعاء ضريبة الدخل\"", "\"مجموعات الأصول لضريبة الدخل\""],
-  ["apps/web/src/pages/IncomeTaxPool.tsx", "تعذر تحميل الوعاء.", "تعذر تحميل مجموعات الأصول."],
   ["apps/web/src/pages/IncomeTaxPool.tsx", "الأصول بطريقة الوعاء لكل مجموعة", "الأصول ضمن مجموعات الأصول، لكل مجموعة"],
   ["apps/web/src/pages/IncomeTaxPool.tsx", "وليس هذا وعاءً فارغًا", "وليست هذه مجموعات أصول فارغة"],
   ["apps/web/src/pages/IncomeTaxPool.tsx", "المادة 18 إلى الوعاء", "المادة 18 إلى مجموعات الأصول"],
@@ -53,6 +52,16 @@ const SITES: [string, string, string][] = [
   ["apps/web/src/pages/OperatorZatcaPanel.tsx", "{c.credentialStatus}", "certificateStatusLabel(c.credentialStatus, t)"],
   // e. the pool page's intro
   ["apps/web/src/pages/IncomeTaxPool.tsx", "(لائحة الزكاة المادتان 48(1)(ب) و63(2))", "(المادتان 48(1)(ب) و63(2) من اللائحة التنفيذية لجباية الزكاة)"],
+];
+
+/**
+ * [file, the text before, the words group H approved] for a line a LATER owner instruction removed: 19C item 3
+ * (2026-12-04) took out the pool page's own "could not be loaded" line, because the failed-read notice says it once
+ * (`failedReadOneMessage.test.ts` holds the removal and the slot that replaced it). The old form must stay gone; the
+ * approved words left with the line.
+ */
+const REMOVED_LATER: [string, string, string][] = [
+  ["apps/web/src/pages/IncomeTaxPool.tsx", "تعذر تحميل الوعاء.", "تعذر تحميل مجموعات الأصول."],
 ];
 
 /** The old forms, wherever they might be written again. */
@@ -80,11 +89,17 @@ describe("19B group H (owner, 2026-12-04) — the approved words", () => {
       expect([file, after, text.includes(after)]).toEqual([file, after, true]);
       expect([file, before, text.includes(before)]).toEqual([file, before, false]);
     }
+    for (const [file, before, approved] of REMOVED_LATER) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      expect([file, before, text.includes(before)]).toEqual([file, before, false]);
+      expect([file, approved, text.includes(approved)]).toEqual([file, approved, false]);
+      expect([file, "FailedReadSlot", text.includes("<FailedReadSlot />")]).toEqual([file, "FailedReadSlot", true]);
+    }
   });
 
   it("🔴 the sweep: no web or API source writes an old form again — and it can see every text it replaced", () => {
     // the planted half: each replaced text is caught by a pattern, so an empty result is not an unread instrument
-    for (const [, before] of SITES) expect([before, FORBIDDEN.some((re) => re.test(before))]).toEqual([before, true]);
+    for (const [, before] of [...SITES, ...REMOVED_LATER]) expect([before, FORBIDDEN.some((re) => re.test(before))]).toEqual([before, true]);
     const files = [...sources(join(ROOT, "apps/web/src")), ...sources(join(ROOT, "apps/api/src"))];
     expect(files.length).toBeGreaterThan(500);
     const hits: string[] = [];
