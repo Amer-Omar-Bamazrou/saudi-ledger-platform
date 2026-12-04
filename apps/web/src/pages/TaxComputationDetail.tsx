@@ -189,7 +189,7 @@ function LivePaper({ d, live, t }: { d: Detail; live: TaxComputationLive; t: T }
                 {/* QA-04: scoped to THIS year-end and to the accounts that block — it used to land on every account */}
                 {b.code === "zakat_unclassified_accounts" && <Link href={`/zakat/classification?asOf=${d.fiscalYear.endDate}&filter=blocking`} className="text-xs underline" data-testid="tax-classify-link">{t("Classify these accounts", "صنِّف هذه الحسابات")}</Link>}
                 {(b.code.includes("ownership") || b.code === "foreign_share_not_declared") && <Link href="/company" className="text-xs underline">{t("Company Settings", "إعدادات الشركة")}</Link>}
-                {b.code.startsWith("income_tax_pool") && <Link href="/assets/income-tax-pool" className="text-xs underline">{t("Income-tax pool", "وعاء ضريبة الدخل")}</Link>}
+                {b.code.startsWith("income_tax_pool") && <Link href="/assets/income-tax-pool" className="text-xs underline">{t("Income-tax pool", "مجموعات الأصول لضريبة الدخل")}</Link>}
               </div>
             ))}
           </CardContent>
@@ -293,7 +293,7 @@ function Reconciliation({ live, t }: { live: TaxComputationLive; t: T }) {
   return (
     <div className="text-xs text-muted-foreground space-y-0.5 border-t border-border pt-3" data-testid="tax-reconciliation">
       <p>{t("Net profit per the income statement", "صافي الربح حسب قائمة الدخل")} <span className="font-mono" dir="ltr">{money(it.profitPerIncomeStatement)}</span> · {t("Zakat and income tax added back", "الزكاة وضريبة الدخل المُضافة")} <span className="font-mono" dir="ltr">{money(it.zakatAndIncomeTaxAddedBack)}</span></p>
-      <p>{t("Art. 17 pool", "وعاء المادة 17")}: {it.pool.status === "computed" ? t("computed", "محسوب") : it.pool.status === "not_requested" ? t("not read (income tax does not apply)", "لم يُقرأ (ضريبة الدخل لا تنطبق)") : it.pool.status}{it.pool.reason ? ` — ${it.pool.reason}` : ""}</p>
+      <p>{t("Art. 17 pool", "مجموعات الأصول وفق المادة 17")}: {it.pool.status === "computed" ? t("computed", "محسوب") : it.pool.status === "not_requested" ? t("not read (income tax does not apply)", "لم يُقرأ (ضريبة الدخل لا تنطبق)") : it.pool.status}{it.pool.reason ? ` — ${it.pool.reason}` : ""}</p>
     </div>
   );
 }
