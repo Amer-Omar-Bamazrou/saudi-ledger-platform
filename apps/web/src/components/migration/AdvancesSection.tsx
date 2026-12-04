@@ -16,6 +16,7 @@ import { Banknote, Upload, Pencil, Plus } from "lucide-react";
 import { DualDate } from "@/components/DualDate";
 import { EmptyState, Money, Problems, focusClass, useAdvances, useCanRunMigration, useFocusRow, useWorkspaceNav } from "./shared";
 import { ImportDialog, RowEditorDialog } from "./StagingEditors";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export function AdvancesSection({ batchId, editable }: { batchId: number; editable: boolean }) {
   const { t } = useLanguage();
@@ -34,7 +35,7 @@ export function AdvancesSection({ batchId, editable }: { batchId: number; editab
   useEffect(() => { if (onlyBlocked && data && data.summary.blocked === 0) setOnlyBlocked(false); }, [onlyBlocked, data]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The advances could not be loaded.", "تعذر تحميل الدفعات المقدمة.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const s = data.summary;
 
   return (

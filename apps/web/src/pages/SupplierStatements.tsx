@@ -25,6 +25,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import {
   useListSupplierPositions, useGetSupplierStatement, getGetSupplierStatementQueryKey, type SupplierStatementBalance, useListVendorPicker,
 } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const Money = ({ v }: { v: number }) => <span className="font-mono" dir="ltr">{fmtNum(v)}</span>;
 
@@ -69,7 +70,7 @@ function PositionList() {
       <Card>
         <CardContent className="pt-6 overflow-x-auto">
           {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-           : isError ? <p className="text-sm text-negative">{t("Could not load supplier positions.", "تعذّر تحميل مراكز الموردين.")}</p>
+           : isError ? <FailedReadSlot />
            : (data?.items ?? []).length === 0 ? <p className="text-sm text-muted-foreground" data-testid="no-supplier-positions">{t("No supplier activity yet.", "لا يوجد نشاط للموردين بعد.")}</p>
            : (
             <table className="w-full text-sm">
@@ -133,7 +134,8 @@ function OneStatement({ vendorId }: { vendorId: number }) {
   const [to, setTo] = useState("");
   const params = { ...(from ? { from } : {}), ...(to ? { to } : {}) };
   const { data, isLoading, isError, error } = useGetSupplierStatement(vendorId, params, {
-    query: { queryKey: getGetSupplierStatementQueryKey(vendorId, params) },
+    // 19C item 3: the statement's own line offers the next step (clear the dates), which the notice cannot
+    query: { queryKey: getGetSupplierStatementQueryKey(vendorId, params), meta: { refusalShownBy: "statement-error" } },
   });
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</div>;

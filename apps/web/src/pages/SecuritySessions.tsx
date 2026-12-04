@@ -26,10 +26,11 @@ export default function SecuritySessions() {
     qc.invalidateQueries({ queryKey: getListMemberSessionsQueryKey() });
   };
 
-  const mine = useListMySessions();
+  // 19C item 3: each card names which list failed — the page has two
+  const mine = useListMySessions({ query: { queryKey: getListMySessionsQueryKey(), meta: { refusalShownBy: "my-sessions-error" } } });
   const endOne = useEndMySession({ mutation: { onSuccess: refresh } });
   const endOthers = useEndMyOtherSessions({ mutation: { onSuccess: refresh } });
-  const members = useListMemberSessions({ query: { enabled: isOrgAdmin, queryKey: getListMemberSessionsQueryKey() } });
+  const members = useListMemberSessions({ query: { enabled: isOrgAdmin, queryKey: getListMemberSessionsQueryKey(), meta: { refusalShownBy: "member-sessions-error" } } });
   const endMember = useEndMemberSessions({ mutation: { onSuccess: refresh } });
 
   const own = mine.data?.sessions ?? [];
@@ -67,7 +68,7 @@ export default function SecuritySessions() {
           {mine.isLoading ? (
             <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : mine.isError ? (
-            <p className="text-sm text-destructive">{t("Your sessions could not be loaded.", "تعذّر تحميل جلساتك.")}</p>
+            <p className="text-sm text-destructive" data-testid="my-sessions-error">{t("Your sessions could not be loaded.", "تعذّر تحميل جلساتك.")}</p>
           ) : (
             <SessionRows sessions={own} testIdPrefix="my-session" ending={endOne.isPending}
               onEnd={(sessionId) => endOne.mutate({ sessionId })} />
@@ -95,7 +96,7 @@ export default function SecuritySessions() {
             {members.isLoading ? (
               <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
             ) : members.isError ? (
-              <p className="text-sm text-destructive">{t("The members' sessions could not be loaded.", "تعذّر تحميل جلسات الأعضاء.")}</p>
+              <p className="text-sm text-destructive" data-testid="member-sessions-error">{t("The members' sessions could not be loaded.", "تعذّر تحميل جلسات الأعضاء.")}</p>
             ) : byMember.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("No active sessions.", "لا توجد جلسات نشطة.")}</p>
             ) : (

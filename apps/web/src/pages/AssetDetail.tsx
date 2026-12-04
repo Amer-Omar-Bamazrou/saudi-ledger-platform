@@ -26,6 +26,7 @@ import { businessToday } from "@workspace/shared";
 import { ArrowLeft, TrendingDown, Pencil, Trash2 } from "lucide-react";
 import { statusLabel } from "./Assets";
 import type { AssetDetail as AssetDetailShape, DepreciateAssetInput, ChangeAssetEstimateInput, DisposeAssetInput } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 /** Phase 18 G1 (owner decision 13): why a withdrawn asset left the business — stated, never defaulted. */
 const WITHDRAWAL_REASONS = ["private_use", "gift", "cessation_of_taxable_use"] as const;
@@ -108,7 +109,7 @@ export default function AssetDetail() {
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !asset) return <p className="text-sm text-destructive p-4">{t("The asset could not be loaded.", "تعذّر تحميل الأصل.")} {(error as Error)?.message}</p>;
+  if (error || !asset) return <FailedReadSlot />;
 
   const rows = asset.schedule.length > 0 ? asset.schedule : (asset.plannedSchedule ?? []).map((r) => ({ ...r, id: -r.sequence, assetId: asset.id, journalEntryId: null, postedAt: null }));
   const facts: Array<[string, React.ReactNode, string]> = [

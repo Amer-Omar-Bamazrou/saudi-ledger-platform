@@ -20,6 +20,7 @@ import { DualDate } from "@/components/DualDate";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { businessInstant, fmtCount } from "@/lib/businessTime";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 function Summary({ s }: { s: OrgSecuritySettings }) {
   const { t } = useLanguage();
@@ -129,7 +130,7 @@ export default function SecuritySettings() {
         </CardHeader>
         <CardContent>
           {view.isLoading || !form ? (
-            <p className="text-sm text-muted-foreground">{view.isError ? t("The settings could not be loaded.", "تعذّر تحميل الإعدادات.") : t("Loading…", "جارٍ التحميل…")}</p>
+            view.isError ? <FailedReadSlot /> : <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : (
             <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
               <label className="flex items-start gap-2 text-sm text-foreground">

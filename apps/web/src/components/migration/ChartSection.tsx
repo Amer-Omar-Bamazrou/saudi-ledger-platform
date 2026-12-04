@@ -23,6 +23,7 @@ import { headerTargets, mergeTargets, systemTargets } from "@/lib/migrationImpor
 import { EmptyState, Money, Problems, focusClass, invalidateMigration, useCanRunMigration, useChart, useFocusRow, useWorkspaceNav } from "./shared";
 import { ImportDialog, RowEditorDialog } from "./StagingEditors";
 import type { Category, MigrationChartDecisionInput, MigrationChartRow } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const DECISIONS = ["map_to_system", "map_to_bank", "create", "merge_into", "skip"] as const;
 type Decision = (typeof DECISIONS)[number];
@@ -155,7 +156,7 @@ export function ChartSection({ batchId, editable }: { batchId: number; editable:
   };
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The chart could not be loaded.", "تعذر تحميل الدليل.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const s = data.summary;
 
   return (

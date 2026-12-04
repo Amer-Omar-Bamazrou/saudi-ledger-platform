@@ -50,6 +50,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IssueConfirmDialog } from "@/components/invoices/IssueConfirmDialog";
 import { Input } from "@/components/ui/input";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 type EntityKey = ApprovalPendingRow["entity"];
 type Action = "submit" | "approve" | "send-back" | "reject";
@@ -333,7 +334,7 @@ export default function Approvals() {
           )}
         </p>
       </div>
-      {queue.isError && <p className="text-sm text-negative">{(queue.error as Error).message}</p>}
+      {queue.isError && <FailedReadSlot />}
       {/* what is waiting, at the top — the tax and treasury sections sit below four document sections that are often empty */}
       {queue.data && (
         <p className="text-sm" data-testid="approvals-summary">

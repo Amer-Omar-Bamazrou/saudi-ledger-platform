@@ -20,6 +20,7 @@ import { Database, Plus } from "lucide-react";
 import { DualDate } from "@/components/DualDate";
 import { BatchStatusBadge, EmptyState, MigrationPermissionHint, migrationKeys, useCanRunMigration } from "@/components/migration/shared";
 import type { CreateMigrationBatchInput, MigrationBatch } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export default function Migration() {
   const { t, lang } = useLanguage();
@@ -50,7 +51,7 @@ export default function Migration() {
       <MigrationPermissionHint />
 
       {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-        : error ? <p className="text-sm text-destructive">{t("Migrations could not be loaded.", "تعذر تحميل عمليات الترحيل.")} {(error as Error).message}</p>
+        : error ? <FailedReadSlot />
         : batches.length === 0 ? (
           <Card><CardContent>
             <EmptyState icon={Database} title={t("No migration yet", "لا يوجد ترحيل بعد")} hint={t("Start one with the previous system's name and the cut-over date (the first day this company runs here). The opening date is the day before.", "ابدأ واحدًا باسم النظام السابق وتاريخ القطع (أول يوم تعمل فيه الشركة هنا). تاريخ الافتتاح هو اليوم السابق.")}

@@ -49,6 +49,32 @@ test.beforeAll(async () => {
   // another organisation's supplier: the reader's API must answer 404 for it, as for one that does not exist
   const orgId = (await db.query(`INSERT INTO organizations (name, slug, verification_status) VALUES ('E2E FRN Foreign Org', $1, 'approved') RETURNING id`, [FOREIGN_SLUG])).rows[0].id;
   foreignVendorId = (await db.query(`INSERT INTO vendors (organization_id, name, tax_number) VALUES ($1, 'E2E FRN Foreign Supplier', '300000000000003') RETURNING id`, [orgId])).rows[0].id;
+  // 19C item 3: the records the new opt-outs' pages read (`{name}` in refusalOwners.ts)
+  const made = async (path: string, data: unknown) => {
+    const res = await api.post(path, { data });
+    expect([200, 201], `${path}: ${await res.text()}`).toContain(res.status());
+    return res.json();
+  };
+  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+  FX.vendorId = ownVendorId;
+  FX.customerId = (await made("/api/customers", { name: `E2E FRN Customer ${STAMP}` })).id;
+  const draft = await made("/api/invoices", { date: today, dueDate: today, customerId: FX.customerId, items: [{ description: "E2E FRN", quantity: 1, unitPrice: 100, vatRate: 15 }] });
+  await made(`/api/invoices/${draft.id}/submit`, {});
+  FX.submittedInvoiceId = draft.id;
+  const nonResident = await made("/api/vendors", { name: `E2E FRN Non-resident ${STAMP}`, residency: "non_resident", country: "GB", whtDefaultPaymentType: "technical_consulting" });
+  const bill = await made("/api/bills", {
+    supplierDocumentKind: "tax_invoice", vendorReference: `FRN-${STAMP}`, billNumber: `E2E-FRN-${STAMP}`, date: today, dueDate: today, vendorId: nonResident.id,
+    items: [{ description: "Consulting services", quantity: 1, unitPrice: 1000, vatRate: 0 }],
+  });
+  await made(`/api/bills/${bill.id}/approve`, {});
+  FX.whtBillId = bill.id;
+});
+
+/** The records a `{name}` in refusalOwners.ts stands for (19C item 3). */
+const FX: Record<string, number> = {};
+const filled = (s: string) => s.replace(/\{(\w+)\}/g, (_, k: string) => {
+  if (!FX[k]) throw new Error(`refusalOwners.ts names {${k}}, which this spec does not create`);
+  return String(FX[k]);
 });
 
 test.afterAll(async () => {
@@ -83,12 +109,20 @@ async function act(page: Page, owner: RefusalOwner) {
     await page.getByTestId("builder-run").click();
   }
   if (owner.act === "open-copy") await page.getByTestId("delivery-open-987654321").click();
+  if (owner.act === "approve-invoice") {
+    await page.getByTestId(`approval-approve-invoices-${FX.submittedInvoiceId}`).click();
+    await expect(page.getByTestId("issue-confirm-dialog")).toBeVisible();
+  }
+  if (owner.act === "pay-wht-bill") {
+    await page.getByTestId(`pay-bill-${FX.whtBillId}`).click();
+    await expect(page.getByTestId("wht-fields")).toBeVisible();
+  }
 }
 
 test.describe("the failed-read notice", () => {
   for (const owner of REFUSAL_OWNERS) {
     test(`🔴 opt-out ${owner.testid}: the page's own element shows the server's sentence, and the notice stays away`, async ({ browser }) => {
-      const { page, close } = await open(browser, "en", owner.page, async (p) => {
+      const { page, close } = await open(browser, "en", filled(owner.page), async (p) => {
         if (owner.act === "open-copy") {
           // one delivered copy in the list, so it can be opened; its own read is the refused one
           await p.route("**/api/report-deliveries", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{
@@ -96,7 +130,7 @@ test.describe("the failed-read notice", () => {
             rowCount: 1, createdAt: "2026-11-01T09:00:00.000Z", expiresAt: "2027-01-30T09:00:00.000Z",
           }] }) }));
         }
-        await refuse(p, owner.endpoint);
+        await refuse(p, filled(owner.endpoint));
       });
       await act(page, owner);
       if (owner.says === "own") await expect(page.getByTestId(owner.testid)).toBeVisible();

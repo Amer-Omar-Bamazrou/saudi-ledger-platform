@@ -25,6 +25,7 @@ import { ArrowLeft, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { DualDate } from "@/components/DualDate";
 
 import type { CustomerPosition, CustomerStatement as CustomerStatementView, CustomerStatementLine } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const KIND_LABEL: Record<CustomerStatementLine["kind"], { en: string; ar: string; cls: string }> = {
   invoice: { en: "Invoice", ar: "فاتورة", cls: "bg-secondary text-foreground" },
@@ -87,11 +88,10 @@ export default function CustomerStatement() {
 
   if (isLoading) return <p className="text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>;
   if (error || !data) {
-    const msg = error instanceof Error ? error.message : "";
     return (
       <div className="space-y-4">
         <Link href="/customers"><Button variant="ghost" size="sm"><ArrowLeft className="w-4 h-4 me-2" />{t("Back to customers", "العودة إلى العملاء")}</Button></Link>
-        <p className="text-destructive">{t("The statement could not be loaded.", "تعذر تحميل كشف الحساب.")} {msg}</p>
+        <FailedReadSlot />
       </div>
     );
   }

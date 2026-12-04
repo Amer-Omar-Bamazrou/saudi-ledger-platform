@@ -30,6 +30,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { vatAdjustmentStatusLabel } from "@/lib/taxLabels";
 import { Link } from "wouter";
 import type { VatAdjustmentReport, VatAdjustmentAsset, VatAdjustmentWindow } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const BASES: [string, string, string][] = [
   ["exclusive_use", "Used exclusively in one activity", "مستخدم حصريًا في نشاط واحد"],
@@ -59,7 +60,7 @@ export default function VatCapitalAssets() {
   });
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</div>;
-  if (error || !data) return <div className="p-6 text-sm text-destructive">{t("The adjustments could not be loaded.", "تعذر تحميل التعديلات.")} {(error as Error)?.message}</div>;
+  if (error || !data) return <FailedReadSlot />;
 
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-full" data-testid="page-vat-capital-assets">

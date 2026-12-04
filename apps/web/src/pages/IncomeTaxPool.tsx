@@ -39,6 +39,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { articleRef, poolLimitLabel, poolStatusLabel } from "@/lib/taxLabels";
 import { Link } from "wouter";
 import type { IncomeTaxPoolReport, IncomeTaxPoolGroupYear, IncomeTaxPoolDeclaration } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const GROUP_LABELS: Record<number, [string, string]> = {
   1: ["Stationary buildings", "المباني الثابتة"],
@@ -74,7 +75,7 @@ export default function IncomeTaxPool() {
   const groupName = (g: number) => (lang === "ar" ? GROUP_LABELS[g]?.[1] : GROUP_LABELS[g]?.[0]) ?? `${g}`;
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</div>;
-  if (error || !data) return <div className="p-6 text-sm text-destructive">{t("The pool could not be loaded.", "تعذر تحميل مجموعات الأصول.")} {(error as Error)?.message}</div>;
+  if (error || !data) return <FailedReadSlot />;
 
   return (
     <div className="p-4 sm:p-6 space-y-5 max-w-full" data-testid="page-income-tax-pool">

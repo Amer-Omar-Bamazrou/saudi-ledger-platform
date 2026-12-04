@@ -30,6 +30,7 @@ import { CorrectOpenItemDialog, RecordIdentityDialog } from "./OpenItemActions";
 import { OpeningVatDeclarationDialog } from "./OpeningVatDeclarationDialog";
 import { ageingDaysLabel } from "@/lib/ageingLabels";
 import { useListOpeningVatDeclarations, type MigrationOpenItem, type OpeningVatDeclaration } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export function OpenItemsSection({ batchId, editable, side, openingDate, committed }: { batchId: number; editable: boolean; side: "ar" | "ap"; openingDate: string; committed: boolean }) {
   const { t, lang } = useLanguage();
@@ -57,7 +58,7 @@ export function OpenItemsSection({ batchId, editable, side, openingDate, committ
   useEffect(() => { if (onlyBlocked && data && blockedNow === 0) setOnlyBlocked(false); }, [onlyBlocked, data, blockedNow]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The open items could not be loaded.", "تعذر تحميل البنود المفتوحة.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const s = isAr ? data.summary.ar : data.summary.ap;
   const blocked = all.filter((r) => r.itemType === side && r.problems.length > 0).length;
   const vatStateLabel = (s: OpeningVatDeclaration["state"]) => ({

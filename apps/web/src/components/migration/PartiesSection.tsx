@@ -18,6 +18,7 @@ import { EmptyState, Money, Problems, focusClass, invalidateMigration, useCanRun
 import { ImportDialog, RowEditorDialog } from "./StagingEditors";
 import type { MigrationParty, MigrationPartyDecisionInput, PartyPickerItem } from "@workspace/api-client-react";
 import { fetchPickerOptions } from "@/lib/pagedList";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 function PartyDecision({ batchId, row }: { batchId: number; row: MigrationParty }) {
   const { t, n } = useLanguage();
@@ -76,7 +77,7 @@ export function PartiesSection({ batchId, editable }: { batchId: number; editabl
   useEffect(() => { if (onlyBlocked && data && data.summary.blocked === 0) setOnlyBlocked(false); }, [onlyBlocked, data]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The parties could not be loaded.", "تعذر تحميل الأطراف.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const s = data.summary;
   const decisionText = (r: MigrationParty) =>
     r.decision === "create" ? t("Create new", "إنشاء جديد") : r.decision === "use_existing" ? t(`Use existing #${r.existingId}`, `استخدام القائم #${r.existingId}`) : t("Undecided", "لم يُقرَّر");

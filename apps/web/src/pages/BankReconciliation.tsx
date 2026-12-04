@@ -34,6 +34,7 @@ import {
   linkReconciliationLine, reverseReconciliationLink, applyApReconciliation,
   type ListReconciliationLinesParams, type ReconciliationStatus, type ReconciliationLineDetail,
 } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const Money = ({ v }: { v: number }) => <span className="font-mono" dir="ltr">{fmtNum(v)}</span>;
 
@@ -137,7 +138,7 @@ export default function BankReconciliation() {
       <Card>
         <CardContent className="pt-6 overflow-x-auto">
           {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-           : isError ? <p className="text-sm text-negative">{t("Could not load the lines.", "تعذّر تحميل الأسطر.")}</p>
+           : isError ? <FailedReadSlot />
            : items.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="rec-empty">{t("No lines in this view.", "لا أسطر في هذا العرض.")}</p>
            : (
             <table className="w-full text-sm">

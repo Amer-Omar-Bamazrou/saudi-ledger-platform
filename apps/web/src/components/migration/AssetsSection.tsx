@@ -17,6 +17,7 @@ import { Package, Upload, Pencil, Plus } from "lucide-react";
 import { DualDate } from "@/components/DualDate";
 import { EmptyState, Money, Problems, focusClass, useCanRunMigration, useFocusRow, useMigrationAssets, useWorkspaceNav } from "./shared";
 import { ImportDialog, RowEditorDialog } from "./StagingEditors";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export function AssetsSection({ batchId, editable }: { batchId: number; editable: boolean }) {
   const { t } = useLanguage();
@@ -33,7 +34,7 @@ export function AssetsSection({ batchId, editable }: { batchId: number; editable
   useEffect(() => { if (onlyBlocked && data && data.summary.blocked === 0) setOnlyBlocked(false); }, [onlyBlocked, data]);
 
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The assets could not be loaded.", "تعذر تحميل الأصول.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const s = data.summary;
 
   return (

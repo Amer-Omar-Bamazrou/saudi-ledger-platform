@@ -8,7 +8,7 @@
  * one. The count always names the true total, so a page is never mistaken for the whole trail.
  */
 import { useState } from "react";
-import { useListOrgSecurityEvents, type SecurityEvent } from "@workspace/api-client-react";
+import { getListOrgSecurityEventsQueryKey, useListOrgSecurityEvents, type SecurityEvent } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DualDate } from "@/components/DualDate";
@@ -67,7 +67,10 @@ const ACTION_LABEL: Record<string, [string, string]> = {
 export function SecurityEventsCard({ orgId, nameOf }: { orgId: string; nameOf: (userId: number) => string | undefined }) {
   const { t } = useLanguage();
   const [offset, setOffset] = useState(0);
-  const page = useListOrgSecurityEvents(orgId, { limit: PAGE_SIZE, offset });
+  // 19C item 3: the card names which part of the Users page failed (the users list loaded)
+  const page = useListOrgSecurityEvents(orgId, { limit: PAGE_SIZE, offset }, {
+    query: { queryKey: getListOrgSecurityEventsQueryKey(orgId, { limit: PAGE_SIZE, offset }), meta: { refusalShownBy: "security-events-error" } },
+  });
   const events = page.data?.events ?? [];
   const total = page.data?.total ?? 0;
 
@@ -104,7 +107,7 @@ export function SecurityEventsCard({ orgId, nameOf }: { orgId: string; nameOf: (
         {page.isLoading ? (
           <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
         ) : page.isError ? (
-          <p className="text-sm text-destructive">{t("The security events could not be loaded.", "تعذّر تحميل سجل الأمان.")}</p>
+          <p className="text-sm text-destructive" data-testid="security-events-error">{t("The security events could not be loaded.", "تعذّر تحميل سجل الأمان.")}</p>
         ) : events.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("No security events yet.", "لا توجد أحداث أمان بعد.")}</p>
         ) : (

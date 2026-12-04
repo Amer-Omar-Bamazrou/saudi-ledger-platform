@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DualDate } from "@/components/DualDate";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { businessInstant, fmtCount } from "@/lib/businessTime";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export default function SecurityTwoStep() {
   const { t } = useLanguage();
@@ -56,7 +57,7 @@ export default function SecurityTwoStep() {
           {status.isLoading ? (
             <p className="text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : status.isError || !s ? (
-            <p className="text-destructive">{t("The status could not be loaded.", "تعذّر تحميل الحالة.")}</p>
+            <FailedReadSlot />
           ) : s.state === "active" ? (
             <>
               {s.activatedAt && (

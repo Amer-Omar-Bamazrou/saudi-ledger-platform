@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { ShieldCheck, AlertTriangle, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { CertificateRenewal } from "@/components/CertificateRenewal";
 import { certificateStatusLabel } from "@/lib/zatcaLabels";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 /**
  * ZATCA Phase 2 onboarding (M12.4).
@@ -116,7 +117,7 @@ export default function ZatcaOnboarding() {
   });
 
   if (isLoading) return <div className="p-6">{t("Loading…", "جارٍ التحميل…")}</div>;
-  if (!status) return <div className="p-6">{t("Unable to load onboarding status.", "تعذّر تحميل حالة التسجيل.")}</div>;
+  if (!status) return <FailedReadSlot />;
 
   const cert = status.certificate;
   const tone = expiryTone(cert?.daysUntilExpiry ?? null, t);

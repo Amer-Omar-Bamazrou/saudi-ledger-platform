@@ -23,6 +23,7 @@ import { FileSpreadsheet, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useBankOptions } from "@/components/payments/shared";
 import { useListBankStatements, getListBankStatementsQueryKey, type BankStatementContinuity, type ListBankStatementsParams } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const Money = ({ v }: { v: number | null | undefined }) =>
   v == null ? <span className="text-muted-foreground">—</span> : <span className="font-mono" dir="ltr">{fmtNum(v)}</span>;
@@ -71,7 +72,7 @@ export default function BankStatements() {
       <Card>
         <CardContent className="pt-6 overflow-x-auto">
           {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-           : isError ? <p className="text-sm text-negative">{t("Could not load the statements.", "تعذّر تحميل الكشوف.")}</p>
+           : isError ? <FailedReadSlot />
            : items.length === 0 ? (
             <p className="text-sm text-muted-foreground" data-testid="no-bank-statements">
               {t("No statement has been imported as a statement yet. Lines imported before statements were recorded carry none.", "لم يُستورد أي كشف ككشف بعد. الأسطر المستوردة قبل تسجيل الكشوف لا تحمل كشفًا.")}

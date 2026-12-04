@@ -30,7 +30,10 @@ export function IssueConfirmDialog({ invoiceId, pending, onConfirm, onClose }: {
 }) {
   const { t, n } = useLanguage();
   const id = invoiceId ?? 0;
-  const { data, isError } = useGetInvoice(id, { query: { enabled: invoiceId != null, queryKey: getGetInvoiceQueryKey(id) } });
+  const { data, isError } = useGetInvoice(id, {
+    // 19C item 3: inside a modal the notice sits behind the overlay; this dialog says it, with the next step
+    query: { enabled: invoiceId != null, queryKey: getGetInvoiceQueryKey(id), meta: { refusalShownBy: "issue-confirm-read-error" } },
+  });
   const invoice = invoiceId != null && data?.id === invoiceId ? data : null;
   const type = invoice?.documentType ?? "invoice";
   const kind = KIND[type];
@@ -44,7 +47,7 @@ export function IssueConfirmDialog({ invoiceId, pending, onConfirm, onClose }: {
           <DialogTitle>{t(`Approve and issue ${kind ? `${kind.en} ` : ""}${invoice?.invoiceNumber ?? ""}?`, `اعتماد وإصدار ${kind ? `${kind.ar} ` : ""}${invoice?.invoiceNumber ?? ""}؟`)}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-sm">
-          {isError && <p className="text-negative">{t("The invoice could not be read. Close this and try again.", "تعذّرت قراءة الفاتورة. أغلق هذه النافذة وحاول مرة أخرى.")}</p>}
+          {isError && <p className="text-negative" data-testid="issue-confirm-read-error">{t("The invoice could not be read. Close this and try again.", "تعذّرت قراءة الفاتورة. أغلق هذه النافذة وحاول مرة أخرى.")}</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-muted-foreground">{t("Customer", "العميل")}</dt>
             <dd className="font-medium">{invoice ? (n(invoice.customerName ?? "", invoice.customerNameAr) || "—") : "…"}</dd>
