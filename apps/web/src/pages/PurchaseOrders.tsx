@@ -32,7 +32,7 @@ import { Plus, FileText, Clock, CheckCircle, XCircle, Trash2, AlertTriangle, Arr
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { FilterScope } from "@/components/FilterScope";
-import { PURCHASE_ORDER_FILTERS, initialStatusFilter, syncStatusToUrl } from "@/lib/listFilters";
+import { PURCHASE_ORDER_FILTERS, initialStatusFilter, listQuery, syncStatusToUrl } from "@/lib/listFilters";
 import { DualDate } from "@/components/DualDate";
 
 import type { CreatePurchaseOrderInput, PurchaseOrder, PurchaseOrderConversion, Vendor } from "@workspace/api-client-react";
@@ -89,7 +89,7 @@ export default function PurchaseOrders() {
     queryKey: ["purchase-orders", statusFilter, page],
     queryFn: () =>
       apiFetch(
-        `/purchase-orders?${statusFilter !== "all" ? `status=${statusFilter}&` : ""}` +
+        `/purchase-orders?${listQuery(PURCHASE_ORDER_FILTERS, statusFilter)}` +
           `limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
       ),
   });

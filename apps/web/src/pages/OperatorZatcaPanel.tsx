@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, fmtDate } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { certificateStatusLabel } from "@/lib/zatcaLabels";
+import { PAGE_SIZE, type Paged } from "@/lib/pagedList";
+import { ListPagination } from "@/components/ListPagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -95,11 +98,12 @@ export default function OperatorZatcaPanel() {
 
   // 🔴 the endpoint answers with a PAGE envelope ({ items, page }), not an array: read as an array, `.length` was
   // undefined and the list always said "No companies." — the certificate statuses below were never shown (found with
-  // group H, d, 2026-12-04). The first page only (the server's default 50); the cap is recorded for the owner. The type
-  // names only what is read, in the picker shape tests/list-response-shape.test.ts scans.
-  const { data: onboardingPage } = useQuery<{ items: Onboarding[] }>({
-    queryKey: ["operator-zatca-onboarding"],
-    queryFn: () => apiFetch("/operator/zatca/onboarding"),
+  // group H, d, 2026-12-04). 19C (owner, 2026-12-04, item 2c): the server returns the whole count and accepts
+  // `offset`, so the list says "Showing 1–50 of N" and pages (ListPagination) instead of stopping at 50 unsaid.
+  const [onboardingOffset, setOnboardingOffset] = useState(0);
+  const { data: onboardingPage } = useQuery<Paged<Onboarding>>({
+    queryKey: ["operator-zatca-onboarding", onboardingOffset],
+    queryFn: () => apiFetch(`/operator/zatca/onboarding?limit=${PAGE_SIZE}&offset=${onboardingOffset}`),
     retry: false,
   });
   const onboarding = onboardingPage?.items;
@@ -272,8 +276,8 @@ export default function OperatorZatcaPanel() {
                         {t("No VAT number", "لا يوجد رقم ضريبي")}
                       </span>
                     )}
-                    {/* owner, 2026-12-04 (group H, d): a certificate's status in F4's approved words; `not_onboarded` has none
-                        approved and stays as stored */}
+                    {/* owner, 2026-12-04 (group H, d): a certificate's status in F4's approved words; `not_onboarded`
+                        reads "Not onboarded yet" (19C item 2d) */}
                     <span className={`rounded border px-2 py-0.5 text-xs ${CRED_COLOR[c.credentialStatus] ?? CRED_COLOR.not_onboarded}`} data-testid={`operator-zatca-status-${c.companyId}`}>
                       {certificateStatusLabel(c.credentialStatus, t)}
                     </span>
@@ -282,6 +286,14 @@ export default function OperatorZatcaPanel() {
               ))}
             </div>
           )}
+          <div data-testid="operator-zatca-onboarding-pages">
+            <ListPagination
+              page={onboardingPage?.page}
+              shown={onboarding?.length ?? 0}
+              onPrev={() => setOnboardingOffset((o) => Math.max(0, o - PAGE_SIZE))}
+              onNext={() => setOnboardingOffset((o) => o + PAGE_SIZE)}
+            />
+          </div>
         </CardContent>
       </Card>
     </div>

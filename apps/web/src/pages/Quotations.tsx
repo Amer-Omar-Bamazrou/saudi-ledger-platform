@@ -33,7 +33,7 @@ import { Plus, FileText, Clock, CheckCircle, XCircle, Trash2, AlertTriangle, Arr
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { FilterScope } from "@/components/FilterScope";
-import { QUOTATION_FILTERS, initialStatusFilter, syncStatusToUrl } from "@/lib/listFilters";
+import { QUOTATION_FILTERS, initialStatusFilter, listQuery, syncStatusToUrl } from "@/lib/listFilters";
 import { DualDate } from "@/components/DualDate";
 
 import type { CreateQuotationInput, Customer, Quotation, QuotationConversion, UpdateQuotationInput } from "@workspace/api-client-react";
@@ -94,7 +94,7 @@ export default function Quotations() {
     queryKey: ["quotations", statusFilter, page],
     queryFn: () =>
       apiFetch(
-        `/quotations?${statusFilter !== "all" ? `status=${statusFilter}&` : ""}` +
+        `/quotations?${listQuery(QUOTATION_FILTERS, statusFilter)}` +
           `limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
       ),
   });
