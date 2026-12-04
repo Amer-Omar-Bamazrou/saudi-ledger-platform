@@ -1247,6 +1247,13 @@
       "when": 1795721726984,
       "tag": "0177_19b_s7_report_audit_trail",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796396961944,
+      "tag": "0178_19c_party_history_restrict",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,8 @@ import { vatEvidenceService } from "./purchaseEvidence/vatEvidence.service";
 import { vendorsRepository, type VendorListFilter } from "../repositories/vendors.repository";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import type { vendorsTable } from "@workspace/db";
+import { partyHolders } from "../repositories/partyUsage.repository";
+import { partyInUse } from "../lib/partyInUse";
 
 type Vendor = typeof vendorsTable.$inferSelect;
 type VendorInsert = typeof vendorsTable.$inferInsert;
@@ -180,8 +182,17 @@ export const vendorsService = {
     return row;
   },
 
+  /**
+   * 🔴 19C B4 (#57): a supplier with documents, postings or IBAN-change history is kept — refused by name
+   * (lib/partyInUse.ts). The history's key is RESTRICT (0178), so the database refuses the same delete on any other
+   * path. A supplier with nothing attached deletes.
+   */
   async remove(id: number) {
     const [before] = await vendorsRepository.findById(id);
+    if (before) {
+      const holders = await partyHolders("vendor", id);
+      if (holders.length > 0) throw partyInUse("vendor", before.name, holders);
+    }
     await vendorsRepository.remove(id);
     if (before) await auditService.deleted("vendor", id, before);
   },

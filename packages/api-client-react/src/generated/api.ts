@@ -18349,7 +18349,7 @@ export const getDeleteCustomerUrl = (id: number,) => {
 }
 
 /**
- * @summary Delete a customer
+ * @summary Delete a customer that nothing holds
  */
 export const deleteCustomer = async (id: number, options?: RequestInit): Promise<void> => {
 
@@ -18366,7 +18366,7 @@ export const deleteCustomer = async (id: number, options?: RequestInit): Promise
 
 
 
-export const getDeleteCustomerMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteCustomerMutationOptions = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomer>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteCustomer>>, TError,{id: number}, TContext> => {
 
@@ -18395,12 +18395,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomer>>>
 
-    export type DeleteCustomerMutationError = ErrorType<unknown>
+    export type DeleteCustomerMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Delete a customer
+ * @summary Delete a customer that nothing holds
  */
-export const useDeleteCustomer = <TError = ErrorType<unknown>,
+export const useDeleteCustomer = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomer>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteCustomer>>,
@@ -19199,7 +19199,7 @@ export const getDeleteVendorUrl = (id: number,) => {
 }
 
 /**
- * @summary Delete a vendor
+ * @summary Delete a vendor that nothing holds
  */
 export const deleteVendor = async (id: number, options?: RequestInit): Promise<void> => {
 
@@ -19216,7 +19216,7 @@ export const deleteVendor = async (id: number, options?: RequestInit): Promise<v
 
 
 
-export const getDeleteVendorMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteVendorMutationOptions = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendor>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteVendor>>, TError,{id: number}, TContext> => {
 
@@ -19245,12 +19245,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type DeleteVendorMutationResult = NonNullable<Awaited<ReturnType<typeof deleteVendor>>>
 
-    export type DeleteVendorMutationError = ErrorType<unknown>
+    export type DeleteVendorMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Delete a vendor
+ * @summary Delete a vendor that nothing holds
  */
-export const useDeleteVendor = <TError = ErrorType<unknown>,
+export const useDeleteVendor = <TError = ErrorType<ErrorResponse>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteVendor>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteVendor>>,
