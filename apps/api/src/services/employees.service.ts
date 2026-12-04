@@ -70,6 +70,8 @@ import { employeesRepository, type EmployeeListFilter } from "../repositories/em
 import { payrollRepository } from "../repositories/payroll.repository";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import type { employeesTable } from "@workspace/db";
+import { partyHolders } from "../repositories/partyUsage.repository";
+import { partyInUse } from "../lib/partyInUse";
 
 type Employee = typeof employeesTable.$inferSelect;
 const toNum = (v: unknown) => (v != null ? Number(v) : 0);
@@ -236,6 +238,12 @@ export const employeesService = {
         nextStep: "mark_inactive",
         payrollRuns: periods,
       });
+    }
+    // 🔴 19C B4: anything else that holds the employee — its IBAN-change history (the dual-control record, RESTRICT
+    // since 0178) — is refused by name too
+    if (before) {
+      const holders = await partyHolders("employee", id);
+      if (holders.length > 0) throw partyInUse("employee", before.name, holders);
     }
     await employeesRepository.remove(id);
     if (before) await auditService.deleted("employee", id, before);

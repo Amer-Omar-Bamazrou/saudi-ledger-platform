@@ -12,4 +12,6 @@ export const certificateStatusLabel = (s: string, t: T) =>
     active: t("Active", "نشطة"),
     superseded: t("Replaced by a newer certificate", "استُبدلت بشهادة أحدث"),
     revoked: t("Revoked", "مُلغاة"),
+    // 19C (owner, 2026-12-04, item 2d): the operator panel's value for a company with no certificate yet.
+    not_onboarded: t("Not onboarded yet", "لم يتم التسجيل بعد"),
   } as Record<string, string>)[s] ?? s;

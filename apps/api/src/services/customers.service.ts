@@ -9,6 +9,8 @@ import { auditService } from "./audit.service";
 import { customersRepository, type CustomerListFilter } from "../repositories/customers.repository";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import type { customersTable } from "@workspace/db";
+import { partyHolders } from "../repositories/partyUsage.repository";
+import { partyInUse } from "../lib/partyInUse";
 
 /** H1 allowlist — user-settable customer fields (system columns excluded). */
 const CUSTOMER_FIELDS = [
@@ -147,8 +149,16 @@ export const customersService = {
     return toView(row);
   },
 
+  /**
+   * 🔴 19C B4 (#21): a customer with documents or postings is kept — refused by name (lib/partyInUse.ts), never the
+   * 500 the foreign key used to surface. A customer with nothing attached deletes.
+   */
   async remove(id: number) {
     const [before] = await customersRepository.findById(id);
+    if (before) {
+      const holders = await partyHolders("customer", id);
+      if (holders.length > 0) throw partyInUse("customer", before.name, holders);
+    }
     await customersRepository.remove(id);
     if (before) await auditService.deleted("customer", id, before);
   },
