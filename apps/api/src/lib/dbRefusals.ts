@@ -339,11 +339,25 @@ export function translateDbRefusal(err: unknown): DbRefusal | null {
     const status = BUDGET_TRIGGER_STATUS[constraint] ?? TAX_TREASURY_TRIGGER_STATUS[constraint];
     if (status) return { status, body: { code: constraint, error: pgMessage } };
   }
-  // The REFERENCING side only ("insert or update on table …"): a DELETE blocked
-  // by the same key is a different refusal, and stays unmapped.
+  // The REFERENCING side ("insert or update on table …"): a reference that is foreign or missing.
   if (pgCode === "23503" && constraint && /^insert or update on table/.test(pgMessage)) {
     const ref = TENANT_REFERENCE_KEYS[constraint];
     if (ref) return { status: 422, body: { code: "reference_not_found", error: ref.error, field: ref.field } };
+  }
+  // 🔴 19C B4 (owner, 2026-12-04): the REFERENCED side ("update or delete on table …") — a delete the database refused
+  // because other records still point at the row. It used to fall through to a 500; it is a 409 now, for every table,
+  // so no delete anywhere answers 500 for a key. The services refuse a party's delete first, by name
+  // (lib/partyInUse.ts); this is the backstop for any path that does not. Nothing was deleted (the statement failed).
+  if (pgCode === "23503" && /^update or delete on table/.test(pgMessage)) {
+    return {
+      status: 409,
+      body: {
+        code: "record_in_use",
+        error: "This record cannot be deleted: other records still refer to it. Nothing was deleted.",
+        errorAr: "لا يمكن حذف هذا السجل: ما زالت سجلات أخرى تشير إليه. لم يُحذف شيء.",
+        ...(constraint ? { constraint } : {}),
+      },
+    };
   }
   // R-8 (G37/G40): the same idempotency key on ANOTHER source at the same moment reaches the per-company,
   // per-operation unique index (one source serialises on its lock and replays) — a different request: refused.
