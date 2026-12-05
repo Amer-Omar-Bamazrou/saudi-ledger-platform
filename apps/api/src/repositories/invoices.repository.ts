@@ -7,10 +7,11 @@ import {
   einvoiceDocumentsTable,
   invoiceNumberCountersTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
-import { businessToday } from "@workspace/shared";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { businessToday, searchPattern } from "@workspace/shared";
 import { invoiceNotReversed } from "./openingReversal";
 import { receivableInBooks } from "./receivableInBooks";
+import { searchMatches } from "./search";
 
 export interface InvoiceListFilter {
   status?: string;
@@ -20,6 +21,11 @@ export interface InvoiceListFilter {
   /** Inclusive YYYY-MM-DD bounds on the invoice DATE (contract batch 3 — the summary report used to cap at 200 rows and filter client-side). */
   dateFrom?: string;
   dateTo?: string;
+  /**
+   * 19C #1: the search box — the invoice number, or the customer's name or Arabic name, by the ONE search rule
+   * (`repositories/search.ts`, D-A). In the shared predicate, so the rows, `page.total` and `totals` narrow together.
+   */
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -104,6 +110,15 @@ function invoiceListConditions(filter: InvoiceListFilter) {
   if (filter.customerId) conditions.push(eq(invoicesTable.customerId, filter.customerId));
   if (filter.dateFrom) conditions.push(gte(invoicesTable.date, filter.dateFrom));
   if (filter.dateTo) conditions.push(lte(invoicesTable.date, filter.dateTo));
+  // 19C #1 — THE PATTERN every B1 list follows: a filter is a condition HERE, in `<entity>ListConditions`, never in
+  // `list` alone, so the page, its `page.total` and its set-wide `totals` describe one set. The customer's names are
+  // matched through an uncorrelated IN over customers — `listMeta` reads invoices without the join `list` has, and a
+  // condition that needed the join would make the totals describe a different set than the rows.
+  if (searchPattern(filter.q)) {
+    const customerIds = db.select({ id: customersTable.id }).from(customersTable)
+      .where(searchMatches(filter.q, customersTable.name, customersTable.nameAr));
+    conditions.push(or(searchMatches(filter.q, invoicesTable.invoiceNumber), inArray(invoicesTable.customerId, customerIds)));
+  }
   return and(...(conditions as Parameters<typeof and>));
 }
 

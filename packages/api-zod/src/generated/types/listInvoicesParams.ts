@@ -18,6 +18,13 @@ date_from?: string;
  */
 date_to?: string;
 /**
+ * Free-text search over the invoice number and the customer's name and Arabic name: the one search rule
+ * (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_` literal). It
+ * narrows the rows, `page.total` and `totals` alike. Stored values are never changed.
+ * @maxLength 200
+ */
+q?: string;
+/**
  * @minimum 1
  * @maximum 200
  */
