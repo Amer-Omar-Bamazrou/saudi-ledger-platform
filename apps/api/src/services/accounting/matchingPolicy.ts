@@ -11,8 +11,10 @@
  * None of those has a tolerance.
  */
 
-/** ± calendar days between a statement row's date and a payment's date. */
-export const MATCH_DATE_WINDOW_DAYS = 3;
+/*
+ * ± calendar days between a statement row's date and a payment's date: `MATCH_DATE_WINDOW_DAYS`, which moved to
+ * `@workspace/shared` (19C B8, 2026-12-05) so the web reads the same window the matcher applies. Import it from there.
+ */
 
 /** Exact amount only. Bank charges and gateway fees are a human's explicit override with the difference recorded as evidence. */
 export const MATCH_AMOUNT_TOLERANCE = 0;

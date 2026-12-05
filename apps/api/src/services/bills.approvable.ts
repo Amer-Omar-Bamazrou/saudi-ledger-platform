@@ -32,7 +32,7 @@ import { assertOutOfScopeVatStated, blockedAccount, vatEvidenceService } from ".
 import { describeHold, inputVatTreatment, type VatEvidenceVerdict } from "./purchaseEvidence/vatEvidence";
 import { payBill } from "./bills.payment";
 import { decideWithholding } from "./accounting/wht";
-import { businessToday } from "@workspace/shared";
+import { businessToday, RECONCILE_TOLERANCE, VAT_NUMBER_RE } from "@workspace/shared";
 import { buildBillOut, toNum, type BillOut } from "./bills.presenter";
 import { supplierAdvanceInvoicesService } from "./accounting/supplierAdvanceInvoices.service";
 import { inputVatLedgerService, treatmentForBucket } from "./accounting/inputVatLedger.service";
@@ -100,8 +100,6 @@ async function attachCaptureToBill(bill: Bill, captureId: string): Promise<void>
   throw out.error;
 }
 
-// Validation constants (mirror receiptValidator.ts on the frontend).
-const RECONCILE_TOLERANCE = 0.02;
 
 /**
  * The expense line's account, resolved against the TENANT'S chart — by id
@@ -145,7 +143,6 @@ async function resolveExpenseLine(
   const purchases = await categoriesRepository.findBySystemCode("PURCHASES");
   return { systemCode: "PURCHASES" as const, accountName: purchases?.name ?? "Purchases" };
 }
-const ZATCA_VAT_RE = /^3\d{13}3$/;
 
 /**
  * 🔴 PHASE 13A — a supplier's ADVANCE tax invoice (Z-AP1) is a VAT-only
@@ -307,7 +304,7 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
 
   // ── vendor ZATCA VAT number format ──
   const vendorVat = row.vendor?.taxNumber?.trim() ?? "";
-  if (vendorVat && !ZATCA_VAT_RE.test(vendorVat)) {
+  if (vendorVat && !VAT_NUMBER_RE.test(vendorVat)) {
     if (!force) {
       throw new BusinessRuleError(400, {
         error: `Vendor VAT number "${vendorVat}" is not in ZATCA format (15 digits, first and last digit '3'). Correct the vendor record or pass force:true to override.`,

@@ -42,7 +42,8 @@ import { BadRequestError, BusinessRuleError, ConflictError, NotFoundError } from
 import { round2 } from "../lib/money";
 import { statementMatchesRepository } from "../repositories/statementMatches.repository";
 import { pairOneToOne } from "./accounting/evidencePairing";
-import { MATCH_DATE_WINDOW_DAYS, MATCH_MIN_REFERENCE_LENGTH } from "./accounting/matchingPolicy";
+import { MATCH_MIN_REFERENCE_LENGTH } from "./accounting/matchingPolicy";
+import { MATCH_DATE_WINDOW_DAYS } from "@workspace/shared";
 import { auditService } from "./audit.service";
 import { bankReconciliationService } from "./accounting/bankReconciliation.service";
 import { bankReconciliationRepository } from "../repositories/bankReconciliation.repository";

@@ -13,13 +13,12 @@
 import { assertFitsColumn, assertPasswordAcceptable, hashPassword, MAX_VARCHAR } from "../lib/password";
 import { BadRequestError, ConflictError } from "../lib/errors";
 import { hasNul } from "../lib/inputGuards";
+import { CR_NUMBER_RE, VAT_NUMBER_RE } from "@workspace/shared";
 import { signupRepository } from "../repositories/signup.repository";
 import { securityAuditService } from "./securityAudit.service";
 
 
-// Saudi VAT registration: 15 digits, starts and ends with 3. CR: 10 digits.
-const VAT_RE = /^3\d{13}3$/;
-const CR_RE = /^\d{10}$/;
+// Saudi VAT registration (15 digits, starts and ends with 3) and CR (10 digits): the one definition, @workspace/shared.
 const EMAIL_RE = /^[^@\s]+@[^@\s.]+\.[^@\s]+$/;
 
 export interface SignupInput {
@@ -68,10 +67,10 @@ export const signupService = {
     // CR/VAT are collected at signup for the operator to verify. CR is required
     // (it identifies the business); VAT is optional (not every entity is
     // VAT-registered). Both are format-checked when present.
-    if (!CR_RE.test(crNumber)) {
+    if (!CR_NUMBER_RE.test(crNumber)) {
       throw new BadRequestError("Commercial Registration (CR) number must be 10 digits.");
     }
-    if (vatNumber && !VAT_RE.test(vatNumber)) {
+    if (vatNumber && !VAT_NUMBER_RE.test(vatNumber)) {
       throw new BadRequestError("VAT registration number must be 15 digits, starting and ending with 3.");
     }
 
