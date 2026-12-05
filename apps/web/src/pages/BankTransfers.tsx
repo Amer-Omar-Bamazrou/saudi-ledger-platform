@@ -29,6 +29,7 @@ import {
   useListBankTransfers, getListBankTransfersQueryKey, createBankTransfer, reverseBankTransfer,
   ApiError, type BankTransfer, type ListBankTransfersParams,
 } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const Money = ({ v }: { v: number }) => <span className="font-mono" dir="ltr">{fmtNum(v)}</span>;
 
@@ -92,7 +93,7 @@ export default function BankTransfers() {
       <Card>
         <CardContent className="p-0 overflow-x-auto">
           {isLoading ? <p className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-            : isError ? <p className="p-6 text-sm text-destructive">{t("Could not load transfers.", "تعذر تحميل التحويلات.")}</p>
+            : isError ? <FailedReadSlot />
             : items.length === 0 ? <p className="p-6 text-sm text-muted-foreground" data-testid="trf-empty">{t("No transfers recorded.", "لا توجد تحويلات مسجلة.")}</p>
             : (
               <table className="w-full text-sm">

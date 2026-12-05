@@ -29,6 +29,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
  * "green fixes the case, not the class". This file is now aligned with it.
  */
 import type { ApAgingReport } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const EMPTY: ApAgingReport = {
   asOf: "",
@@ -160,11 +161,7 @@ export default function ApAging() {
             /* 🔴 A failed load is NOT an empty report. Saying "no outstanding
                payables" when the request failed would be a confident wrong
                answer about money owed. */
-            <div className="text-center py-16 text-muted-foreground">
-              <Building2 className="w-8 h-8 mx-auto mb-3 opacity-40 text-negative" />
-              <p className="text-sm text-negative">{t("Could not load accounts payable.", "تعذّر تحميل الذمم الدائنة.")}</p>
-              <p className="text-xs mt-1 opacity-60">{(error as Error)?.message ?? t("Please try again.", "يرجى المحاولة مرة أخرى.")}</p>
-            </div>
+            <FailedReadSlot />
           ) : report.items.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
               <Building2 className="w-8 h-8 mx-auto mb-3 opacity-40" />

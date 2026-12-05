@@ -27,6 +27,7 @@ import { ReceiveDialog } from "@/components/payments/ReceiveDialog";
 import { BankName, ClassificationBadge, PaymentStateBadge, PermissionHint, receiptNumber, refundNumber, useCanPostPayments } from "@/components/payments/shared";
 
 import type { Customer, CustomerPayment, CustomerRefund, ListInvoices200 } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const PAGE = 50;
 
@@ -114,7 +115,7 @@ export default function Payments() {
               {isLoading ? (
                 <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>
               ) : error ? (
-                <p className="text-sm text-destructive p-4">{t("Payments could not be loaded.", "تعذر تحميل المدفوعات.")} {(error as Error).message}</p>
+                <FailedReadSlot />
               ) : payments.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground"><Banknote className="w-8 h-8 mx-auto mb-3 opacity-40" /><p>{t("No payments yet.", "لا توجد مدفوعات بعد.")}</p></div>
               ) : (

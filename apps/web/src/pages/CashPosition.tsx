@@ -20,6 +20,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { BankText } from "@/components/Withheld";
 import { useGetCashPosition, useGetBankingExceptions } from "@workspace/api-client-react";
 import { CONTINUITY } from "@/pages/BankStatements";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 /** Rows rendered per list; the note beside each list names the true total. */
 const SHOWN = 25;
@@ -44,7 +45,7 @@ export default function CashPosition() {
       <Card>
         <CardContent className="p-0 overflow-x-auto">
           {isLoading ? <p className="p-6 text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-            : isError || !cp ? <p className="p-6 text-sm text-destructive">{t("Could not load the cash position.", "تعذر تحميل المركز النقدي.")}</p>
+            : isError || !cp ? <FailedReadSlot />
             : (
               <table className="w-full text-sm" data-testid="cp-table">
                 <thead className="text-muted-foreground border-b">

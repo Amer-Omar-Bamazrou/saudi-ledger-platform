@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ReportExportButtons } from "@/components/reports/ReportExport";
 import { judgementLabel, periodLabel, scenarioLabel, versionStatusLabel } from "@/lib/budgetLabels";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 type EditLine = { accountId: number; mode: "periods" | "annual"; periods: string[]; annual: string };
 const blankPeriods = () => Array(12).fill("") as string[];
@@ -90,7 +91,8 @@ export default function BudgetDetail() {
   const edit = (i: number, patch: Partial<EditLine>) => { setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l))); setDirty(true); };
 
   if (isLoading) return <div className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</div>;
-  if (isError || !data) return <div className="text-sm text-muted-foreground p-4" data-testid="budget-not-found">{t("This budget does not exist, or belongs to another company.", "هذه الميزانية غير موجودة أو تخص شركة أخرى.")}</div>;
+  if (isError) return <FailedReadSlot />;
+  if (!data) return <div className="text-sm text-muted-foreground p-4" data-testid="budget-not-found">{t("This budget does not exist, or belongs to another company.", "هذه الميزانية غير موجودة أو تخص شركة أخرى.")}</div>;
 
   const neverApproved = !data.versions.some((x) => x.status === "approved" || x.status === "superseded");
   const lineTotal = (l: EditLine) => (l.mode === "annual" ? amount(l.annual) : l.periods.reduce((s, x) => s + amount(x), 0));

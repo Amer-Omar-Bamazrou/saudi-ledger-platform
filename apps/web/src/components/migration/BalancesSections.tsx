@@ -17,6 +17,7 @@ import { Landmark, Receipt, Scale } from "lucide-react";
 import { groupByType } from "@/lib/migrationImport";
 import { EmptyState, Money, VerdictBadge, invalidateMigration, useCanRunMigration, useOpeningPosition, useWorkspaceNav } from "./shared";
 import type { MigrationBatchDetail, MigrationOpeningPosition, MigrationVatPosition, UpdateMigrationBatchInput } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 function Control({ position, id }: { position: MigrationOpeningPosition; id: string }) {
   const c = position.controls.find((x) => x.id === id);
@@ -36,7 +37,7 @@ export function BanksSection({ batchId, openingDate }: { batchId: number; openin
   const { go } = useWorkspaceNav();
   const { data, isLoading, error } = useOpeningPosition(batchId);
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The opening position could not be loaded.", "تعذر تحميل المركز الافتتاحي.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   return (
     <div className="space-y-4">
       <div>
@@ -103,7 +104,7 @@ export function VatSection({ batch, editable }: { batch: MigrationBatchDetail; e
         <h2 className="text-lg font-semibold">{t("VAT & tax balances at the opening date", "أرصدة الضريبة في تاريخ الافتتاح")}</h2>
         <p className="text-sm text-muted-foreground">{t("The HISTORICAL VAT position: what the previous system's last return left payable and recoverable. It is carried as a balance and reconciled to that return (R9). Migration creates no VAT event and nothing here appears in a Saudi Ledger VAT return.", "الموقف الضريبي التاريخي: ما تركه آخر إقرار للنظام السابق مستحقًا ومستردًا. يُنقل كرصيد ويُطابَق مع ذلك الإقرار (R9). لا يُنشئ الترحيل أي حدث ضريبي ولا يظهر شيء هنا في إقرار Saudi Ledger الضريبي.")}</p>
       </div>
-      {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p> : error || !data ? <p className="text-sm text-destructive">{(error as Error)?.message}</p> : (
+      {isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p> : error || !data ? <FailedReadSlot /> : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Card><CardHeader className="pb-1"><CardTitle className="text-xs text-muted-foreground">{t("Opening output VAT (payable)", "ضريبة المخرجات الافتتاحية (مستحقة)")}</CardTitle></CardHeader><CardContent><div className="text-lg font-semibold" data-testid="vat-output"><Money v={sum(vatOut, "credit")} /></div><p className="text-[11px] text-muted-foreground" dir="ltr">{vatOut.flatMap((l) => l.sourceCodes).join(", ") || "—"}</p></CardContent></Card>
@@ -140,7 +141,7 @@ export function TrialBalanceSection({ batchId, openingDate }: { batchId: number;
   const { go } = useWorkspaceNav();
   const { data, isLoading, error } = useOpeningPosition(batchId);
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive p-4">{t("The opening position could not be loaded.", "تعذر تحميل المركز الافتتاحي.")} {(error as Error)?.message}</p>;
+  if (error || !data) return <FailedReadSlot />;
   const groups = groupByType(data.lines);
   const tot = data.totals;
   const typeLabel: Record<string, [string, string]> = { asset: ["Assets", "الأصول"], liability: ["Liabilities", "الالتزامات"], equity: ["Equity", "حقوق الملكية"], income: ["Revenue / YTD income", "الإيرادات / إيراد السنة حتى تاريخه"], expense: ["Expenses / YTD", "المصروفات / حتى تاريخه"] };

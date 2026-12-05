@@ -24,6 +24,7 @@ import { DualDate } from "@/components/DualDate";
 import { Link } from "wouter";
 import { businessToday } from "@workspace/shared";
 import type { FixedAssetReport as Report } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const Money = ({ v }: { v: number }) => <span className="font-mono" dir="ltr">{fmtNum(v)}</span>;
 
@@ -55,7 +56,7 @@ export default function FixedAssetReport() {
       </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>}
-      {error && <p className="text-sm text-destructive">{t("The report could not be loaded.", "تعذر تحميل التقرير.")} {(error as Error).message}</p>}
+      {error && <FailedReadSlot />}
 
       {data && (
         <>

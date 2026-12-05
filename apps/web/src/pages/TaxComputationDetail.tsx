@@ -36,6 +36,7 @@ import { ReportExportButtons } from "@/components/reports/ReportExport";
 import {
   computationStatusLabel, stepLabel, zakatClassLabel, adjustmentTargetLabel, blockerLabel, minimumRuleLabel, articleRef,
 } from "@/lib/taxLabels";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const money = (x: number | null | undefined) => (x == null ? "—" : fmtNum(x));
 type T = (en: string, ar: string) => string;
@@ -69,7 +70,8 @@ export default function TaxComputationDetail() {
 
   if (!Number.isSafeInteger(id) || id <= 0) return <p className="text-sm text-muted-foreground p-4">{t("Computation not found.", "الاحتساب غير موجود.")}</p>;
   if (q.isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (q.isError || !d) return <p className="text-sm text-muted-foreground p-4" data-testid="tax-computation-not-found">{t("Computation not found.", "الاحتساب غير موجود.")}</p>;
+  if (q.isError) return <FailedReadSlot />;
+  if (!d) return <p className="text-sm text-muted-foreground p-4" data-testid="tax-computation-not-found">{t("Computation not found.", "الاحتساب غير موجود.")}</p>;
 
   const v = d.version;
   const kindLabel = d.kind === "zakat" ? t("Zakat", "الزكاة") : t("Income tax", "ضريبة الدخل");

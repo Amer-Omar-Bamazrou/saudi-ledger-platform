@@ -136,7 +136,8 @@ export function WhtFields({ vendorId, residency, defaultType, presetFrom = "supp
   };
   const previewEnabled = isNonResident && vendorId != null && debouncedAmount > 0 && declarationReady;
   const preview = usePreviewWht(params, {
-    query: { queryKey: getPreviewWhtQueryKey(params), enabled: previewEnabled, retry: false },
+    // 19C item 3: the preview's refusal is shown AT the fields, inside the pay dialog (where the notice is behind the overlay)
+    query: { queryKey: getPreviewWhtQueryKey(params), enabled: previewEnabled, retry: false, meta: { refusalShownBy: "wht-preview-error" } },
   });
   // Q1: a filed month needs the person's treatment before the payment can be recorded
   const monthFiled = preview.data?.monthFiled === true;

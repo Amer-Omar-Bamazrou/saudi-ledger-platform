@@ -34,6 +34,7 @@ import { BanksSection, TrialBalanceSection, VatSection } from "@/components/migr
 import { ReconciliationSection, ValidationSection } from "@/components/migration/ControlsSections";
 import { CommitSection } from "@/components/migration/CommitSection";
 import type { Company, MigrationBatchDetail } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 function Overview({ batch, companyName }: { batch: MigrationBatchDetail; companyName: string }) {
   const { t, lang } = useLanguage();
@@ -105,7 +106,7 @@ export default function MigrationWorkspace() {
 
   if (!Number.isInteger(id) || id <= 0) return <p className="text-sm text-destructive">{t("Not a migration batch.", "ليست دفعة ترحيل.")}</p>;
   if (isLoading) return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !batch) return <p className="text-sm text-destructive p-4" data-testid="workspace-error">{t("This migration could not be loaded.", "تعذر تحميل هذا الترحيل.")} {(error as Error)?.message}</p>;
+  if (error || !batch) return <FailedReadSlot />;
   const editable = isEditable(batch);
   const committed = batch.status === "committed" || batch.status === "reversed";
   const label = (s: WorkspaceSection) => SECTION_LABELS[s][lang === "ar" ? 1 : 0];

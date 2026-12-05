@@ -20,6 +20,7 @@ import { journalEntryHref } from "@/lib/reportDrill";
 
 import { type Category, type GeneralLedgerReport, useListCustomerPicker, useListVendorPicker } from "@workspace/api-client-react";
 import { ReportFilterRow } from "@/components/reports/ReportFilterRow";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 type PartyType = "none" | "customer" | "vendor";
 type Applied = { accountId: string; from: string; to: string; partyType: PartyType; partyId: string };
@@ -198,9 +199,7 @@ function GeneralLedgerInner({ range }: { range: ReportDefaultRange }) {
       {isLoading ? (
         <div className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</div>
       ) : isError ? (
-        <Card className="border-border bg-card"><CardContent className="pt-6">
-          <p className="text-sm text-negative text-center py-10" data-testid="gl-error">{t("The ledger could not be produced:", "تعذّر إنشاء الدفتر:")} {(error as Error)?.message}</p>
-        </CardContent></Card>
+        <FailedReadSlot />
       ) : !applied ? (
         <Card className="border-border bg-card">
           <CardContent className="pt-6">

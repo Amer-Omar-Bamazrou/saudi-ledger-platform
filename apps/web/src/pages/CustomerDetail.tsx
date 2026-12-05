@@ -219,6 +219,8 @@ export default function CustomerDetail() {
     queryKey: ["payments", "customer", id],
     queryFn: () => apiFetch(`/payments?customer_id=${id}&limit=200`),
     enabled: Number.isFinite(id),
+    // 19C item 3: the Payments section names which part of this page failed (the rest loaded)
+    meta: { refusalShownBy: "customer-payments-error" },
   });
 
   const { data: refunds = [] } = useQuery<CustomerRefund[]>({
@@ -368,7 +370,7 @@ export default function CustomerDetail() {
           {paymentsLoading ? (
             <p className="text-sm text-muted-foreground py-4">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : paymentsError ? (
-            <p className="text-sm text-destructive py-4">{t("Payments could not be loaded.", "تعذر تحميل المدفوعات.")} {(paymentsError as Error).message}</p>
+            <p className="text-sm text-destructive py-4" data-testid="customer-payments-error">{t("Payments could not be loaded.", "تعذر تحميل المدفوعات.")} {(paymentsError as Error).message}</p>
           ) : payments.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4">{t("No payments recorded.", "لا توجد مدفوعات مسجلة.")}</p>
           ) : (

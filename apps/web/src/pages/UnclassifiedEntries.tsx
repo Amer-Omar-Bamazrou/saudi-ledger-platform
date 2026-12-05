@@ -30,6 +30,7 @@ import { refusalOf } from "@/lib/openingVatRefusals";
 import { fmtCount } from "@/lib/businessTime";
 import { journalStatusLabel } from "@/lib/journalLine";
 import { failedCheckLabels, journalSourceLabel, legacyPaymentNote, sourceRuleLabel } from "@/lib/journalSourceLabels";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const PAGE = 50;
 
@@ -94,9 +95,7 @@ export default function UnclassifiedEntries() {
       {list.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
       ) : list.isError ? (
-        <Card className="border-border bg-card">
-          <CardContent className="py-6 text-sm" data-testid="unclassified-refused">{refusalOf(list.error).words}</CardContent>
-        </Card>
+        <FailedReadSlot />
       ) : items.length === 0 ? (
         <Card className="border-border bg-card">
           <CardContent className="py-6 text-sm text-muted-foreground" data-testid="unclassified-empty">

@@ -20,6 +20,7 @@ import { fmtNum } from "@/lib/api";
 import { statusLabel } from "@/lib/statusLabel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 export default function InvoiceDetail() {
   const params = useParams<{ id: string }>();
@@ -40,7 +41,8 @@ export default function InvoiceDetail() {
     return (
       <div className="space-y-4 max-w-3xl mx-auto" data-testid="invoice-detail-missing">
         {back}
-        <p className="text-sm text-muted-foreground">{t("This invoice was not found.", "لم يُعثر على هذه الفاتورة.")}</p>
+        {/* 19C item 3: a failed read is stated once, by the notice; the sentence stays for an id no request was made for */}
+        {invoice.isError ? <FailedReadSlot /> : <p className="text-sm text-muted-foreground">{t("This invoice was not found.", "لم يُعثر على هذه الفاتورة.")}</p>}
       </div>
     );
   }

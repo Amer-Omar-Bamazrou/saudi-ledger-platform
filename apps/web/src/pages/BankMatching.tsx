@@ -40,6 +40,7 @@ import { DualDate } from "@/components/DualDate";
 import { BankName, PermissionHint, invalidatePaymentQueries, newIdempotencyKey, receiptNumber, refundNumber, useBankOptions, useCanPostPayments } from "@/components/payments/shared";
 
 import type { MatchCandidate, MatchOverrideInput, MatchingApplyResult, StatementMatch, StatementRowClassification, UnmatchInput } from "@workspace/api-client-react";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const json = {
   override: (b: MatchOverrideInput) => JSON.stringify(b),
@@ -290,7 +291,7 @@ export default function BankMatching() {
           {isLoading ? (
             <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : error ? (
-            <p className="text-sm text-destructive p-4">{t("Statement rows could not be loaded.", "تعذر تحميل أسطر الكشف.")} {(error as Error).message}</p>
+            <FailedReadSlot />
           ) : shown.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground"><ListChecks className="w-8 h-8 mx-auto mb-3 opacity-40" /><p>{t("No statement rows here. Import a bank statement with a bank account to see them.", "لا توجد أسطر كشف هنا. استورد كشف بنك مع حساب بنكي لرؤيتها.")}</p></div>
           ) : (

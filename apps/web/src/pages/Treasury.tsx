@@ -31,7 +31,6 @@ import {
 } from "@workspace/api-client-react";
 import { businessToday } from "@workspace/shared";
 import { fmtDate, fmtNum } from "@/lib/api";
-import { refusalOf } from "@/lib/openingVatRefusals";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +51,7 @@ import {
   TREASURY_TABS, parseTreasuryTab, treasuryTabLabel, bucketReasonLabel, directionLabel, assumptionDirectionLabel,
   sourceTypeLabel, sourceHref, type TreasuryTab,
 } from "@/lib/treasuryLabels";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 type T = (en: string, ar: string) => string;
 
@@ -130,14 +130,6 @@ function Loading() {
   const { t } = useLanguage();
   return <p className="text-sm text-muted-foreground p-4">{t("Loading…", "جارٍ التحميل…")}</p>;
 }
-function Refused({ error, testId }: { error: unknown; testId?: string }) {
-  const { t } = useLanguage();
-  return (
-    <p className="text-sm p-4" data-testid={testId}>
-      {t("The server refused this: ", "رفض الخادم هذا الطلب: ")}{refusalOf(error).words}
-    </p>
-  );
-}
 function bucketName(b: TreasuryBucket, n: (en: string, ar?: string | null) => string) {
   return n(b.label, b.labelAr);
 }
@@ -173,10 +165,10 @@ export default function Treasury() {
           {TREASURY_TABS.map((v) => <TabsTrigger key={v} value={v} data-testid={`treasury-tab-${v}`}>{treasuryTabLabel(v, t)}</TabsTrigger>)}
         </TabsList>
         <TabsContent value="overview">
-          {dash.isLoading ? <Loading /> : dash.isError || !dash.data ? <Refused error={dash.error} testId="treasury-error" /> : <OverviewTab data={dash.data} onTab={go} />}
+          {dash.isLoading ? <Loading /> : dash.isError || !dash.data ? <FailedReadSlot /> : <OverviewTab data={dash.data} onTab={go} />}
         </TabsContent>
         <TabsContent value="forecast">
-          {dash.isLoading ? <Loading /> : dash.isError || !dash.data ? <Refused error={dash.error} /> : <ForecastTab defaultForecast={dash.data.forecast} />}
+          {dash.isLoading ? <Loading /> : dash.isError || !dash.data ? <FailedReadSlot /> : <ForecastTab defaultForecast={dash.data.forecast} />}
         </TabsContent>
         <TabsContent value="plans"><PlansTab forecast={dash.data?.forecast} onTab={go} /></TabsContent>
         <TabsContent value="assumptions"><AssumptionsTab /></TabsContent>
@@ -254,7 +246,7 @@ function PositionCard({ todays }: { todays: TreasuryDashboard["position"] }) {
         <p className="text-xs text-muted-foreground">{t("A position is what the ledger holds on a day that has happened — a later date is refused; the Forecast tab projects the future.", "المركز هو ما تحمله الدفاتر في يوم مضى — يُرفض أي تاريخ لاحق؛ وتبويب التوقع يتولى إسقاط المستقبل.")}</p>
       </CardHeader>
       <CardContent className="space-y-3">
-        {usingPast && past.isLoading ? <Loading /> : usingPast && past.isError ? <Refused error={past.error} testId="treasury-position-refused" /> : !p ? <Loading /> : (
+        {usingPast && past.isLoading ? <Loading /> : usingPast && past.isError ? <FailedReadSlot /> : !p ? <Loading /> : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-sm" data-testid="treasury-banks">
@@ -495,7 +487,7 @@ function ForecastTab({ defaultForecast }: { defaultForecast: TreasuryForecast })
         </CardContent>
       </Card>
 
-      {weeks != null && custom.isLoading ? <Loading /> : weeks != null && custom.isError ? <Refused error={custom.error} /> : !f ? <Loading /> : (
+      {weeks != null && custom.isLoading ? <Loading /> : weeks != null && custom.isError ? <FailedReadSlot /> : !f ? <Loading /> : (
         <>
           <Card className="border-border">
             <CardHeader className="pb-2">
@@ -708,7 +700,7 @@ function PlansTab({ forecast, onTab }: { forecast: TreasuryForecast | undefined;
 
       <Card className="border-border">
         <CardContent className="pt-4">
-          {plans.isLoading ? <Loading /> : plans.isError ? <Refused error={plans.error} /> : list.length === 0 ? (
+          {plans.isLoading ? <Loading /> : plans.isError ? <FailedReadSlot /> : list.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center" data-testid="treasury-plans-empty">
               {status === NONE
                 ? t("No payment plans yet. Plan a payment against a posted bill that still owes.", "لا خطط دفع بعد. خطط دفعة مقابل فاتورة مورد مرحَّلة لم تُسدَّد بالكامل.")
@@ -1272,7 +1264,7 @@ function AssumptionsTab() {
 
       <Card className="border-border">
         <CardContent className="pt-4">
-          {list.isLoading ? <Loading /> : list.isError ? <Refused error={list.error} /> : items.length === 0 ? (
+          {list.isLoading ? <Loading /> : list.isError ? <FailedReadSlot /> : items.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center" data-testid="treasury-assumptions-empty">{t("No assumptions yet.", "لا افتراضات بعد.")}</p>
           ) : (
             <div className="overflow-x-auto">
@@ -1345,7 +1337,7 @@ function SettingsTab() {
     <Card className="border-border">
       <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("Treasury policy", "سياسة الخزينة")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        {s.isLoading ? <Loading /> : s.isError ? <Refused error={s.error} /> : (
+        {s.isLoading ? <Loading /> : s.isError ? <FailedReadSlot /> : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

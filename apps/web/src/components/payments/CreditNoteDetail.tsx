@@ -7,6 +7,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { FailedReadSlot } from "@/components/FailedReadSlot";
 import { apiFetch, fmtNum } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,8 @@ export function CreditNoteDetail({ noteId, customer, invoiceNumbers, originalInv
   const [refunding, setRefunding] = useState(false);
 
   if (isLoading) return <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>;
-  if (error || !data) return <p className="text-sm text-destructive">{t("Could not load this credit note's applications.", "تعذر تحميل تطبيقات إشعار الدائن هذا.")}</p>;
+  // 19C item 3: the same read serves the note's row (CustomerDetail), which has no line of its own — so the notice keeps it
+  if (error || !data) return <FailedReadSlot />;
 
   // The application recorded at issue against the note's own original is the
   // tax document's effect (Art. 54) — the server refuses to unapply it.
