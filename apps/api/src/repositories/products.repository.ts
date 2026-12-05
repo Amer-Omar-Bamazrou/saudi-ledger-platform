@@ -1,6 +1,7 @@
 /** Products repository — tenant-scoped via RLS. */
 import { db, productsTable } from "@workspace/db";
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { searchMatches } from "./search";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 
 export interface ProductListFilter {
@@ -14,7 +15,8 @@ export interface ProductListFilter {
 /** One predicate for the rows AND the count — so they cannot describe different sets. */
 function productListConditions(filter: ProductListFilter) {
   const conditions = [];
-  if (filter.search) conditions.push(ilike(productsTable.name, `%${filter.search}%`));
+  const match = searchMatches(filter.search, productsTable.name, productsTable.nameAr);
+  if (match) conditions.push(match);
   if (filter.type) conditions.push(eq(productsTable.type, filter.type));
   if (filter.isActive !== undefined) conditions.push(eq(productsTable.isActive, filter.isActive));
   return conditions.length > 0 ? and(...conditions) : undefined;

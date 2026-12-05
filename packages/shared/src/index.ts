@@ -1,4 +1,4 @@
-export { normalizeDigits } from "./digits";
+export { ARABIC_INDIC_DIGITS, normalizeDigits } from "./digits";
 export { DEFAULT_VAT_RATE, gosiPercentLabel, PARTY_REQUIRED_SYSTEM_CODES } from "./saudi";
 export { GOSI_EMPLOYEE_REGIMES, GOSI_SCHEDULE, GOSI_WAGE_CEILING, GOSI_IN_KIND_HOUSING_MONTHS_A_YEAR, gosiRatesFor, gosiContributoryWage, gosiInKindHousingValue, gosiServiceDays, gosiLineAmounts, gosiDueDate, gosiLateFineEstimate, GOSI_HAZARDS_ONLY_MINIMUM_WAGE, gosiHazardsMinimumOpen, type GosiRegime, type GosiEmployeeRegime, type GosiRateEntry, type GosiRates } from "./gosi";
 export { BUSINESS_TIME_ZONE, businessDate, businessToday, businessDateShift, isCalendarDate } from "./businessDate";
@@ -13,5 +13,6 @@ export { VAT_EXEMPTION_REASONS, EXEMPTION_CATEGORIES, isExemptionCategory, exemp
 export { emptyInvoiceLine, invoiceLineFromItem, invoiceLinesBody, withCategory, type InvoiceFormLine, type LineCategory } from "./invoiceFormLines";
 export { CUSTOMER_FORM_FIELDS, blankCustomerForm, customerFormBody, standardInvoiceAddressGaps, type CustomerFormField, type CustomerFormValues } from "./customerForm";
 export { REPORT_PERIOD_KINDS, REPORT_PERIOD_LABELS, isReportPeriodKind, resolveReportPeriod, type ReportPeriod, type ReportPeriodKind, type ReportWindow } from "./reportPeriod";
+export { SEARCH_FOLD_FROM, SEARCH_FOLD_TO, normaliseSearchText, searchPattern } from "./search";
 export { VAT_NUMBER_RE, CR_NUMBER_RE, isValidVatNumber, isValidCrNumber, isSaudiParty, partyIdentifierFailures, type IdentifierReason, type PartyIdentifierFailure } from "./partyIdentifiers";
 export { RECONCILE_TOLERANCE, MATCH_DATE_WINDOW_DAYS } from "./reconciliationRules";
