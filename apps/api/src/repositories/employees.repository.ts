@@ -1,7 +1,8 @@
 /** Employees repository — tenant-scoped via RLS. */
 import { db, employeesTable } from "@workspace/db";
 import { businessToday, gosiRatesFor, GOSI_IN_KIND_HOUSING_MONTHS_A_YEAR, GOSI_WAGE_CEILING, type GosiRegime } from "@workspace/shared";
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { searchMatches } from "./search";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 
 export interface EmployeeListFilter {
@@ -15,7 +16,8 @@ export interface EmployeeListFilter {
 /** One predicate for the rows AND the totals — so they cannot describe different sets. */
 function employeeListConditions(filter: EmployeeListFilter) {
   const conditions = [];
-  if (filter.search) conditions.push(ilike(employeesTable.name, `%${filter.search}%`));
+  const match = searchMatches(filter.search, employeesTable.name, employeesTable.nameAr);
+  if (match) conditions.push(match);
   if (filter.status) conditions.push(eq(employeesTable.status, filter.status));
   if (filter.department) conditions.push(eq(employeesTable.department, filter.department));
   return conditions.length > 0 ? and(...conditions) : undefined;

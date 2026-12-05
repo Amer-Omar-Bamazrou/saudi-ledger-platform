@@ -1,6 +1,7 @@
 /** Transactions repository — tenant-scoped via RLS. */
 import { db, transactionsTable, categoriesTable } from "@workspace/db";
-import { and, desc, eq, ilike, inArray, isNotNull, not, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, not, or, sql } from "drizzle-orm";
+import { searchMatches } from "./search";
 import { OPEN_TRANSFER_LEG } from "./bankReconciliation.repository";
 
 export interface TransactionFilter {
@@ -18,7 +19,8 @@ function whereFor(f: TransactionFilter) {
   if (f.isManuallyOverridden != null)
     conditions.push(eq(transactionsTable.isManuallyOverridden, f.isManuallyOverridden));
   if (f.type != null) conditions.push(eq(transactionsTable.type, f.type));
-  if (f.search) conditions.push(ilike(transactionsTable.description, `%${f.search}%`));
+  const match = searchMatches(f.search, transactionsTable.description);
+  if (match) conditions.push(match);
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
 

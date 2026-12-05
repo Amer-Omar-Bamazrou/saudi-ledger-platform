@@ -4,9 +4,10 @@
  * is added here (that is the established M4 enforcement mechanism).
  */
 import { db, customersTable } from "@workspace/db";
-import { and, eq, ilike, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import { round2 } from "../lib/money";
+import { searchMatches } from "./search";
 import { customerStatementRepository, type CustomerPositionRow } from "./customerStatement.repository";
 
 export interface CustomerListFilter {
@@ -19,7 +20,8 @@ export interface CustomerListFilter {
 /** One predicate for the rows AND the count — so they cannot describe different sets. */
 function customerListConditions(filter: CustomerListFilter) {
   const conditions = [];
-  if (filter.search) conditions.push(ilike(customersTable.name, `%${filter.search}%`));
+  const match = searchMatches(filter.search, customersTable.name, customersTable.nameAr);
+  if (match) conditions.push(match);
   if (filter.isActive !== undefined) conditions.push(eq(customersTable.isActive, filter.isActive));
   return conditions.length > 0 ? and(...conditions) : undefined;
 }

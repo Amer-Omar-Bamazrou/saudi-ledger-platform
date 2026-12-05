@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { billNotReversed } from "./openingReversal";
 import { billIsPayableSql, billOutstandingSql } from "./billPosition";
 import { capturedDocumentsRepository } from "./capturedDocuments.repository";
+import { searchMatches } from "./search";
 
 /**
  * 🔴 PHASE 11 PART 2 — what a bill still owes comes from `billPosition`, the
@@ -80,12 +81,6 @@ function billListConditions(filter: BillListFilter) {
   else if (filter.status) conditions.push(eq(billsTable.status, filter.status));
   if (filter.vendorId) conditions.push(eq(billsTable.vendorId, filter.vendorId));
   return and(...(conditions as Parameters<typeof and>));
-}
-
-/** An ILIKE pattern for a free-text search, with the wildcards in the user's text escaped; null when blank. */
-function likeOf(q: string | undefined): string | null {
-  const s = (q ?? "").trim();
-  return s ? `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
 }
 
 export const billsRepository = {
@@ -347,8 +342,8 @@ export const billsRepository = {
         ? sql`${billsTable.vatEvidenceStatus} = 'not_evaluated'`
         : sql`${billsTable.vatEvidenceFlags} @> ${JSON.stringify([{ code: filter.reason }])}::jsonb`);
     }
-    const like = likeOf(filter.q);
-    if (like) conds.push(sql`(${billsTable.billNumber} ILIKE ${like} OR ${billsTable.vendorReference} ILIKE ${like} OR ${vendorsTable.name} ILIKE ${like})`);
+    const match = searchMatches(filter.q, billsTable.billNumber, billsTable.vendorReference, vendorsTable.name, vendorsTable.nameAr);
+    if (match) conds.push(match);
     return and(...conds);
   },
 
@@ -409,8 +404,8 @@ export const billsRepository = {
     ];
     if (filter.status === "unposted") conds.push(sql`${billsTable.status} IN ('draft','submitted')`);
     else if (filter.status === "posted") conds.push(sql`${billsTable.status} NOT IN ('draft','submitted')`);
-    const like = likeOf(filter.q);
-    if (like) conds.push(sql`(${billsTable.billNumber} ILIKE ${like} OR ${billsTable.vendorReference} ILIKE ${like} OR ${vendorsTable.name} ILIKE ${like})`);
+    const match = searchMatches(filter.q, billsTable.billNumber, billsTable.vendorReference, vendorsTable.name, vendorsTable.nameAr);
+    if (match) conds.push(match);
     return and(...conds);
   },
 

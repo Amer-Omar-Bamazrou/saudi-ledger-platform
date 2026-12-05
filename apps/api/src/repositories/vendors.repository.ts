@@ -1,6 +1,7 @@
 /** Vendors repository — all vendor/AP data access (tenant-scoped via RLS). */
 import { db, vendorsTable, billsTable } from "@workspace/db";
-import { and, eq, ilike, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
+import { searchMatches } from "./search";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import { billIsPayableSql, billLivePaidBySubledgerSql, billSignSql } from "./billPosition";
 
@@ -35,7 +36,8 @@ export interface VendorListFilter {
 /** One predicate for the rows AND the count — so they cannot describe different sets. */
 function vendorListConditions(filter: VendorListFilter) {
   const conditions = [];
-  if (filter.search) conditions.push(ilike(vendorsTable.name, `%${filter.search}%`));
+  const match = searchMatches(filter.search, vendorsTable.name, vendorsTable.nameAr);
+  if (match) conditions.push(match);
   if (filter.isActive !== undefined) conditions.push(eq(vendorsTable.isActive, filter.isActive));
   if (filter.residency !== undefined) conditions.push(eq(vendorsTable.residency, filter.residency));
   return conditions.length > 0 ? and(...conditions) : undefined;
@@ -143,12 +145,11 @@ export const vendorsRepository = {
     return db.select().from(vendorsTable).where(eq(vendorsTable.taxNumber, taxNumber)).limit(1);
   },
 
-  searchByNameToken(token: string) {
-    return db
-      .select()
-      .from(vendorsTable)
-      .where(or(ilike(vendorsTable.name, `%${token}%`), ilike(vendorsTable.nameAr, `%${token}%`)))
-      .limit(5);
+  /** Up to 5 suppliers whose name or Arabic name contains the token (the search seam's rule); none for a blank token. */
+  async searchByNameToken(token: string) {
+    const match = searchMatches(token, vendorsTable.name, vendorsTable.nameAr);
+    if (!match) return [];
+    return db.select().from(vendorsTable).where(match).limit(5);
   },
 
   insert(values: typeof vendorsTable.$inferInsert) {
