@@ -21,7 +21,7 @@ import { assertBankAccount } from "./accounting/bankIdentity";
 import { bankStatementsService } from "./accounting/bankStatements.service";
 import { bankReconciliationRepository } from "../repositories/bankReconciliation.repository";
 import { bankReconciliationsRepository } from "../repositories/bankReconciliations.repository";
-import { MATCH_DATE_WINDOW_DAYS } from "./accounting/matchingPolicy";
+import { MATCH_DATE_WINDOW_DAYS } from "@workspace/shared";
 import { auditService } from "./audit.service";
 import { categorizeTransaction, allEngineCodes, looksForeignDigitalSupplier } from "./categorization/categorizer.js";
 import { payrollAwareSalary } from "./categorization/payrollSalary.js";

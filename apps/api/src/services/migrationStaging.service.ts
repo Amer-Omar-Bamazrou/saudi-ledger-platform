@@ -21,10 +21,9 @@
  */
 import type { MigrationBatch, MigrationParty, MigrationOpenItem, MigrationAdvance, MigrationChartRow } from "@workspace/db";
 import { round2 } from "../lib/money";
-import { isCalendarDate, isReservedOpeningNumber } from "@workspace/shared";
+import { isCalendarDate, isReservedOpeningNumber, partyIdentifierFailures } from "@workspace/shared";
 import { assertTaxCategoryCode } from "../lib/writeGuards";
 import { BadRequestError, BusinessRuleError, NotFoundError } from "../lib/errors";
-import { partyIdentifierFailures } from "../lib/saudiIdentifiers";
 import { migrationRepository } from "../repositories/migration.repository";
 import { auditService } from "./audit.service";
 import { migrationService } from "./migration.service";

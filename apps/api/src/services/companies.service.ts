@@ -20,9 +20,10 @@ import { storage } from "../lib/storage";
 import { validateLogoBytes, LOGO_ALLOWED_MIME } from "../lib/fileValidation";
 import { assertFileIsClean } from "../lib/malwareScanner";
 import {
-  BUILDING_NUMBER_RE, CR_NUMBER_HELP, CR_NUMBER_RE,
-  POSTAL_CODE_RE, VAT_NUMBER_HELP, VAT_NUMBER_RE,
+  BUILDING_NUMBER_RE, CR_NUMBER_HELP,
+  POSTAL_CODE_RE, VAT_NUMBER_HELP,
 } from "../lib/saudiIdentifiers";
+import { CR_NUMBER_RE, VAT_NUMBER_RE } from "@workspace/shared";
 import { companiesRepository } from "../repositories/companies.repository";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { auditService } from "./audit.service";

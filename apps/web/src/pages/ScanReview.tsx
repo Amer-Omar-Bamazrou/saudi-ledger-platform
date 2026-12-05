@@ -44,7 +44,7 @@ import {
   AlertCircle, AlertTriangle, CheckCircle2, ArrowLeft, Trash2,
   Building2, Plus, ScanLine, BookOpen, Loader2,
 } from "lucide-react";
-import { businessToday } from "@workspace/shared";
+import { businessToday, RECONCILE_TOLERANCE, VAT_NUMBER_RE } from "@workspace/shared";
 
 // ── types ─────────────────────────────────────────────────────────────────────
 // `created` is returned by POST /vendors so the UI knows the vendor was
@@ -535,7 +535,7 @@ export default function ScanReview() {
             <div>
               <Label className="text-xs text-muted-foreground">
                 {t("Supplier VAT Registration #", "الرقم الضريبي للمورّد")}
-                {fields.supplierVatNumber && /^3\d{13}3$/.test(fields.supplierVatNumber)
+                {fields.supplierVatNumber && VAT_NUMBER_RE.test(fields.supplierVatNumber)
                   ? <span className="text-positive ms-1">✓</span>
                   : fields.supplierVatNumber
                     ? <span className="text-negative ms-1">✗ {t("invalid format", "صيغة غير صحيحة")}</span>
@@ -809,7 +809,7 @@ export default function ScanReview() {
             </table></div>
           </div>
           {previewSubtotal + previewVat > 0 && previewTotal > 0 &&
-           Math.abs(previewSubtotal + previewVat - previewTotal) > 0.02 && (
+           Math.abs(previewSubtotal + previewVat - previewTotal) > RECONCILE_TOLERANCE && (
             <p className="text-xs text-negative mt-2 flex items-center gap-1">
               <AlertCircle className="w-3.5 h-3.5" />
               {t("Journal entry does not balance — fix the amounts before posting.", "قيد اليومية غير متوازن — صحّح المبالغ قبل الترحيل.")}

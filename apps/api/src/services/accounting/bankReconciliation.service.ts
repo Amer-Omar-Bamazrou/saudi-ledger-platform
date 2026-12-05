@@ -31,7 +31,8 @@ import { BusinessRuleError, NotFoundError } from "../../lib/errors.js";
 import { round2, moneyInput } from "../../lib/money.js";
 import { auditService } from "../audit.service.js";
 import { bankReconciliationRepository, type CandidateRow, type LineStatus, type StatementLineRow } from "../../repositories/bankReconciliation.repository.js";
-import { MATCH_DATE_WINDOW_DAYS, referenceTokens } from "./matchingPolicy.js";
+import { referenceTokens } from "./matchingPolicy.js";
+import { MATCH_DATE_WINDOW_DAYS } from "@workspace/shared";
 import { pairOneToOne } from "./evidencePairing.js";
 
 /** How far a MANUAL candidate may be from the statement date and still be offered. A stated product value. */

@@ -23,7 +23,7 @@ import { paymentsService } from "../services/payments.service";
 import { transactionsService } from "../services/transactions.service";
 import { statementMatchingService, referenceTokens } from "../services/statementMatching.service";
 import { bankAccountsService } from "../services/bankAccounts.service";
-import { MATCH_DATE_WINDOW_DAYS } from "../services/accounting/matchingPolicy";
+import { MATCH_DATE_WINDOW_DAYS } from "@workspace/shared";
 import { createApproved } from "./helpers/createApproved";
 import { deleterFor } from "./helpers/replica";
 

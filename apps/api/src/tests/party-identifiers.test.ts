@@ -14,7 +14,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool, PERMISSION_MATRIX } from "@workspace/db";
 import { primePermissionCache } from "../lib/rbac";
-import { partyIdentifierFailures } from "../lib/saudiIdentifiers";
+import { partyIdentifierFailures } from "@workspace/shared";
 import { g04Harness } from "./helpers/g04Harness";
 
 const url = process.env.DATABASE_URL;
