@@ -19,7 +19,7 @@ import { postJournalEntry } from "./glPosting.js";
 import { checkPeriodOpen } from "./periodLock.js";
 import { assertBankAccount } from "./bankIdentity.js";
 import { journalEntriesService } from "../journalEntries.service.js";
-import { MATCH_DATE_WINDOW_DAYS } from "./matchingPolicy.js";
+import { MATCH_DATE_WINDOW_DAYS } from "@workspace/shared";
 
 /**
  * How near in date a prior transfer (or clearing leg) must be to count as a

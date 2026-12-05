@@ -37,7 +37,7 @@ const BILL_PAGE_SIZE = 50;
 
 import type { Bill, BillApproveInput, BillPaymentInput, CreateBillInput, ListBills200, Payment, UpdateBillInput, Vendor } from "@workspace/api-client-react";
 import { listSupplierOpenAdvanceInvoices, previewBillVatEvidence, useGetVendor, getGetVendorQueryKey, type AttachEvidenceInput, type VatEvidencePreviewInput } from "@workspace/api-client-react";
-import { businessToday } from "@workspace/shared";
+import { businessToday, RECONCILE_TOLERANCE } from "@workspace/shared";
 import { WhtFields, type WhtDeclarationValue } from "@/components/payments/WhtFields";
 import { whtTypeLabel } from "@/lib/taxLabels";
 
@@ -122,7 +122,7 @@ function JePreview({ subtotal, vatAmount, total, debitAccount, evidenceStatus }:
   evidenceStatus?: string | null;
 }) {
   const { t } = useLanguage();
-  const reconciled = Math.abs(subtotal + vatAmount - total) <= 0.02;
+  const reconciled = Math.abs(subtotal + vatAmount - total) <= RECONCILE_TOLERANCE;
   // X5: non-deductible VAT is part of the expense line; X1: held VAT goes to the holding asset.
   const vatInCost = evidenceStatus === "not_deductible";
   const debitShown = vatInCost ? subtotal + vatAmount : subtotal;
