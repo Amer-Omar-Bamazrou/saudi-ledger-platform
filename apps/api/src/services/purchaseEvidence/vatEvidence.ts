@@ -48,7 +48,7 @@
  */
 import { QR_TAG, decodeTlv, readPhase1 } from "@workspace/zatca-tlv";
 import { DEFAULT_VAT_RATE } from "@workspace/shared";
-import { VAT_NUMBER_RE } from "../../lib/saudiIdentifiers";
+import { RECONCILE_TOLERANCE, VAT_NUMBER_RE } from "@workspace/shared";
 
 /**
  * 🔴 L4 (owner, 2026-11-25) — THE ONE DEFINITION of an out-of-scope expense account: an EXPENSE account whose own VAT
@@ -408,7 +408,7 @@ export function evaluateVatEvidence(input: VatEvidenceInput): VatEvidenceVerdict
     flags.push(warning("vat_rate_not_standard",
       `The VAT is ${((input.vatAmount / input.subtotal) * 100).toFixed(1)} % of the subtotal, not the standard 15 %. Check the figures, or whether the invoice mixes rates.`));
   }
-  if (Math.abs(input.subtotal + input.vatAmount - input.total) > 0.02) {
+  if (Math.abs(input.subtotal + input.vatAmount - input.total) > RECONCILE_TOLERANCE) {
     flags.push(warning("totals_do_not_reconcile", "The subtotal plus VAT does not equal the total."));
   }
 

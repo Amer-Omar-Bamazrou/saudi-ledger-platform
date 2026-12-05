@@ -14,6 +14,7 @@
  */
 
 import { tOutside } from "@/contexts/LanguageContext";
+import { RECONCILE_TOLERANCE, VAT_NUMBER_RE } from "@workspace/shared";
 
 export type FlagSeverity = "error" | "warning";
 export type FlagField = "vat_number" | "vat_amount" | "totals" | "vat_rate";
@@ -34,16 +35,14 @@ export interface ReceiptForValidation {
 /** Saudi standard VAT rates (in %).  Anything outside ±0.5 pp is flagged. */
 const VALID_RATES = [0, 5, 15];
 
-/** Tolerance in SAR for subtotal + vatAmount ≈ total */
-const RECONCILE_TOLERANCE = 0.02;
 
 export function validateReceipt(data: ReceiptForValidation): ValidationFlag[] {
   const flags: ValidationFlag[] = [];
 
   // ── Rule 1: VAT registration number format ────────────────────────────────
   if (data.supplierVatNumber) {
-    // Must be exactly 15 digits, start AND end with '3'
-    if (!/^3\d{13}3$/.test(data.supplierVatNumber)) {
+    // Must be exactly 15 digits, start AND end with '3': the server's rule, VAT_NUMBER_RE (@workspace/shared)
+    if (!VAT_NUMBER_RE.test(data.supplierVatNumber)) {
       flags.push({
         field: "vat_number",
         severity: "error",

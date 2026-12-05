@@ -20,7 +20,7 @@
  */
 import { BusinessRuleError } from "../../lib/errors";
 import { subtypeFor } from "./einvoiceInput.assembler";
-import { isSaudiParty } from "../../lib/saudiIdentifiers";
+import { isSaudiParty } from "@workspace/shared";
 
 export interface BuyerAddressFields {
   taxNumber?: string | null;
