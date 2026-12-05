@@ -177,7 +177,7 @@ export const badDebtService = {
       throw new BusinessRuleError(422, {
         code: "bad_debt_output_vat_not_filed",
         error: `${inv.invoiceNumber}'s output VAT (period ${month}) is not in a VAT return recorded as filed. Bad-debt relief applies only to tax that was declared (VAT IR Art. 40(7)(a)): record the filed return for ${month} under Tax → VAT return filings, then claim the relief.`,
-        errorAr: `ضريبة المخرجات على ${inv.invoiceNumber} (الفترة ${month}) ليست في إقرار ضريبي مسجّل على أنه مُقدَّم. لا يُسترد إلا ما صُرّح به من ضريبة (المادة 40(7)(أ) من اللائحة): سجّل الإقرار المقدَّم عن ${month} في الضرائب ← الإقرارات المقدَّمة، ثم اطلب الاسترداد.`,
+        errorAr: `ضريبة المخرجات على ${inv.invoiceNumber} (الفترة ${month}) ليست في إقرار ضريبي مسجّل على أنه مُقدَّم. لا يُطلب تخفيض ضريبة المخرجات عن دين معدوم إلا لضريبة صُرّح بها (المادة 40(7)(أ) من اللائحة): سجّل الإقرار المقدَّم عن ${month} في الضرائب ← الإقرارات المقدَّمة، ثم اطلب التخفيض.`,
         field: "id",
         period: month,
       });
@@ -190,7 +190,7 @@ export const badDebtService = {
       throw new BusinessRuleError(422, {
         code: "bad_debt_related_party_declaration_required",
         error: `State that the customer of ${inv.invoiceNumber} is not a related party: bad-debt relief is not available on a supply to a related person (VAT IR Art. 40(7)(b)).`,
-        errorAr: `صرّح بأن عميل ${inv.invoiceNumber} ليس طرفًا ذا علاقة: لا يجوز استرداد ضريبة الديون المعدومة عن توريد لشخص ذي علاقة (المادة 40(7)(ب) من اللائحة).`,
+        errorAr: `صرّح بأن عميل ${inv.invoiceNumber} ليس طرفًا ذا علاقة: لا يجوز تخفيض ضريبة المخرجات عن دين معدوم عن توريد لشخص ذي علاقة (المادة 40(7)(ب) من اللائحة).`,
         field: "notRelatedPartyDeclared",
       });
     }

@@ -25,7 +25,7 @@
  */
 
 export interface FilterOption {
-  /** The `?status=` value, and what the API receives. */
+  /** The `?status=` value, and what the API receives unless `api` says otherwise. */
   value: string;
   label: string;
   labelAr: string;
@@ -34,6 +34,28 @@ export interface FilterOption {
    * reader does not go looking for a writer that does not exist.
    */
   derived?: boolean;
+  /**
+   * 🔴 What the API receives for this chip when it is NOT `status=<value>`
+   * (19C, owner 2026-12-04). Quotations and purchase orders keep a terminal act
+   * — declined, cancelled, closed — on a separate `outcome` column, while
+   * `status` stays `approved`. So "Declined" is `outcome=declined` (status
+   * never holds it: the chip used to return a permanently empty list), and
+   * "Approved" is `status=approved&outcome=live` (without it the list also held
+   * the declined, cancelled and closed ones). `listQuery` is the one reader.
+   */
+  api?: Readonly<Record<string, string>>;
+}
+
+/**
+ * The query string a list page sends for the chosen chip — `status=<value>&`
+ * by default, the option's own `api` parameters when it declares them, and
+ * nothing for "all". Ends with `&` so the caller appends paging.
+ */
+export function listQuery(options: readonly FilterOption[], value: string): string {
+  if (value === "all") return "";
+  const found = options.find(o => o.value === value);
+  const params = new URLSearchParams(found?.api ?? { status: value });
+  return `${params.toString()}&`;
 }
 
 /** Every list's "no filter" entry. Present so the option list is total. */
@@ -74,25 +96,32 @@ export const JOURNAL_ENTRY_FILTERS: readonly FilterOption[] = [
 ];
 
 /**
- * `draft | submitted | approved | declined | closed`, plus two derived views:
- * `converted` (a conversion exists) and `expired` (past `valid_until` while
- * still live — see the repository, which is the only place that is defined).
+ * `status`: `draft | submitted | approved` (CHECK `quotations_status_check`);
+ * `outcome`: `declined | closed`, set only on an approved quotation. Plus two
+ * derived views: `converted` (a conversion exists) and `expired` (past
+ * `valid_until` while still live — see the repository, which is the only place
+ * that is defined). The API's `outcome=closed` has no chip yet (19C #28).
  */
 export const QUOTATION_FILTERS: readonly FilterOption[] = [
   ALL,
   { value: "draft",     label: "Drafts",              labelAr: "مسودات" },
   { value: "submitted", label: "Pending Approval",    labelAr: "بانتظار الاعتماد" },
-  { value: "approved",  label: "Approved",            labelAr: "معتمدة" },
+  { value: "approved",  label: "Approved",            labelAr: "معتمدة", api: { status: "approved", outcome: "live" } },
   { value: "converted", label: "Converted to Invoice", labelAr: "محوّلة إلى فاتورة", derived: true },
   { value: "expired",   label: "Expired",             labelAr: "منتهية الصلاحية", derived: true },
-  { value: "declined",  label: "Declined",            labelAr: "مرفوضة" },
+  { value: "declined",  label: "Declined",            labelAr: "مرفوضة", api: { outcome: "declined" } },
 ];
 
+/**
+ * `status`: `draft | submitted | approved`; `outcome`: `cancelled | closed`,
+ * set only on an approved order. The API's `outcome=cancelled|closed` has no
+ * chip yet (19C #46).
+ */
 export const PURCHASE_ORDER_FILTERS: readonly FilterOption[] = [
   ALL,
   { value: "draft",     label: "Drafts",           labelAr: "مسودات" },
   { value: "submitted", label: "Pending Approval", labelAr: "بانتظار الاعتماد" },
-  { value: "approved",  label: "Approved",         labelAr: "معتمدة" },
+  { value: "approved",  label: "Approved",         labelAr: "معتمدة", api: { status: "approved", outcome: "live" } },
   { value: "converted", label: "Converted to Bill", labelAr: "محوّلة إلى فاتورة مورّد", derived: true },
 ];
 

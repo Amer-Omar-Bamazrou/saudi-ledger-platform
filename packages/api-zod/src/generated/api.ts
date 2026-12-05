@@ -10103,7 +10103,7 @@ export const UpdateCustomerResponse = zod.object({
 
 
 /**
- * @summary Delete a customer
+ * @summary Delete a customer that nothing holds
  */
 export const DeleteCustomerParams = zod.object({
   "id": zod.coerce.number()
@@ -10614,7 +10614,7 @@ export const UpdateVendorResponse = zod.object({
 
 
 /**
- * @summary Delete a vendor
+ * @summary Delete a vendor that nothing holds
  */
 export const DeleteVendorParams = zod.object({
   "id": zod.coerce.number()
