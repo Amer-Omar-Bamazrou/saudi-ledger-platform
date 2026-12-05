@@ -31,9 +31,18 @@ const TITLES = {
   stale: ["Could not refresh: what is shown may be out of date.", "تعذّر التحديث: قد لا تكون البيانات المعروضة محدَّثة."],
 } as const;
 const VENDOR = `E2E FRN Supplier ${STAMP}`;
+/**
+ * 🔴 The records a `{name}` in refusalOwners.ts stands for live in this spec's OWN tenant, created and removed here.
+ * Left in the seeded tenant they changed what other specs see: a supplier named "E2E FRN …" sorts before the seeded
+ * "E2E Vendor", so a spec that picks the first supplier paid the wrong one (phase11-ap-subledger, CI 2026-12-05).
+ */
+const FX_SLUG = `e2e-frn-fx-${STAMP}`;
+const FX_ADMIN = `e2e-frn-fx-adm-${STAMP}@smoke.local`;
+const PASSWORD = process.env.E2E_PASSWORD ?? "e2e-smoke-password-2026";
 
 let db: Db;
 let api: APIRequestContext;
+let fxApi: APIRequestContext;
 let ownVendorId = 0;
 let foreignVendorId = 0;
 
@@ -49,14 +58,27 @@ test.beforeAll(async () => {
   // another organisation's supplier: the reader's API must answer 404 for it, as for one that does not exist
   const orgId = (await db.query(`INSERT INTO organizations (name, slug, verification_status) VALUES ('E2E FRN Foreign Org', $1, 'approved') RETURNING id`, [FOREIGN_SLUG])).rows[0].id;
   foreignVendorId = (await db.query(`INSERT INTO vendors (organization_id, name, tax_number) VALUES ($1, 'E2E FRN Foreign Supplier', '300000000000003') RETURNING id`, [orgId])).rows[0].id;
-  // 19C item 3: the records the new opt-outs' pages read (`{name}` in refusalOwners.ts)
+  // 19C item 3: the records the new opt-outs' pages read (`{name}` in refusalOwners.ts), in the spec's own tenant
+  const fxOrgId = (await db.query(`INSERT INTO organizations (name, slug, verification_status) VALUES ('E2E FRN Fixtures Org', $1, 'approved') RETURNING id`, [FX_SLUG])).rows[0].id;
+  await db.query(
+    `INSERT INTO companies (organization_id, name, cr_number, vat_number, building_number, street, district, city, postal_code, fiscal_year_start, fiscal_calendar)
+     VALUES ($1,'E2E FRN Fixtures Co','1010707081','310202020200003','1234','King Fahd Road','Al Olaya','Riyadh','12211',1,'gregorian')`,
+    [fxOrgId],
+  );
+  const bcrypt = (await import("bcryptjs")).default;
+  const fxUser = (await db.query(`INSERT INTO users (email, name, password_hash, role, is_active) VALUES ($1,'E2E FRN fixtures admin',$2,'viewer',true) RETURNING id`, [FX_ADMIN, await bcrypt.hash(PASSWORD, 4)])).rows[0].id;
+  await db.query(`INSERT INTO organization_memberships (organization_id, user_id, role, status) VALUES ($1,$2,'admin','active')`, [fxOrgId, fxUser]);
+  await db.query(`DELETE FROM rate_limit_hits WHERE key LIKE 'auth%'`);
+  fxApi = await pwRequest.newContext({ baseURL: "http://localhost:5173" });
+  expect((await fxApi.post("/api/auth/login", { data: { email: FX_ADMIN, password: PASSWORD } })).ok(), "fixtures admin login").toBeTruthy();
+  expect((await fxApi.post("/api/orgs/switch", { data: { organizationId: fxOrgId } })).ok(), "fixtures org").toBeTruthy();
   const made = async (path: string, data: unknown) => {
-    const res = await api.post(path, { data });
+    const res = await fxApi.post(path, { data });
     expect([200, 201], `${path}: ${await res.text()}`).toContain(res.status());
     return res.json();
   };
   const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-  FX.vendorId = ownVendorId;
+  FX.vendorId = (await made("/api/vendors", { name: `E2E FRN Fixture Supplier ${STAMP}` })).id;
   FX.customerId = (await made("/api/customers", { name: `E2E FRN Customer ${STAMP}` })).id;
   const draft = await made("/api/invoices", { date: today, dueDate: today, customerId: FX.customerId, items: [{ description: "E2E FRN", quantity: 1, unitPrice: 100, vatRate: 15 }] });
   await made(`/api/invoices/${draft.id}/submit`, {});
@@ -80,18 +102,34 @@ const filled = (s: string) => s.replace(/\{(\w+)\}/g, (_, k: string) => {
 test.afterAll(async () => {
   if (ownVendorId) await api?.delete(`/api/vendors/${ownVendorId}`);
   await api?.dispose();
+  await fxApi?.dispose();
   if (db) {
     await db.query("BEGIN");
     await db.query("SET LOCAL session_replication_role = replica");
     await db.query(`DELETE FROM vendors WHERE organization_id IN (SELECT id FROM organizations WHERE slug = $1)`, [FOREIGN_SLUG]);
     await db.query(`DELETE FROM organizations WHERE slug = $1`, [FOREIGN_SLUG]);
+    // the fixtures tenant, whole: every organisation-scoped table, then its admin
+    const fxOrgs = `(SELECT id FROM organizations WHERE slug = '${FX_SLUG}')`;
+    const fxUsers = `(SELECT id FROM users WHERE email = '${FX_ADMIN}')`;
+    const tables = (await db.query(
+      `SELECT DISTINCT c.table_name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_name = c.table_name AND t.table_schema = c.table_schema
+        WHERE c.table_schema = 'public' AND c.column_name = 'organization_id' AND t.table_type = 'BASE TABLE' AND c.table_name <> 'organizations'`,
+    )).rows.map((r) => r.table_name as string);
+    for (const t of tables) await db.query(`DELETE FROM "${t}" WHERE organization_id IN ${fxOrgs}`);
+    await db.query(`DELETE FROM security_audit_logs WHERE actor_user_id IN ${fxUsers} OR target_user_id IN ${fxUsers}`);
+    await db.query(`DELETE FROM organization_memberships WHERE user_id IN ${fxUsers}`);
+    await db.query(`DELETE FROM user_sessions WHERE (sess ->> 'userId')::int IN ${fxUsers}`);
+    await db.query(`DELETE FROM organizations WHERE slug = $1`, [FX_SLUG]);
+    await db.query(`DELETE FROM users WHERE email = $1`, [FX_ADMIN]);
     await db.query("COMMIT");
     await db.end();
   }
 });
 
-async function open(browser: Browser, lang: "en" | "ar", path: string, before?: (page: Page) => Promise<unknown>): Promise<{ page: Page; close: () => Promise<void> }> {
-  const ctx = await browser.newContext({ storageState: E2E.storageState, viewport: { width: 1280, height: 900 } });
+async function open(browser: Browser, lang: "en" | "ar", path: string, before?: (page: Page) => Promise<unknown>, asFixtures = false): Promise<{ page: Page; close: () => Promise<void> }> {
+  // an entry that names a record (`{name}`) is read in the fixtures tenant, by its admin
+  const storageState = asFixtures ? await fxApi.storageState() : E2E.storageState;
+  const ctx = await browser.newContext({ storageState, viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript((l) => { try { localStorage.setItem("ksa_lang", l); } catch { /* default */ } }, lang);
   const page = await ctx.newPage();
   if (before) await before(page);
@@ -131,7 +169,7 @@ test.describe("the failed-read notice", () => {
           }] }) }));
         }
         await refuse(p, filled(owner.endpoint));
-      });
+      }, /\{\w+\}/.test(owner.page + owner.endpoint) || owner.act === "approve-invoice" || owner.act === "pay-wht-bill");
       await act(page, owner);
       if (owner.says === "own") await expect(page.getByTestId(owner.testid)).toBeVisible();
       else await expect(page.getByTestId(owner.testid)).toContainText(SENT.error);
