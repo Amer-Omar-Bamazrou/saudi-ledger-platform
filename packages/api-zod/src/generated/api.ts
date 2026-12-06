@@ -10983,6 +10983,8 @@ export const ListPendingApprovalsResponse = zod.array(ListPendingApprovalsRespon
  * deliberate while it has not.
  * @summary A PAGE of invoices, with totals for the whole filtered set
  */
+export const listInvoicesQueryQMax = 200;
+
 export const listInvoicesQueryLimitDefault = 50;
 export const listInvoicesQueryLimitMax = 200;
 
@@ -10996,6 +10998,7 @@ export const ListInvoicesQueryParams = zod.object({
   "customer_id": zod.coerce.number().optional(),
   "date_from": zod.coerce.string().optional().describe('Inclusive YYYY-MM-DD lower bound on the invoice date'),
   "date_to": zod.coerce.string().optional().describe('Inclusive YYYY-MM-DD upper bound on the invoice date'),
+  "q": zod.coerce.string().max(listInvoicesQueryQMax).optional().describe('Free-text search over the invoice number and the customer\'s name and Arabic name: the one search rule\n(Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_` literal). It\nnarrows the rows, `page.total` and `totals` alike. Stored values are never changed.\n'),
   "limit": zod.coerce.number().min(1).max(listInvoicesQueryLimitMax).default(listInvoicesQueryLimitDefault),
   "offset": zod.coerce.number().min(listInvoicesQueryOffsetMin).default(listInvoicesQueryOffsetDefault)
 })

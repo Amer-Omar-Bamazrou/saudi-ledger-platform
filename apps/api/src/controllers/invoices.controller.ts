@@ -64,7 +64,7 @@ function clampPage(raw: string | undefined): number {
 
 export const invoicesController = {
   async list(req: Request, res: Response) {
-    const { status, customer_id, date_from, date_to, limit, offset } = req.query as Record<string, string>;
+    const { status, customer_id, date_from, date_to, q, limit, offset } = req.query as Record<string, string>;
     /**
      * `status=overdue` is answered from the DATES, not from a status value.
      * The value no longer exists on the column; the query alias stays because
@@ -72,6 +72,14 @@ export const invoicesController = {
      * place that decides what it means.
      */
     const overdue = status === "overdue";
+    // 19C #1: the spec's bound on `q`, enforced here rather than declared only. A repeated `q` is refused, not
+    // silently dropped into "no filter".
+    if (q !== undefined && (typeof q !== "string" || q.length > 200)) {
+      throw new BadRequestError(
+        "q must be one search text of at most 200 characters.",
+        "يجب أن يكون نص البحث (q) نصًا واحدًا لا يتجاوز 200 حرف.",
+      );
+    }
     res.json(
       await invoicesService.list({
         status: overdue ? undefined : status || undefined,
@@ -79,6 +87,7 @@ export const invoicesController = {
         customerId: customer_id ? Number(customer_id) : undefined,
         dateFrom: date_from || undefined,
         dateTo: date_to || undefined,
+        q: typeof q === "string" ? q : undefined,
         // Bounded so a hand-built request cannot ask for the whole ledger, and
         // NaN falls back to the default rather than to `LIMIT NaN`.
         limit: clampPage(limit),
