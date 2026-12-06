@@ -7366,8 +7366,15 @@ export const GetActivityReportResponse = zod.object({
  * lines. There is deliberately no set-wide money total: an entry's debits
  * equal its credits, so a cross-entry sum is a number with no meaning.
  * List rows carry `lines: []`; fetch `/journal-entries/{id}` for lines.
+ *
+ * 19C #4 (B1): `source` and the date range are conditions of the ONE filtered set, so the rows and `page.total`
+ * describe the same entries; the rows are sorted (date, then id, newest first) before the page is cut. Every
+ * bound below is enforced (400): an unknown status or source, a date that is not a real `YYYY-MM-DD` day, a
+ * repeated parameter, or a page outside 1–200.
  * @summary A PAGE of journal entries with each entry's own debit/credit totals
  */
+export const listJournalEntriesQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listJournalEntriesQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listJournalEntriesQueryLimitDefault = 50;
 export const listJournalEntriesQueryLimitMax = 200;
 
@@ -7377,7 +7384,10 @@ export const listJournalEntriesQueryOffsetMin = 0;
 
 
 export const ListJournalEntriesQueryParams = zod.object({
-  "status": zod.coerce.string().optional(),
+  "status": zod.enum(['draft', 'posted', 'reversed']).optional(),
+  "source": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).optional().describe('19C #4: only the entries this source wrote — the entry\'s `sourceType`, the tag every entry carries (T1d). One value.\n'),
+  "date_from": zod.coerce.string().regex(listJournalEntriesQueryDateFromRegExp).optional().describe('Inclusive lower bound on the entry date, a real day `YYYY-MM-DD`.'),
+  "date_to": zod.coerce.string().regex(listJournalEntriesQueryDateToRegExp).optional().describe('Inclusive upper bound on the entry date, a real day `YYYY-MM-DD`.'),
   "limit": zod.coerce.number().min(1).max(listJournalEntriesQueryLimitMax).default(listJournalEntriesQueryLimitDefault),
   "offset": zod.coerce.number().min(listJournalEntriesQueryOffsetMin).default(listJournalEntriesQueryOffsetDefault)
 })
@@ -7392,6 +7402,7 @@ export const ListJournalEntriesResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),
@@ -7470,6 +7481,7 @@ export const CreateJournalEntryResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),
@@ -7514,6 +7526,7 @@ export const GetJournalEntryResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),
@@ -7568,6 +7581,7 @@ export const PostJournalEntryResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),
@@ -7625,6 +7639,7 @@ export const ReverseJournalEntryResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),
@@ -9085,6 +9100,7 @@ export const ApproveJournalEntryResponse = zod.object({
   "reference": zod.string().nullish(),
   "status": zod.enum(['draft', 'posted', 'reversed']),
   "reversalOf": zod.number().nullish(),
+  "sourceType": zod.enum(['manual', 'recurring', 'reversal', 'invoice', 'invoice_correction', 'invoice_write_off', 'credit_note_application', 'customer_payment', 'customer_payment_allocation', 'customer_allocation_correction', 'customer_refund', 'customer_payment_reclassification', 'bill', 'bill_payment', 'vat_evidence', 'supplier_payment', 'supplier_advance_allocation', 'supplier_allocation_reversal', 'supplier_payment_reclassification', 'supplier_refund', 'bank_transfer', 'bank_transaction', 'payroll_run', 'payroll_net_pay', 'payroll_gosi_payment', 'depreciation', 'asset_disposal', 'recognition', 'tax_computation', 'wht_remittance', 'wht_remittance_reversal', 'migration_opening', 'migration_reversal', 'opening_correction', 'vat_return_filing', 'legacy_unclassified', 'demo_seed', 'test_fixture']).describe('T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages\/db) hold the same list, and tests\/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.\n'),
   "correctionKind": zod.union([zod.literal('error'),zod.literal('estimate'),zod.literal('policy'),zod.literal(null)]).nullish().describe('Phase 18 H-18 (DR-15): a mirror\'s classification; null on every other entry and on mirrors before it.'),
   "originFiscalYearStart": zod.coerce.date().nullish().describe('DR-15: the fiscal year the ORIGINAL entry belongs to (a snapshot at reversal).'),
   "originFiscalYearEnd": zod.coerce.date().nullish(),

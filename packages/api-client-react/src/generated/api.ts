@@ -15304,6 +15304,11 @@ export const getListJournalEntriesUrl = (params?: ListJournalEntriesParams,) => 
  * lines. There is deliberately no set-wide money total: an entry's debits
  * equal its credits, so a cross-entry sum is a number with no meaning.
  * List rows carry `lines: []`; fetch `/journal-entries/{id}` for lines.
+ *
+ * 19C #4 (B1): `source` and the date range are conditions of the ONE filtered set, so the rows and `page.total`
+ * describe the same entries; the rows are sorted (date, then id, newest first) before the page is cut. Every
+ * bound below is enforced (400): an unknown status or source, a date that is not a real `YYYY-MM-DD` day, a
+ * repeated parameter, or a page outside 1–200.
  * @summary A PAGE of journal entries with each entry's own debit/credit totals
  */
 export const listJournalEntries = async (params?: ListJournalEntriesParams, options?: RequestInit): Promise<ListJournalEntries200> => {

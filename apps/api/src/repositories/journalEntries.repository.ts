@@ -1,6 +1,6 @@
 /** Journal entries repository — tenant-scoped via RLS. */
-import { db, journalEntriesTable, journalEntryLinesTable, categoriesTable, cashLineBankAttributionsTable } from "@workspace/db";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { db, journalEntriesTable, journalEntryLinesTable, categoriesTable, cashLineBankAttributionsTable, type JournalSourceType } from "@workspace/db";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { JE_IN_BOOKS } from "./reports.repository";
 
 /** The default page. Stated once so the API, the UI and the tests agree. */
@@ -20,6 +20,11 @@ export async function companyHasEntriesInBooks(companyId: string): Promise<boole
 
 export interface JournalEntryListFilter {
   status?: string;
+  /** 19C #4: the entry's `source_type` (T1d), the tag every entry carries. */
+  sourceType?: JournalSourceType;
+  /** 19C #4: an inclusive range on the entry date, real `YYYY-MM-DD` days (the controller refuses anything else). */
+  dateFrom?: string;
+  dateTo?: string;
   limit?: number;
   offset?: number;
 }
@@ -47,9 +52,19 @@ export type JournalEntryOwner =
   // is a build item; until it exists the generic reverse refuses them and says so.
   | "payroll";
 
-/** One predicate for the rows AND the count — so they cannot describe different sets. */
-const jeConditions = (f: JournalEntryListFilter) =>
-  f.status ? eq(journalEntriesTable.status, f.status) : undefined;
+/**
+ * One predicate for the rows AND the count — so they cannot describe different sets (19C B1: every filter is a condition
+ * here, never a step only one of the two takes). One table: no join, so no `IN` is needed.
+ */
+const jeConditions = (f: JournalEntryListFilter) => {
+  const c = [
+    f.status ? eq(journalEntriesTable.status, f.status) : undefined,
+    f.sourceType ? eq(journalEntriesTable.sourceType, f.sourceType) : undefined,
+    f.dateFrom ? gte(journalEntriesTable.date, f.dateFrom) : undefined,
+    f.dateTo ? lte(journalEntriesTable.date, f.dateTo) : undefined,
+  ].filter((x) => x !== undefined);
+  return c.length ? and(...c) : undefined;
+};
 
 export const journalEntriesRepository = {
   /**
