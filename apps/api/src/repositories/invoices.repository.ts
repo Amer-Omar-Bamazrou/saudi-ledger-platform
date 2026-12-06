@@ -9,7 +9,8 @@ import {
 } from "@workspace/db";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { businessToday, searchPattern } from "@workspace/shared";
-import { invoiceNotReversed, invoiceOverdueSql } from "./openingReversal";
+import { invoiceNotReversed } from "./openingReversal";
+import { invoiceOverdueSql } from "./invoiceOverdue";
 import { receivableInBooks } from "./receivableInBooks";
 import { searchMatches } from "./search";
 
@@ -91,7 +92,7 @@ const issuedAsLoaded = (loaded: InvoiceRow) =>
  * a fully-paid one is not outstanding.
  */
 // AP-2: an advance tax invoice (386) is never receivable — never overdue, never outstanding.
-// 19C B1: the rule now lives in `openingReversal.ts` (`invoiceOverdueSql`), read here and by every customer's position.
+// 19C B1: the rule now lives in `invoiceOverdue.ts` (`invoiceOverdueSql`), read here and by every customer's position.
 const OVERDUE = invoiceOverdueSql("invoices");
 
 /** One predicate for the rows AND the totals — so they cannot describe different sets. */
