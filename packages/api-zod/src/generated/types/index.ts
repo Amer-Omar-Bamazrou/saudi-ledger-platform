@@ -543,6 +543,7 @@ export * from './listBills200';
 export * from './listBills200Totals';
 export * from './listBillsHeldForVatEvidenceParams';
 export * from './listBillsParams';
+export * from './listBillsStatus';
 export * from './listBudgetsParams';
 export * from './listBudgetsScenario';
 export * from './listControlFlagsParams';

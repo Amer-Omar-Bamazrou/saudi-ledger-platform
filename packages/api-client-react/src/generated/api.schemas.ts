@@ -15989,8 +15989,24 @@ export type ListVendorPicker200 = {
 };
 
 export type ListBillsParams = {
-status?: string;
+/**
+ * A stored status (draft, submitted, received, approved — a migrated opening bill — and paid), or `overdue`, derived from the dates.
+ */
+status?: ListBillsStatus;
+/**
+ * @minimum 1
+ */
 vendor_id?: number;
+/**
+ * Inclusive lower bound on the bill date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the bill date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
 /**
  * @minimum 1
  * @maximum 200
@@ -16001,6 +16017,18 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListBillsStatus = typeof ListBillsStatus[keyof typeof ListBillsStatus];
+
+
+export const ListBillsStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  received: 'received',
+  approved: 'approved',
+  paid: 'paid',
+  overdue: 'overdue',
+} as const;
 
 export type ListBills200Totals = {
   outstanding: number;

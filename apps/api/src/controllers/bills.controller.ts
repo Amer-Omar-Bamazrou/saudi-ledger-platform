@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
-import { AttachBillEvidenceBody, ConfirmBillVatFiguresBody, CreateBillBody, PayBillBody, PostBillBody, PreviewBillVatEvidenceBody, UpdateBillBody } from "@workspace/api-zod";
+import { AttachBillEvidenceBody, ConfirmBillVatFiguresBody, CreateBillBody, ListBillsQueryParams, PayBillBody, PostBillBody, PreviewBillVatEvidenceBody, UpdateBillBody } from "@workspace/api-zod";
+import { parseListQuery } from "../lib/listQuery";
 import { billsService } from "../services/bills.service";
 import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
@@ -18,17 +19,26 @@ function clampPage(raw: string | undefined): number {
 }
 
 export const billsController = {
+  /**
+   * 🔴 19C B1: the query is parsed with the GENERATED schema (`parseListQuery`), so every bound the spec declares is
+   * the one enforced — the status enum, a supplier id of at least 1, the date pattern, a page of 1–200 — plus whole
+   * numbers and real days. Anything else is a 400 in both languages, never a silent "no filter".
+   */
   async list(req: Request, res: Response) {
-    const { status, vendor_id, limit, offset } = req.query as Record<string, string>;
+    const q = parseListQuery(ListBillsQueryParams, req.query, {
+      list: "bill list", listAr: "قائمة فواتير الموردين", integers: ["vendor_id", "limit", "offset"], dates: ["date_from", "date_to"],
+    });
     // See the note in invoices.controller — overdue is derived, not stored.
-    const overdue = status === "overdue";
+    const overdue = q.status === "overdue";
     res.json(
       await billsService.list({
-        status: overdue ? undefined : status || undefined,
+        status: overdue ? undefined : q.status,
         overdue: overdue || undefined,
-        vendorId: vendor_id ? Number(vendor_id) : undefined,
-        limit: clampPage(limit),
-        offset: Math.max(0, Number(offset) || 0),
+        vendorId: q.vendor_id,
+        dateFrom: q.date_from,
+        dateTo: q.date_to,
+        limit: q.limit,
+        offset: q.offset,
       }),
     );
   },

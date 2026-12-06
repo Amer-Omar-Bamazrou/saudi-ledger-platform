@@ -19290,6 +19290,11 @@ export const getListBillsUrl = (params?: ListBillsParams,) => {
  * Offset pagination; `totals` are computed over every matching row, never
  * over the page. `status=overdue` is DERIVED (unpaid and past due), not a
  * stored status.
+ *
+ * 19C B1: the date range is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same bills (with `status=draft` it answers "drafts dated in the month"). Every bound below is
+ * enforced (400): an unknown status, a supplier id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated
+ * parameter, or a page outside 1–200.
  * @summary A PAGE of bills, with totals for the whole filtered set
  */
 export const listBills = async (params?: ListBillsParams, options?: RequestInit): Promise<ListBills200> => {
