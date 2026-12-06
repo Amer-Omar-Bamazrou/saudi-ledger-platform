@@ -149,6 +149,10 @@ test.describe.serial("19B exit — English pages read words; the sidebar's label
     const { page, close } = await pageAs(browser, "en", "/cash-flow");
     for (const [path, long] of [["/cash-flow", "Cash Flow Statement (Direct)"], ["/coming-soon/cost-centers", "Cost Centres & Projects"], ["/coming-soon/recurring-journal-entries", "Recurring Journal Entries"]] as const) {
       await page.goto(path, { waitUntil: "networkidle" });
+      // 🔴 the read below is one-shot, and networkidle is not a render wait in this suite (A28: a list read empty after
+      // it, run 42891817721). The signed-in sidebar is drawn after /api/auth/me, and the page then opens the group that
+      // holds the long label: wait for that label to be drawn before reading every label once.
+      await expect(page.locator("aside a span").filter({ hasText: long }).first(), `${path}: the long label is drawn`).toBeVisible();
       const labels = await page.locator("aside a span").evaluateAll((spans) =>
         spans.filter((s) => (s.textContent ?? "").trim().length > 0 && s.clientWidth > 0).map((s) => ({ text: (s.textContent ?? "").trim(), cut: s.scrollWidth > s.clientWidth + 1 })));
       expect(labels.map((l) => l.text), `${path}: the long label is in the sidebar`).toContain(long);
