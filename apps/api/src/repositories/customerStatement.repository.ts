@@ -26,6 +26,7 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { invoiceNotReversedSql, paymentNotReversedSql } from "./openingReversal";
+import { invoiceOverdueSql } from "./invoiceOverdue";
 
 /** Drafts and submitted documents are not in the books (mirrors `INVOICE_NOT_IN_BOOKS`); a reversed opening item is history (Policy C, openingReversal.ts). */
 const IN_BOOKS = sql`i.status NOT IN ('draft','submitted') AND ${invoiceNotReversedSql("i")}`;
@@ -51,7 +52,74 @@ export type CustomerPositionRow = {
   receivable: number;
   creditBalance: number;
   depositBalance: number;
+  /** 19C B1 (#22): the part of `receivable` past due, by the invoice list's own rule (`invoiceOverdueSql`). */
+  overdue: number;
 };
+
+/**
+ * 🔴 THE PER-CUSTOMER POSITION, AS SQL — one row per customer that has any document, receipt or refund: the three
+ * components, their inputs and `overdue`. ONE definition: `positions()` reads it, and the customer list (19C B1) sorts
+ * and filters by it, as an uncorrelated subquery that the rows, the count and the totals all read. Its columns stay
+ * numeric here; `positions()` turns them into numbers.
+ */
+export function customerPositionsSql(): SQL {
+  return sql`
+      WITH docs AS (
+        SELECT i.customer_id,
+               sum(CASE WHEN i.document_type = 'credit_note' THEN -1 ELSE 1 END * i.total::numeric) AS total_billed,
+               sum(CASE WHEN i.document_type = 'credit_note' THEN 0 ELSE coalesce(i.paid_amount::numeric, 0) END) AS total_paid,
+               count(*) AS invoice_count,
+               sum(CASE WHEN i.document_type = 'credit_note' THEN 0
+                        ELSE i.total::numeric - coalesce(i.paid_amount::numeric, 0) - coalesce(i.credited_amount::numeric, 0) - coalesce(i.written_off_amount::numeric, 0) END) AS receivable,
+               sum(CASE WHEN i.document_type = 'credit_note' THEN i.total::numeric ELSE 0 END) AS notes_issued,
+               sum(CASE WHEN ${invoiceOverdueSql("i")}
+                        THEN i.total::numeric - coalesce(i.paid_amount::numeric, 0) - coalesce(i.credited_amount::numeric, 0) - coalesce(i.written_off_amount::numeric, 0)
+                        ELSE 0 END) AS overdue
+          FROM invoices i
+         WHERE ${IN_BOOKS} AND ${RECEIVABLE_DOC} AND ${scopedCo("i")} AND i.customer_id IS NOT NULL
+         GROUP BY i.customer_id),
+      note_apps AS (
+        SELECT n.customer_id, sum(a.amount::numeric) AS applied
+          FROM payment_allocations a
+          JOIN invoices n ON n.id = a.credit_note_id
+          LEFT JOIN payment_allocation_reversals r ON r.allocation_id = a.id
+         WHERE a.credit_note_id IS NOT NULL AND r.id IS NULL AND ${scopedCo("n")}
+         GROUP BY n.customer_id),
+      receipts AS (
+        SELECT p.customer_id, sum(p.amount::numeric) AS received
+          FROM payments p
+         WHERE p.direction = 'in' AND p.customer_id IS NOT NULL AND ${RECEIPT_LIVE} AND ${scopedCo("p")}
+         GROUP BY p.customer_id),
+      receipt_allocs AS (
+        SELECT p.customer_id, sum(a.amount::numeric) AS allocated
+          FROM payment_allocations a
+          JOIN payments p ON p.id = a.payment_id
+          LEFT JOIN payment_allocation_reversals r ON r.allocation_id = a.id
+         WHERE a.payment_id IS NOT NULL AND r.id IS NULL AND p.direction = 'in' AND ${scopedCo("p")}
+         GROUP BY p.customer_id),
+      refunds AS (
+        SELECT f.customer_id,
+               sum(CASE WHEN f.origin = 'deposit' THEN f.amount::numeric ELSE 0 END) AS deposit_refunded,
+               sum(CASE WHEN f.origin = 'credit_note' THEN f.amount::numeric ELSE 0 END) AS credit_refunded
+          FROM customer_refunds f
+         WHERE ${scopedCo("f")}
+         GROUP BY f.customer_id)
+      SELECT customers.id AS customer_id,
+             coalesce(d.total_billed, 0) AS total_billed,
+             coalesce(d.total_paid, 0) AS total_paid,
+             coalesce(d.invoice_count, 0)::int AS invoice_count,
+             coalesce(d.receivable, 0) AS receivable,
+             (coalesce(d.notes_issued, 0) - coalesce(na.applied, 0) - coalesce(rf.credit_refunded, 0)) AS credit_balance,
+             (coalesce(rc.received, 0) - coalesce(ra.allocated, 0) - coalesce(rf.deposit_refunded, 0)) AS deposit_balance,
+             coalesce(d.overdue, 0) AS overdue
+        FROM customers
+        LEFT JOIN docs d ON d.customer_id = customers.id
+        LEFT JOIN note_apps na ON na.customer_id = customers.id
+        LEFT JOIN receipts rc ON rc.customer_id = customers.id
+        LEFT JOIN receipt_allocs ra ON ra.customer_id = customers.id
+        LEFT JOIN refunds rf ON rf.customer_id = customers.id
+       WHERE (d.customer_id IS NOT NULL OR rc.customer_id IS NOT NULL OR rf.customer_id IS NOT NULL)`;
+}
 
 export type StatementEventKind = "invoice" | "debit_note" | "credit_note" | "advance_invoice" | "advance_credit_note" | "bad_debt_write_off" | "recovery_invoice" | "receipt" | "allocation" | "credit_application" | "unallocation" | "refund";
 
@@ -116,66 +184,22 @@ export const customerStatementRepository = {
    * document, receipt or refund (one grouped query, never N+1). `restrictTo`
    * narrows the customer set (the list's filter) without changing the
    * arithmetic; it is a drizzle condition over `customersTable`, which is why
-   * the outer query names the table rather than aliasing it.
+   * the outer query names the table rather than aliasing it. The arithmetic is
+   * `customerPositionsSql()` (19C B1), read here and by the customer list.
    */
   async positions(opts: { customerId?: number; restrictTo?: SQL } = {}): Promise<CustomerPositionRow[]> {
     const custFilter = opts.customerId != null ? sql`AND customers.id = ${opts.customerId}` : sql``;
     const restrict = opts.restrictTo ? sql`AND (${opts.restrictTo})` : sql``;
     const rows = await db.execute<{
       customer_id: number; total_billed: string; total_paid: string; invoice_count: number;
-      receivable: string; credit_balance: string; deposit_balance: string;
+      receivable: string; credit_balance: string; deposit_balance: string; overdue: string;
     }>(sql`
-      WITH docs AS (
-        SELECT i.customer_id,
-               sum(CASE WHEN i.document_type = 'credit_note' THEN -1 ELSE 1 END * i.total::numeric) AS total_billed,
-               sum(CASE WHEN i.document_type = 'credit_note' THEN 0 ELSE coalesce(i.paid_amount::numeric, 0) END) AS total_paid,
-               count(*) AS invoice_count,
-               sum(CASE WHEN i.document_type = 'credit_note' THEN 0
-                        ELSE i.total::numeric - coalesce(i.paid_amount::numeric, 0) - coalesce(i.credited_amount::numeric, 0) - coalesce(i.written_off_amount::numeric, 0) END) AS receivable,
-               sum(CASE WHEN i.document_type = 'credit_note' THEN i.total::numeric ELSE 0 END) AS notes_issued
-          FROM invoices i
-         WHERE ${IN_BOOKS} AND ${RECEIVABLE_DOC} AND ${scopedCo("i")} AND i.customer_id IS NOT NULL
-         GROUP BY i.customer_id),
-      note_apps AS (
-        SELECT n.customer_id, sum(a.amount::numeric) AS applied
-          FROM payment_allocations a
-          JOIN invoices n ON n.id = a.credit_note_id
-          LEFT JOIN payment_allocation_reversals r ON r.allocation_id = a.id
-         WHERE a.credit_note_id IS NOT NULL AND r.id IS NULL AND ${scopedCo("n")}
-         GROUP BY n.customer_id),
-      receipts AS (
-        SELECT p.customer_id, sum(p.amount::numeric) AS received
-          FROM payments p
-         WHERE p.direction = 'in' AND p.customer_id IS NOT NULL AND ${RECEIPT_LIVE} AND ${scopedCo("p")}
-         GROUP BY p.customer_id),
-      receipt_allocs AS (
-        SELECT p.customer_id, sum(a.amount::numeric) AS allocated
-          FROM payment_allocations a
-          JOIN payments p ON p.id = a.payment_id
-          LEFT JOIN payment_allocation_reversals r ON r.allocation_id = a.id
-         WHERE a.payment_id IS NOT NULL AND r.id IS NULL AND p.direction = 'in' AND ${scopedCo("p")}
-         GROUP BY p.customer_id),
-      refunds AS (
-        SELECT f.customer_id,
-               sum(CASE WHEN f.origin = 'deposit' THEN f.amount::numeric ELSE 0 END) AS deposit_refunded,
-               sum(CASE WHEN f.origin = 'credit_note' THEN f.amount::numeric ELSE 0 END) AS credit_refunded
-          FROM customer_refunds f
-         WHERE ${scopedCo("f")}
-         GROUP BY f.customer_id)
-      SELECT customers.id AS customer_id,
-             coalesce(d.total_billed, 0)::text AS total_billed,
-             coalesce(d.total_paid, 0)::text AS total_paid,
-             coalesce(d.invoice_count, 0)::int AS invoice_count,
-             coalesce(d.receivable, 0)::text AS receivable,
-             (coalesce(d.notes_issued, 0) - coalesce(na.applied, 0) - coalesce(rf.credit_refunded, 0))::text AS credit_balance,
-             (coalesce(rc.received, 0) - coalesce(ra.allocated, 0) - coalesce(rf.deposit_refunded, 0))::text AS deposit_balance
-        FROM customers
-        LEFT JOIN docs d ON d.customer_id = customers.id
-        LEFT JOIN note_apps na ON na.customer_id = customers.id
-        LEFT JOIN receipts rc ON rc.customer_id = customers.id
-        LEFT JOIN receipt_allocs ra ON ra.customer_id = customers.id
-        LEFT JOIN refunds rf ON rf.customer_id = customers.id
-       WHERE (d.customer_id IS NOT NULL OR rc.customer_id IS NOT NULL OR rf.customer_id IS NOT NULL) ${custFilter} ${restrict}
+      SELECT pos.customer_id, pos.total_billed::text AS total_billed, pos.total_paid::text AS total_paid,
+             pos.invoice_count, pos.receivable::text AS receivable, pos.credit_balance::text AS credit_balance,
+             pos.deposit_balance::text AS deposit_balance, pos.overdue::text AS overdue
+        FROM (${customerPositionsSql()}) pos
+        JOIN customers ON customers.id = pos.customer_id
+       WHERE true ${custFilter} ${restrict}
        ORDER BY customers.id`);
     return rows.rows.map((r) => ({
       customerId: r.customer_id,
@@ -185,6 +209,7 @@ export const customerStatementRepository = {
       receivable: Number(r.receivable),
       creditBalance: Number(r.credit_balance),
       depositBalance: Number(r.deposit_balance),
+      overdue: Number(r.overdue),
     }));
   },
 

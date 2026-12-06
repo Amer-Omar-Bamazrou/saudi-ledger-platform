@@ -17896,6 +17896,11 @@ export const getListCustomersUrl = (params?: ListCustomersParams,) => {
 }
 
 /**
+ * 19C B1 (#22/#24): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same customers; the rows are sorted in SQL before the page is cut, ties by name then id. Each row
+ * carries `overdue`, the part of its receivable past due. Every bound below is enforced (400): a search over 200
+ * characters, an unknown sort or direction, a boolean other than `true`/`false`, a repeated parameter, or a page
+ * outside 1–200.
  * @summary A PAGE of customers, each with its receivable balance, plus set-wide totals
  */
 export const listCustomers = async (params?: ListCustomersParams, options?: RequestInit): Promise<ListCustomers200> => {

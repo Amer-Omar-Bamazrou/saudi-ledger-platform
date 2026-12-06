@@ -9813,8 +9813,16 @@ export const RejectBillResponse = zod.void()
 
 
 /**
+ * 19C B1 (#22/#24): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same customers; the rows are sorted in SQL before the page is cut, ties by name then id. Each row
+ * carries `overdue`, the part of its receivable past due. Every bound below is enforced (400): a search over 200
+ * characters, an unknown sort or direction, a boolean other than `true`/`false`, a repeated parameter, or a page
+ * outside 1–200.
  * @summary A PAGE of customers, each with its receivable balance, plus set-wide totals
  */
+export const listCustomersQuerySearchMax = 200;
+
+export const listCustomersQuerySortDefault = `name`;
 export const listCustomersQueryLimitDefault = 50;
 export const listCustomersQueryLimitMax = 200;
 
@@ -9824,8 +9832,13 @@ export const listCustomersQueryOffsetMin = 0;
 
 
 export const ListCustomersQueryParams = zod.object({
-  "search": zod.coerce.string().optional(),
+  "search": zod.coerce.string().max(listCustomersQuerySearchMax).optional().describe('The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.'),
   "is_active": zod.coerce.boolean().optional(),
+  "overdue": zod.coerce.boolean().optional().describe('true — only customers with an amount past due; false — only those without.'),
+  "has_credit": zod.coerce.boolean().optional().describe('true — only customers holding a credit (an unapplied credit-note balance); false — only those without.'),
+  "has_deposit": zod.coerce.boolean().optional().describe('true — only customers holding a deposit (receipts not yet allocated); false — only those without.'),
+  "sort": zod.enum(['name', 'receivable', 'overdue', 'credit', 'deposit']).default(listCustomersQuerySortDefault).describe('The customer\'s name, or a figure of its position (receivable, overdue, credit, deposit).'),
+  "dir": zod.enum(['asc', 'desc']).optional().describe('Omitted — ascending for the name, descending (the largest first) for a figure.'),
   "limit": zod.coerce.number().min(1).max(listCustomersQueryLimitMax).default(listCustomersQueryLimitDefault),
   "offset": zod.coerce.number().min(listCustomersQueryOffsetMin).default(listCustomersQueryOffsetDefault)
 })
@@ -9836,11 +9849,15 @@ export const listCustomersResponseItemsItemThreeCreditBalanceMin = 0;
 
 export const listCustomersResponseItemsItemThreeDepositBalanceMin = 0;
 
+export const listCustomersResponseItemsItemFourOverdueMin = 0;
+
 export const listCustomersResponseTotalsTwoReceivableMin = 0;
 
 export const listCustomersResponseTotalsTwoCreditBalanceMin = 0;
 
 export const listCustomersResponseTotalsTwoDepositBalanceMin = 0;
+
+export const listCustomersResponseTotalsThreeOverdueMin = 0;
 
 
 
@@ -9878,7 +9895,9 @@ export const ListCustomersResponse = zod.object({
   "creditBalance": zod.number().min(listCustomersResponseItemsItemThreeCreditBalanceMin),
   "depositBalance": zod.number().min(listCustomersResponseItemsItemThreeDepositBalanceMin),
   "netPosition": zod.number()
-}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).describe('`balance` IS `netPosition` (see CustomerPosition).')),
+}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).and(zod.object({
+  "overdue": zod.number().min(listCustomersResponseItemsItemFourOverdueMin).describe('19C B1 (#22): the part of `receivable` that is past due — Σ over issued invoices and debit notes past their due date (their own date when they have none) of what each still owes, by the invoice list\'s own overdue rule. An amount, never a count. In `totals`, the sum over every matching customer.\n')
+})).describe('`balance` IS `netPosition` (see CustomerPosition).')),
   "page": zod.object({
   "limit": zod.number(),
   "offset": zod.number(),
@@ -9893,7 +9912,9 @@ export const ListCustomersResponse = zod.object({
   "creditBalance": zod.number().min(listCustomersResponseTotalsTwoCreditBalanceMin),
   "depositBalance": zod.number().min(listCustomersResponseTotalsTwoDepositBalanceMin),
   "netPosition": zod.number()
-}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).describe('`balance` IS `netPosition` — kept under its historical name for net-exposure readers; the components are beside it.')
+}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).and(zod.object({
+  "overdue": zod.number().min(listCustomersResponseTotalsThreeOverdueMin).describe('19C B1 (#22): the part of `receivable` that is past due — Σ over issued invoices and debit notes past their due date (their own date when they have none) of what each still owes, by the invoice list\'s own overdue rule. An amount, never a count. In `totals`, the sum over every matching customer.\n')
+})).describe('`balance` IS `netPosition` — kept under its historical name for net-exposure readers; the components are beside it.')
 })
 
 
@@ -10015,6 +10036,8 @@ export const getCustomerResponseOneThreeCreditBalanceMin = 0;
 
 export const getCustomerResponseOneThreeDepositBalanceMin = 0;
 
+export const getCustomerResponseOneFourOverdueMin = 0;
+
 
 
 export const GetCustomerResponse = zod.object({
@@ -10050,7 +10073,9 @@ export const GetCustomerResponse = zod.object({
   "creditBalance": zod.number().min(getCustomerResponseOneThreeCreditBalanceMin),
   "depositBalance": zod.number().min(getCustomerResponseOneThreeDepositBalanceMin),
   "netPosition": zod.number()
-}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).describe('`balance` IS `netPosition` (see CustomerPosition).').and(zod.object({
+}).describe('Phase E — a customer\'s position as three NON-NEGATIVE components, each from its own subledger and GL account, and a derived net. `receivable` (Accounts Receivable) is Σ over issued invoices\/debit notes of total − paid − credited; `creditBalance` (Customer Credits) is Σ issued credit notes − active applications − credit-note refunds; `depositBalance` (Customer Deposits) is Σ receipts − active allocations − deposit refunds. `netPosition` = receivable − creditBalance − depositBalance (positive: the customer owes us; negative: we owe the customer). A liability is never expressed as a negative receivable.')).and(zod.object({
+  "overdue": zod.number().min(getCustomerResponseOneFourOverdueMin).describe('19C B1 (#22): the part of `receivable` that is past due — Σ over issued invoices and debit notes past their due date (their own date when they have none) of what each still owes, by the invoice list\'s own overdue rule. An amount, never a count. In `totals`, the sum over every matching customer.\n')
+})).describe('`balance` IS `netPosition` (see CustomerPosition).').and(zod.object({
   "invoiceCount": zod.number().describe('ISSUED invoices only — drafts and submitted documents do not count.')
 }))
 

@@ -4,27 +4,63 @@
  * is added here (that is the established M4 enforcement mechanism).
  */
 import { db, customersTable } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, not, sql, type SQL } from "drizzle-orm";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import { round2 } from "../lib/money";
 import { searchMatches } from "./search";
-import { customerStatementRepository, type CustomerPositionRow } from "./customerStatement.repository";
+import { customerStatementRepository, customerPositionsSql, type CustomerPositionRow } from "./customerStatement.repository";
+
+/** 19C B1 (#24): what the list may be sorted by — each a column of the customer or of its position. */
+export const CUSTOMER_SORTS = ["name", "receivable", "overdue", "credit", "deposit"] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
 
 export interface CustomerListFilter {
   search?: string;
   isActive?: boolean;
+  /** 19C B1 (#24): true — only customers with an amount past due; false — only those without. */
+  overdue?: boolean;
+  /** 19C B1 (#24): true — only customers holding a credit (a credit-note balance); false — only those without. */
+  hasCredit?: boolean;
+  /** 19C B1 (#24): true — only customers holding a deposit (unallocated receipts); false — only those without. */
+  hasDeposit?: boolean;
+  sort?: CustomerSort;
+  /** Omitted: ascending for the name, descending (the largest first) for an amount. */
+  dir?: "asc" | "desc";
   limit?: number;
   offset?: number;
 }
 
-/** One predicate for the rows AND the count — so they cannot describe different sets. */
+/**
+ * 19C B1: a condition on the customer's POSITION, as an uncorrelated `IN` over `customerPositionsSql()` — so the
+ * rows, the count and the totals (`positions({ restrictTo })`) read the same set without each needing the join.
+ */
+const positionIs = (predicate: SQL) =>
+  sql`${customersTable.id} IN (SELECT p.customer_id FROM (${customerPositionsSql()}) p WHERE ${predicate})`;
+const positionFilter = (wanted: boolean | undefined, predicate: SQL) =>
+  wanted === undefined ? undefined : wanted ? positionIs(predicate) : not(positionIs(predicate));
+
+/** One predicate for the rows, the count AND the totals — so they cannot describe different sets. */
 function customerListConditions(filter: CustomerListFilter) {
   const conditions = [];
   const match = searchMatches(filter.search, customersTable.name, customersTable.nameAr);
   if (match) conditions.push(match);
   if (filter.isActive !== undefined) conditions.push(eq(customersTable.isActive, filter.isActive));
+  for (const c of [
+    positionFilter(filter.overdue, sql`p.overdue > 0`),
+    positionFilter(filter.hasCredit, sql`p.credit_balance > 0`),
+    positionFilter(filter.hasDeposit, sql`p.deposit_balance > 0`),
+  ]) if (c) conditions.push(c);
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
+
+/** The SQL each sort key orders by (a fixed map: no user text ever reaches ORDER BY). */
+const SORT_BY: Record<CustomerSort, SQL> = {
+  name: sql`customers.name`,
+  receivable: sql`coalesce(pos.receivable, 0)`,
+  overdue: sql`coalesce(pos.overdue, 0)`,
+  credit: sql`coalesce(pos.credit_balance, 0)`,
+  deposit: sql`coalesce(pos.deposit_balance, 0)`,
+};
 
 // Drafts and submitted invoices are NOT in the books, so they are not in a
 // customer's balance either: `customerStatementRepository`'s IN_BOOKS mirrors
@@ -43,8 +79,9 @@ function sumPositions(rows: CustomerPositionRow[]) {
       receivable: acc.receivable + r.receivable,
       creditBalance: acc.creditBalance + r.creditBalance,
       depositBalance: acc.depositBalance + r.depositBalance,
+      overdue: acc.overdue + r.overdue,
     }),
-    { totalBilled: 0, totalPaid: 0, receivable: 0, creditBalance: 0, depositBalance: 0 },
+    { totalBilled: 0, totalPaid: 0, receivable: 0, creditBalance: 0, depositBalance: 0, overdue: 0 },
   );
   const netPosition = round2(t.receivable - t.creditBalance - t.depositBalance);
   return {
@@ -55,18 +92,39 @@ function sumPositions(rows: CustomerPositionRow[]) {
     depositBalance: round2(t.depositBalance),
     netPosition,
     balance: netPosition,
+    overdue: round2(t.overdue),
   };
 }
 
 export const customersRepository = {
-  list(filter: CustomerListFilter) {
-    return db
-      .select()
-      .from(customersTable)
-      .where(customerListConditions(filter))
-      .orderBy(customersTable.name)
-      .limit(filter.limit ?? DEFAULT_PAGE)
-      .offset(filter.offset ?? 0);
+  /**
+   * A PAGE, sorted in SQL BEFORE the page is cut (19C B1): the ids are ordered by the chosen key over the whole filtered
+   * set — the customer's name, or a figure of its position (`customerPositionsSql()`, joined once) — then cut, then the
+   * rows are read in that order. Ties fall back to the name, then the id, so every page is stable.
+   */
+  async list(filter: CustomerListFilter) {
+    const key = filter.sort ?? "name";
+    const dir = sql.raw((filter.dir ?? (key === "name" ? "asc" : "desc")) === "asc" ? "ASC" : "DESC");
+    const where = customerListConditions(filter);
+    const { rows } = await db.execute<{ id: number }>(sql`
+      SELECT customers.id
+        FROM customers
+        LEFT JOIN (${customerPositionsSql()}) pos ON pos.customer_id = customers.id
+       ${where ? sql`WHERE ${where}` : sql``}
+       ORDER BY ${SORT_BY[key]} ${dir}, customers.name ASC, customers.id ASC
+       LIMIT ${filter.limit ?? DEFAULT_PAGE} OFFSET ${filter.offset ?? 0}`);
+    const ids = rows.map((r) => Number(r.id));
+    if (ids.length === 0) return [];
+    const found = await db.select().from(customersTable).where(inArray(customersTable.id, ids));
+    const byId = new Map(found.map((c) => [c.id, c]));
+    return ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  },
+
+  /** The positions of these customers only (the page's), with the derived net — the list's rows read this. */
+  async positionsFor(ids: number[]) {
+    if (ids.length === 0) return [];
+    const rows = await customerStatementRepository.positions({ restrictTo: inArray(customersTable.id, ids) as SQL });
+    return rows.map(withNet);
   },
 
   /** Rows matching the filter — not rows on this page. */

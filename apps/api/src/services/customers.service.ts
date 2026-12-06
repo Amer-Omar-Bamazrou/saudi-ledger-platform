@@ -34,7 +34,9 @@ function positionOf(bal: Awaited<ReturnType<typeof customersRepository.customerB
   const creditBalance = bal?.creditBalance ?? 0;
   const depositBalance = bal?.depositBalance ?? 0;
   const netPosition = bal?.netPosition ?? 0;
-  return { totalBilled: bal?.totalBilled ?? 0, totalPaid: bal?.totalPaid ?? 0, receivable, creditBalance, depositBalance, netPosition, balance: netPosition };
+  // 19C B1 (#22): the part of the receivable past due (an amount), by the invoice list's own rule
+  const overdue = bal?.overdue ?? 0;
+  return { totalBilled: bal?.totalBilled ?? 0, totalPaid: bal?.totalPaid ?? 0, receivable, creditBalance, depositBalance, netPosition, balance: netPosition, overdue };
 }
 type CustomerInsert = typeof customersTable.$inferInsert;
 
@@ -84,12 +86,13 @@ export const customersService = {
   },
 
   async list(filter: CustomerListFilter) {
-    const [rows, balances, total, totals] = await Promise.all([
+    const [rows, total, totals] = await Promise.all([
       customersRepository.list(filter),
-      customersRepository.customerBalances(),
       customersRepository.listCount(filter),
       customersRepository.listTotals(filter),
     ]);
+    // the page's positions only (19C B1: the list used to read every customer's position to show one page)
+    const balances = await customersRepository.positionsFor(rows.map((c) => c.id));
     const byCustomer = new Map(balances.map((b) => [b.customerId, b]));
     const items = rows.map((c) => ({ ...toView(c), ...positionOf(byCustomer.get(c.id)) }));
     return {

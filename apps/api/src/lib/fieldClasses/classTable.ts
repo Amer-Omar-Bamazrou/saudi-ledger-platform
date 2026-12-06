@@ -281,6 +281,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   CustomerLedgerReport: { standard: "totalBalance totalReceivable totalCreditBalance totalDepositBalance totalNetPosition" },
   CustomerPayment: { standard: "id liabilityAccountCode direction customerId bankAccountId amount paidAt method reference source idempotencyKey journalEntryId sourceTransactionId allocatedAmount refundedAmount unappliedAmount advanceInvoicedAmount advanceAdjustedAmount advanceOpenAmount uninvoicedAmount createdAt" },
   CustomerPosition: { standard: "receivable creditBalance depositBalance netPosition" },
+  CustomerOverdue: { standard: "overdue" },
   CustomerRefund: { standard: "id customerId bankAccountId origin paymentId creditNoteId amount refundedAt reason reference journalEntryId idempotencyKey createdAt" },
   CustomerStatement: { standard: "customerId customerName customerNameAr reconciled eventCount" },
   "CustomerStatement.period": { standard: "from to" },
