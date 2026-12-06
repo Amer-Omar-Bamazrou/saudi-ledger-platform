@@ -31,7 +31,7 @@ import {
   useListFiscalYears,
   type ZakatAccountClassification, type ZakatClass,
 } from "@workspace/api-client-react";
-import { businessToday } from "@workspace/shared";
+import { businessToday, normaliseSearchText } from "@workspace/shared";
 import { fmtDate, fmtNum } from "@/lib/api";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -81,9 +81,16 @@ export default function ZakatClassification() {
   const q = { asOf };
   const list = useListZakatClassifications(q, { query: { queryKey: getListZakatClassificationsQueryKey(q) } });
   const rows = list.data ?? [];
+  /**
+   * 🔴 19C D-E: the shared search rule (D-A, `@workspace/shared` search.ts) — the same fold as every list search on the
+   * server: أ/إ/آ → ا, ة → ه, ى → ي, diacritics and the tatweel removed, ٠–٩ → 0–9; then trimmed, so a term that folds
+   * to nothing filters nothing (as `searchPattern` returns null). Only the COMPARISON is folded: the rows keep their
+   * spelling and the box keeps what was typed. Latin case is folded as ILIKE does.
+   */
+  const needle = normaliseSearchText(term).trim().toLowerCase();
   const shown = useMemo(() => rows
     .filter((r) => (filter === "all" ? true : filter === "blocking" ? r.classification == null && carries(r) : r.classification == null))
-    .filter((r) => !term.trim() || `${r.name} ${r.nameAr ?? ""} ${r.systemCode ?? ""}`.toLowerCase().includes(term.trim().toLowerCase())), [rows, filter, term]);
+    .filter((r) => !needle || normaliseSearchText(`${r.name} ${r.nameAr ?? ""} ${r.systemCode ?? ""}`).toLowerCase().includes(needle)), [rows, filter, needle]);
   const unclassified = rows.filter((r) => r.classification == null).length;
   const blocking = rows.filter((r) => r.classification == null && carries(r)).length;
   const dateOptions = [...new Set([...yearEnds, today, asOf])].sort((a, b) => b.localeCompare(a));
@@ -133,7 +140,7 @@ export default function ZakatClassification() {
 
       <Card className="border-border"><CardContent className="pt-4">
         {list.isLoading ? <p className="text-sm text-muted-foreground">{t("Loading…", "جارٍ التحميل…")}</p>
-          : shown.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="zakat-class-empty">{term.trim() ? t("No account matches.", "لا يوجد حساب مطابق.") : filter === "unclassified" ? t("Every asset and liability account is classified.", "كل حسابات الأصول والالتزامات مصنفة.") : filter === "blocking" ? t(`No unclassified account carries an amount a computation for a year ending ${fmtDate(asOf)} reads — nothing here blocks it.`, `لا يوجد حساب غير مصنف يحمل مبلغًا يقرؤه احتساب سنة تنتهي في ${fmtDate(asOf)} — لا شيء هنا يوقفه.`) : t("No account matches.", "لا يوجد حساب مطابق.")}</p>
+          : shown.length === 0 ? <p className="text-sm text-muted-foreground" data-testid="zakat-class-empty">{needle ? t("No account matches.", "لا يوجد حساب مطابق.") : filter === "unclassified" ? t("Every asset and liability account is classified.", "كل حسابات الأصول والالتزامات مصنفة.") : filter === "blocking" ? t(`No unclassified account carries an amount a computation for a year ending ${fmtDate(asOf)} reads — nothing here blocks it.`, `لا يوجد حساب غير مصنف يحمل مبلغًا يقرؤه احتساب سنة تنتهي في ${fmtDate(asOf)} — لا شيء هنا يوقفه.`) : t("No account matches.", "لا يوجد حساب مطابق.")}</p>
           : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm" data-testid="zakat-class-table">

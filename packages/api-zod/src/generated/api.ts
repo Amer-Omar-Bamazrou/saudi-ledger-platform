@@ -10704,8 +10704,16 @@ export const DeleteVendorResponse = zod.void()
  * Offset pagination; `totals` are computed over every matching row, never
  * over the page. `status=overdue` is DERIVED (unpaid and past due), not a
  * stored status.
+ *
+ * 19C B1: the date range is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same bills (with `status=draft` it answers "drafts dated in the month"). Every bound below is
+ * enforced (400): an unknown status, a supplier id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated
+ * parameter, or a page outside 1–200.
  * @summary A PAGE of bills, with totals for the whole filtered set
  */
+
+export const listBillsQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listBillsQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listBillsQueryLimitDefault = 50;
 export const listBillsQueryLimitMax = 200;
 
@@ -10715,8 +10723,10 @@ export const listBillsQueryOffsetMin = 0;
 
 
 export const ListBillsQueryParams = zod.object({
-  "status": zod.coerce.string().optional(),
-  "vendor_id": zod.coerce.number().optional(),
+  "status": zod.enum(['draft', 'submitted', 'received', 'approved', 'paid', 'overdue']).optional().describe('A stored status (draft, submitted, received, approved — a migrated opening bill — and paid), or `overdue`, derived from the dates.\n'),
+  "vendor_id": zod.coerce.number().min(1).optional(),
+  "date_from": zod.coerce.string().regex(listBillsQueryDateFromRegExp).optional().describe('Inclusive lower bound on the bill date, a real day `YYYY-MM-DD`.'),
+  "date_to": zod.coerce.string().regex(listBillsQueryDateToRegExp).optional().describe('Inclusive upper bound on the bill date, a real day `YYYY-MM-DD`.'),
   "limit": zod.coerce.number().min(1).max(listBillsQueryLimitMax).default(listBillsQueryLimitDefault),
   "offset": zod.coerce.number().min(listBillsQueryOffsetMin).default(listBillsQueryOffsetDefault)
 })

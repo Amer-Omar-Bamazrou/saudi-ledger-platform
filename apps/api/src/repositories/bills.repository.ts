@@ -1,6 +1,6 @@
 /** Bills repository — tenant-scoped via RLS. */
 import { db, billsTable, billItemsTable, vendorsTable, billPaymentsTable, bankAccountsTable } from "@workspace/db";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { billNotReversed } from "./openingReversal";
 import { billIsPayableSql, billOutstandingSql, billOverdueSql } from "./billPosition";
 import { capturedDocumentsRepository } from "./capturedDocuments.repository";
@@ -47,6 +47,9 @@ export interface BillListFilter {
   vendorId?: number;
   /** Derived, not stored — see `OVERDUE`. `status` is ignored when this is set. */
   overdue?: boolean;
+  /** 19C B1: an inclusive range on the bill date, real `YYYY-MM-DD` days (the controller refuses anything else). */
+  dateFrom?: string;
+  dateTo?: string;
   limit?: number;
   offset?: number;
 }
@@ -76,6 +79,9 @@ function billListConditions(filter: BillListFilter) {
   if (filter.overdue) conditions.push(OVERDUE);
   else if (filter.status) conditions.push(eq(billsTable.status, filter.status));
   if (filter.vendorId) conditions.push(eq(billsTable.vendorId, filter.vendorId));
+  // 19C B1: the bill's own date column (`YYYY-MM-DD` text, so the comparison is a date comparison); no join needed
+  if (filter.dateFrom) conditions.push(gte(billsTable.date, filter.dateFrom));
+  if (filter.dateTo) conditions.push(lte(billsTable.date, filter.dateTo));
   return and(...(conditions as Parameters<typeof and>));
 }
 
