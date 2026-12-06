@@ -10289,8 +10289,17 @@ export const GetCustomerStatementResponse = zod.object({
 
 
 /**
+ * 19C B1 (#52/#53): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same suppliers (the totals select the suppliers once, then sum their positions). The rows are sorted
+ * in SQL before the page is cut, ties by name then id. Each row carries what is overdue, how old the oldest overdue
+ * bill is, the next due date and the amount left to bill on open purchase orders. Every bound below is enforced
+ * (400): a search over 200 characters, an unknown residency, sort or direction, a boolean other than
+ * `true`/`false`, a repeated parameter, or a page outside 1–200.
  * @summary A PAGE of vendors, each with its payable balance, plus set-wide totals
  */
+export const listVendorsQuerySearchMax = 200;
+
+export const listVendorsQuerySortDefault = `name`;
 export const listVendorsQueryLimitDefault = 50;
 export const listVendorsQueryLimitMax = 200;
 
@@ -10300,11 +10309,21 @@ export const listVendorsQueryOffsetMin = 0;
 
 
 export const ListVendorsQueryParams = zod.object({
-  "search": zod.coerce.string().optional(),
+  "search": zod.coerce.string().max(listVendorsQuerySearchMax).optional().describe('The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.'),
   "is_active": zod.coerce.boolean().optional(),
+  "residency": zod.enum(['resident', 'non_resident', 'unknown']).optional().describe('The supplier\'s declared residency for withholding tax; `unknown` lists the ones not yet declared.'),
+  "sort": zod.enum(['name', 'balance', 'overdue']).default(listVendorsQuerySortDefault).describe('The supplier\'s name, or a figure of its position — the balance (what we owe), or the overdue amount.'),
+  "dir": zod.enum(['asc', 'desc']).optional().describe('Omitted — ascending for the name, descending (the largest first) for a figure.'),
   "limit": zod.coerce.number().min(1).max(listVendorsQueryLimitMax).default(listVendorsQueryLimitDefault),
   "offset": zod.coerce.number().min(listVendorsQueryOffsetMin).default(listVendorsQueryOffsetDefault)
 })
+
+export const listVendorsResponseItemsItemThreeOverdueAmountMin = 0;
+
+
+export const listVendorsResponseItemsItemThreeOpenPoAmountMin = 0;
+
+
 
 export const ListVendorsResponse = zod.object({
   "items": zod.array(zod.object({
@@ -10336,7 +10355,12 @@ export const ListVendorsResponse = zod.object({
   "totalBilled": zod.number(),
   "totalPaid": zod.number(),
   "balance": zod.number()
-}).describe('Billed, paid and outstanding — over the whole filtered set for a list, or over one party for a detail.'))),
+}).describe('Billed, paid and outstanding — over the whole filtered set for a list, or over one party for a detail.')).and(zod.object({
+  "overdueAmount": zod.number().min(listVendorsResponseItemsItemThreeOverdueAmountMin).describe('19C B1 (#52) — Σ what the supplier\'s bills past their due date (their own date when they have none) still owe, by the bill list\'s own overdue rule. An amount.'),
+  "oldestOverdueDays": zod.number().min(1).nullable().describe('Days since the due date of the oldest overdue bill; null when none is overdue.'),
+  "nextDueDate": zod.coerce.date().nullable().describe('The nearest due date among open bills not yet due (today included); null when none.'),
+  "openPoAmount": zod.number().min(listVendorsResponseItemsItemThreeOpenPoAmountMin).describe('What is left to bill on the supplier\'s APPROVED, LIVE purchase orders: each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed. Not a liability — an order is not a bill.\n')
+}))),
   "page": zod.object({
   "limit": zod.number(),
   "offset": zod.number(),
@@ -10543,6 +10567,13 @@ export const GetVendorParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const getVendorResponseOneThreeOverdueAmountMin = 0;
+
+
+export const getVendorResponseOneThreeOpenPoAmountMin = 0;
+
+
+
 export const GetVendorResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -10573,6 +10604,11 @@ export const GetVendorResponse = zod.object({
   "totalPaid": zod.number(),
   "balance": zod.number()
 }).describe('Billed, paid and outstanding — over the whole filtered set for a list, or over one party for a detail.')).and(zod.object({
+  "overdueAmount": zod.number().min(getVendorResponseOneThreeOverdueAmountMin).describe('19C B1 (#52) — Σ what the supplier\'s bills past their due date (their own date when they have none) still owe, by the bill list\'s own overdue rule. An amount.'),
+  "oldestOverdueDays": zod.number().min(1).nullable().describe('Days since the due date of the oldest overdue bill; null when none is overdue.'),
+  "nextDueDate": zod.coerce.date().nullable().describe('The nearest due date among open bills not yet due (today included); null when none.'),
+  "openPoAmount": zod.number().min(getVendorResponseOneThreeOpenPoAmountMin).describe('What is left to bill on the supplier\'s APPROVED, LIVE purchase orders: each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed. Not a liability — an order is not a bill.\n')
+})).and(zod.object({
   "billCount": zod.number()
 }))
 

@@ -5,10 +5,29 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListVendorsDir } from './listVendorsDir';
+import type { ListVendorsResidency } from './listVendorsResidency';
+import type { ListVendorsSort } from './listVendorsSort';
 
 export type ListVendorsParams = {
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+ * @maxLength 200
+ */
 search?: string;
 is_active?: boolean;
+/**
+ * The supplier's declared residency for withholding tax; `unknown` lists the ones not yet declared.
+ */
+residency?: ListVendorsResidency;
+/**
+ * The supplier's name, or a figure of its position — the balance (what we owe), or the overdue amount.
+ */
+sort?: ListVendorsSort;
+/**
+ * Omitted — ascending for the name, descending (the largest first) for a figure.
+ */
+dir?: ListVendorsDir;
 /**
  * @minimum 1
  * @maximum 200

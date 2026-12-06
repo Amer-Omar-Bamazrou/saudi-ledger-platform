@@ -5185,9 +5185,31 @@ paths:
       operationId: listVendors
       tags: [vendors]
       summary: A PAGE of vendors, each with its payable balance, plus set-wide totals
+      description: |
+        19C B1 (#52/#53): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+        describe the same suppliers (the totals select the suppliers once, then sum their positions). The rows are sorted
+        in SQL before the page is cut, ties by name then id. Each row carries what is overdue, how old the oldest overdue
+        bill is, the next due date and the amount left to bill on open purchase orders. Every bound below is enforced
+        (400): a search over 200 characters, an unknown residency, sort or direction, a boolean other than
+        `true`/`false`, a repeated parameter, or a page outside 1–200.
       parameters:
-        - { in: query, name: search, schema: { type: string } }
+        - in: query
+          name: search
+          description: The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+          schema: { type: string, maxLength: 200 }
         - { in: query, name: is_active, schema: { type: boolean } }
+        - in: query
+          name: residency
+          description: The supplier's declared residency for withholding tax; `unknown` lists the ones not yet declared.
+          schema: { type: string, enum: [resident, non_resident, unknown] }
+        - in: query
+          name: sort
+          description: The supplier's name, or a figure of its position — the balance (what we owe), or the overdue amount.
+          schema: { type: string, enum: [name, balance, overdue], default: name }
+        - in: query
+          name: dir
+          description: Omitted — ascending for the name, descending (the largest first) for a figure.
+          schema: { type: string, enum: [asc, desc] }
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
@@ -15358,10 +15380,34 @@ components:
         foreignTaxId: { type: ["string", "null"], description: "The beneficiary's registration number abroad (Income Tax Law Art. 68(B)(3))." }
         createdAt: { type: string }
 
+    VendorPayables:
+      type: object
+      required: [overdueAmount, oldestOverdueDays, nextDueDate, openPoAmount]
+      properties:
+        overdueAmount:
+          type: number
+          minimum: 0
+          description: 19C B1 (#52) — Σ what the supplier's bills past their due date (their own date when they have none) still owe, by the bill list's own overdue rule. An amount.
+        oldestOverdueDays:
+          type: ["integer", "null"]
+          minimum: 1
+          description: Days since the due date of the oldest overdue bill; null when none is overdue.
+        nextDueDate:
+          type: ["string", "null"]
+          format: date
+          description: The nearest due date among open bills not yet due (today included); null when none.
+        openPoAmount:
+          type: number
+          minimum: 0
+          description: >
+            What is left to bill on the supplier's APPROVED, LIVE purchase orders: each line's total (VAT included, at the
+            order's price) × the share of its quantity not yet billed. Not a liability — an order is not a bill.
+
     VendorWithBalance:
       allOf:
         - { $ref: "#/components/schemas/Vendor" }
         - { $ref: "#/components/schemas/PartyTotals" }
+        - { $ref: "#/components/schemas/VendorPayables" }
 
     VendorDetail:
       allOf:

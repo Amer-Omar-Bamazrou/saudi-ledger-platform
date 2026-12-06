@@ -134,7 +134,27 @@ export const BILL_OPEN_BALANCE_TEXT = (alias: string) =>
          WHEN ${alias}.document_type = 'credit_note' THEN -${BILL_NOTE_UNAPPLIED_TEXT(alias)}
          ELSE 0::numeric END)`;
 
+/**
+ * 🔴 OVERDUE, ONE DEFINITION (moved here from bills.repository, 19C B1 #52) — a bill in the books, payable, past its due
+ * date (its own date when it has none), and still owing. Read by the bill list (`status=overdue` and its totals) and by
+ * every supplier's position (its overdue amount and oldest overdue bill), so the two cannot disagree. Same rule as the
+ * invoices', including the `COALESCE(due_date, date)` fallback, so AP ageing and these figures answer one question.
+ */
+export const BILL_OVERDUE_TEXT = (alias: string) =>
+  `(COALESCE(NULLIF(${alias}.due_date, ''), ${alias}.date)::date < CURRENT_DATE
+    AND ${alias}.status NOT IN ('draft','submitted','rejected','paid')
+    AND ${BILL_IS_PAYABLE_TEXT(alias)}
+    AND ${BILL_OUTSTANDING_TEXT(alias)} > 0)`;
+/** Its open complement — payable, still owing, due TODAY OR LATER: what a supplier's next due date reads (19C B1 #52). */
+export const BILL_OPEN_NOT_YET_DUE_TEXT = (alias: string) =>
+  `(COALESCE(NULLIF(${alias}.due_date, ''), ${alias}.date)::date >= CURRENT_DATE
+    AND ${alias}.status NOT IN ('draft','submitted','rejected','paid')
+    AND ${BILL_IS_PAYABLE_TEXT(alias)}
+    AND ${BILL_OUTSTANDING_TEXT(alias)} > 0)`;
+
 /** SQL forms, for a query that aliases `bills` as `alias` (a Drizzle query over `billsTable` passes "bills"). */
+export const billOverdueSql = (alias: string): SQL => sql.raw(BILL_OVERDUE_TEXT(alias));
+export const billOpenNotYetDueSql = (alias: string): SQL => sql.raw(BILL_OPEN_NOT_YET_DUE_TEXT(alias));
 export const billSignSql = (alias: string): SQL => sql.raw(BILL_SIGN_TEXT(alias));
 export const billNoteUnappliedSql = (alias: string): SQL => sql.raw(BILL_NOTE_UNAPPLIED_TEXT(alias));
 export const billOpenBalanceSql = (alias: string): SQL => sql.raw(BILL_OPEN_BALANCE_TEXT(alias));

@@ -1,9 +1,10 @@
 /** Vendors repository — all vendor/AP data access (tenant-scoped via RLS). */
-import { db, vendorsTable, billsTable } from "@workspace/db";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { db, vendorsTable } from "@workspace/db";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { searchMatches } from "./search";
 import { DEFAULT_PAGE } from "../lib/httpParams";
-import { billIsPayableSql, billLivePaidBySubledgerSql, billSignSql } from "./billPosition";
+import { billIsPayableSql, billLivePaidBySubledgerSql, billOpenNotYetDueSql, billOutstandingSql, billOverdueSql, billSignSql } from "./billPosition";
+import { billNotReversedSql } from "./openingReversal";
 
 /**
  * 🔴 PHASE 11 PART 2 — what a vendor was billed and paid, from `billPosition`.
@@ -20,15 +21,79 @@ import { billIsPayableSql, billLivePaidBySubledgerSql, billSignSql } from "./bil
  * already in totalBilled as the note's negative total, and counting the
  * application too would reduce the balance twice for one note.
  */
-const TOTAL_BILLED = sql<number>`COALESCE(SUM(${billSignSql("bills")} * ${billsTable.total}::numeric), 0)::float8`;
-const TOTAL_PAID = sql<number>`COALESCE(SUM(CASE WHEN ${billIsPayableSql("bills")}
-  THEN COALESCE(${billsTable.paidAmount}::numeric, 0) + ${billLivePaidBySubledgerSql("bills")} ELSE 0 END), 0)::float8`;
+/**
+ * 🔴 19C B1 (#52/#53): ONE per-supplier position, as SQL, read by the list (its sort and its rows' figures), its totals and
+ * the detail — it replaces `vendorBalances`, which the list matched in memory against every supplier's balance. (Why it
+ * exists at all: the Vendors page once showed "Total AP" 0.00 because the list returned the vendor row with no balance
+ * column — the customer defect on the payable half. The sign case — a credit note — comes from `billPosition`.)
+ * One row per supplier (zeros where it has nothing):
+ *   total_billed, total_paid, balance (= billed − paid), bill_count — as above, over bills in the books;
+ *   overdue_amount      — Σ what its bills past due still owe (`billOverdueSql`, the bill list's own rule);
+ *   oldest_overdue_days — days since the due date of the oldest of them (null when none is overdue);
+ *   next_due_date       — the nearest due date among its open bills not yet due (null when none);
+ *   open_po_amount      — Σ over its APPROVED, LIVE purchase orders of what is left to bill: each line's total (VAT
+ *                         included, at the order's price) × the share of its quantity not yet billed. The one definition
+ *                         of "left to bill" (batch 3's purchase-order list reads it too).
+ */
+export function vendorPositionsSql(): SQL {
+  return sql`
+    WITH b AS (
+      SELECT bl.vendor_id,
+             COALESCE(SUM(${billSignSql("bl")} * bl.total::numeric), 0) AS total_billed,
+             COALESCE(SUM(CASE WHEN ${billIsPayableSql("bl")}
+               THEN COALESCE(bl.paid_amount::numeric, 0) + ${billLivePaidBySubledgerSql("bl")} ELSE 0 END), 0) AS total_paid,
+             COUNT(*)::int AS bill_count,
+             COALESCE(SUM(CASE WHEN ${billOverdueSql("bl")} THEN ${billOutstandingSql("bl")} ELSE 0 END), 0) AS overdue_amount,
+             MIN(CASE WHEN ${billOverdueSql("bl")} THEN COALESCE(NULLIF(bl.due_date, ''), bl.date)::date END) AS oldest_overdue_due,
+             MIN(CASE WHEN ${billOpenNotYetDueSql("bl")} THEN COALESCE(NULLIF(bl.due_date, ''), bl.date)::date END) AS next_due_date
+        FROM bills bl
+       WHERE bl.status NOT IN ('draft', 'submitted') AND ${billNotReversedSql("bl")} AND bl.vendor_id IS NOT NULL
+       GROUP BY bl.vendor_id),
+    billed_qty AS (
+      SELECT ci.purchase_order_item_id, SUM(ci.quantity::numeric) AS qty
+        FROM purchase_order_conversion_items ci
+       GROUP BY ci.purchase_order_item_id),
+    po AS (
+      SELECT o.vendor_id,
+             COALESCE(SUM(round(i.total::numeric * GREATEST(i.quantity::numeric - COALESCE(q.qty, 0), 0) / NULLIF(i.quantity::numeric, 0), 2)), 0) AS open_po_amount
+        FROM purchase_orders o
+        JOIN purchase_order_items i ON i.purchase_order_id = o.id
+        LEFT JOIN billed_qty q ON q.purchase_order_item_id = i.id
+       WHERE o.status = 'approved' AND o.outcome IS NULL AND o.vendor_id IS NOT NULL
+       GROUP BY o.vendor_id)
+    SELECT vendors.id AS vendor_id,
+           COALESCE(b.total_billed, 0) AS total_billed,
+           COALESCE(b.total_paid, 0) AS total_paid,
+           COALESCE(b.total_billed, 0) - COALESCE(b.total_paid, 0) AS balance,
+           COALESCE(b.bill_count, 0) AS bill_count,
+           COALESCE(b.overdue_amount, 0) AS overdue_amount,
+           (CURRENT_DATE - b.oldest_overdue_due) AS oldest_overdue_days,
+           b.next_due_date::text AS next_due_date,
+           COALESCE(po.open_po_amount, 0) AS open_po_amount
+      FROM vendors
+      LEFT JOIN b ON b.vendor_id = vendors.id
+      LEFT JOIN po ON po.vendor_id = vendors.id`;
+}
+
+export type VendorPositionRow = {
+  vendorId: number; totalBilled: number; totalPaid: number; balance: number; billCount: number;
+  overdueAmount: number; oldestOverdueDays: number | null; nextDueDate: string | null; openPoAmount: number;
+};
+
+/** 19C B1 (#53): what the list may be sorted by. */
+export const VENDOR_SORTS = ["name", "balance", "overdue"] as const;
+export type VendorSort = (typeof VENDOR_SORTS)[number];
+/** The SQL each sort key orders by (a fixed map: no user text ever reaches ORDER BY). */
+const SORT_BY: Record<VendorSort, SQL> = { name: sql`vendors.name`, balance: sql`pos.balance`, overdue: sql`pos.overdue_amount` };
 
 export interface VendorListFilter {
   search?: string;
   isActive?: boolean;
   /** 19B S2b: the treaty-relief and contract pickers offer non-residents only. */
   residency?: "resident" | "non_resident" | "unknown";
+  sort?: VendorSort;
+  /** Omitted: ascending for the name, descending (the largest first) for a figure. */
+  dir?: "asc" | "desc";
   limit?: number;
   offset?: number;
 }
@@ -50,18 +115,43 @@ function vendorListConditions(filter: VendorListFilter) {
  * every vendor balance ever since. "Green fixes the case, not the class" (§3),
  * found by building the two sides in one pass.
  */
-const NOT_IN_BOOKS = ["draft", "submitted"];
-import { billNotReversed } from "./openingReversal";
+// (the rule is `vendorPositionsSql()`'s `WHERE bl.status NOT IN ('draft', 'submitted')`)
 
 export const vendorsRepository = {
-  list(filter: VendorListFilter) {
-    return db
-      .select()
-      .from(vendorsTable)
-      .where(vendorListConditions(filter))
-      .orderBy(vendorsTable.name)
-      .limit(filter.limit ?? DEFAULT_PAGE)
-      .offset(filter.offset ?? 0);
+  /**
+   * A PAGE, sorted in SQL BEFORE the page is cut (19C B1 #53): the ids are ordered by the chosen key over the whole
+   * filtered set — the name, or a figure of the supplier's position (`vendorPositionsSql()`, joined once) — then cut,
+   * then the rows are read in that order. Ties fall back to the name, then the id, so every page is stable.
+   */
+  async list(filter: VendorListFilter) {
+    const key = filter.sort ?? "name";
+    const dir = sql.raw((filter.dir ?? (key === "name" ? "asc" : "desc")) === "asc" ? "ASC" : "DESC");
+    const where = vendorListConditions(filter);
+    const { rows } = await db.execute<{ id: number }>(sql`
+      SELECT vendors.id
+        FROM vendors
+        JOIN (${vendorPositionsSql()}) pos ON pos.vendor_id = vendors.id
+       ${where ? sql`WHERE ${where}` : sql``}
+       ORDER BY ${SORT_BY[key]} ${dir}, vendors.name ASC, vendors.id ASC
+       LIMIT ${filter.limit ?? DEFAULT_PAGE} OFFSET ${filter.offset ?? 0}`);
+    const ids = rows.map((r) => Number(r.id));
+    if (ids.length === 0) return [];
+    const found = await db.select().from(vendorsTable).where(inArray(vendorsTable.id, ids));
+    const byId = new Map(found.map((v) => [v.id, v]));
+    return ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  },
+
+  /** The positions of these suppliers (the page's, or one for the detail) — the same SQL the list sorts by. */
+  async positionsFor(ids: number[]): Promise<VendorPositionRow[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await db.execute<Record<string, string | number | null>>(sql`
+      SELECT * FROM (${vendorPositionsSql()}) pos WHERE pos.vendor_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+    return rows.map((r) => ({
+      vendorId: Number(r.vendor_id), totalBilled: Number(r.total_billed), totalPaid: Number(r.total_paid),
+      balance: Number(r.balance), billCount: Number(r.bill_count), overdueAmount: Number(r.overdue_amount),
+      oldestOverdueDays: r.oldest_overdue_days == null ? null : Number(r.oldest_overdue_days),
+      nextDueDate: r.next_due_date == null ? null : String(r.next_due_date), openPoAmount: Number(r.open_po_amount),
+    }));
   },
 
   /** Rows matching the filter — not rows on this page. */
@@ -93,52 +183,20 @@ export const vendorsRepository = {
    * different sets (B-6).
    */
   async listTotals(filter: VendorListFilter) {
-    const [row] = await db
-      .select({ totalBilled: TOTAL_BILLED, totalPaid: TOTAL_PAID })
-      .from(billsTable)
-      .innerJoin(vendorsTable, eq(billsTable.vendorId, vendorsTable.id))
-      .where(and(notInArray(billsTable.status, NOT_IN_BOOKS), billNotReversed(), vendorListConditions(filter)));
-    const totalBilled = Number(row?.totalBilled ?? 0);
-    const totalPaid = Number(row?.totalPaid ?? 0);
+    // 19C B1: the filter selects SUPPLIERS once (an uncorrelated IN), and their positions are summed — the old bills ×
+    // vendors join applied the filter, and so folded a search, once per BILL.
+    const where = vendorListConditions(filter);
+    const { rows } = await db.execute<{ total_billed: number; total_paid: number }>(sql`
+      SELECT COALESCE(SUM(pos.total_billed), 0)::float8 AS total_billed, COALESCE(SUM(pos.total_paid), 0)::float8 AS total_paid
+        FROM (${vendorPositionsSql()}) pos
+       WHERE pos.vendor_id IN (SELECT vendors.id FROM vendors ${where ? sql`WHERE ${where}` : sql``})`);
+    const totalBilled = Number(rows[0]?.total_billed ?? 0);
+    const totalPaid = Number(rows[0]?.total_paid ?? 0);
     return { totalBilled, totalPaid, balance: totalBilled - totalPaid };
   },
 
   findById(id: number) {
     return db.select().from(vendorsTable).where(eq(vendorsTable.id, id)).limit(1);
-  },
-
-  /**
-   * 🔴 AP per vendor, in SQL — ONE definition of what we owe a vendor.
-   *
-   * The Vendors page has always shown "Total AP" and "Total Billed", and both
-   * were always **0.00**: `list` returns the vendor row, which has no balance
-   * column, so the page summed a field the API never sent. Same defect as the
-   * customer side, on the payable half.
-   *
-   * 🔴 There IS a sign case now. Until Phase 11 Part 2 this comment said there
-   * was none because `bills` had no `document_type` — true when written, and
-   * an obsolete assertion the day B7 added the column. The sign and the paid
-   * figure come from `billPosition` (see TOTAL_BILLED / TOTAL_PAID above).
-   *
-   * Omit `vendorId` for every vendor (one grouped query, not N+1).
-   */
-  vendorBalances(vendorId?: number) {
-    return db
-      .select({
-        vendorId: billsTable.vendorId,
-        totalBilled: TOTAL_BILLED,
-        totalPaid: TOTAL_PAID,
-        billCount: sql<number>`COUNT(*)::int`,
-      })
-      .from(billsTable)
-      .where(
-        and(
-          notInArray(billsTable.status, NOT_IN_BOOKS),
-          billNotReversed(),
-          vendorId !== undefined ? eq(billsTable.vendorId, vendorId) : undefined,
-        ),
-      )
-      .groupBy(billsTable.vendorId);
   },
 
   findByTaxNumber(taxNumber: string) {

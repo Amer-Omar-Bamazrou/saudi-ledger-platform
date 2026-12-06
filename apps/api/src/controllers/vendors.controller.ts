@@ -1,9 +1,10 @@
 import type { Request, Response } from "express";
-import { CreateVendorBody, ListVendorPickerQueryParams, MatchVendorBody, UpdateVendorBody } from "@workspace/api-zod";
+import { CreateVendorBody, ListVendorPickerQueryParams, ListVendorsQueryParams, MatchVendorBody, UpdateVendorBody } from "@workspace/api-zod";
+import { parseListQuery } from "../lib/listQuery";
 import { peekPermissions } from "../lib/rbac";
 import { fieldAccess } from "../lib/fieldClasses/access";
 import { vendorsService } from "../services/vendors.service";
-import { pageParams, requireIdParam } from "../lib/httpParams";
+import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
 
 export const vendorsController = {
@@ -18,13 +19,24 @@ export const vendorsController = {
   fieldAccess(req: Request, res: Response) {
     res.json(fieldAccess("vendors", req.tenant!.role, peekPermissions()));
   },
+  /**
+   * 🔴 19C B1 (#52/#53): the query is parsed with the GENERATED schema (`parseListQuery`), so every bound the spec
+   * declares is the one enforced — the search's length, the residency, sort and direction enums, a page of 1–200 — plus
+   * whole numbers, and `is_active` read as written (the generated coercion would read "false" as true).
+   */
   async list(req: Request, res: Response) {
-    const { search, is_active } = req.query as Record<string, string>;
+    const q = parseListQuery(ListVendorsQueryParams, req.query, {
+      list: "supplier list", listAr: "قائمة الموردين", integers: ["limit", "offset"], booleans: ["is_active"],
+    });
     res.json(
       await vendorsService.list({
-        search,
-        isActive: is_active !== undefined ? is_active === "true" : undefined,
-        ...pageParams(req.query as Record<string, unknown>),
+        search: q.search,
+        isActive: q.is_active,
+        residency: q.residency,
+        sort: q.sort,
+        dir: q.dir,
+        limit: q.limit,
+        offset: q.offset,
       }),
     );
   },
