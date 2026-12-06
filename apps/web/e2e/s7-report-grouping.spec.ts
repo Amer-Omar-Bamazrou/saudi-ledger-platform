@@ -209,7 +209,10 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     await en.page.getByTestId("builder-group").selectOption("isOpening");
     expect((await runWith(en.page)).get("group")).toBe("isOpening");
     // every column is shown (none chosen), so all three totals: signed subtotal, signed VAT, signed total
-    expect(await groupLines(en.page)).toEqual([
+    // 🔴 runWith waits for the RESPONSE; the table is drawn after it, and evaluateAll does not wait — main read an
+    // empty table here once (run 47583717737). So wait for the rendered rows. No grouped table was on the page before
+    // this run (the "yes" run above left it empty), so the wait cannot be met by an earlier table.
+    await expect.poll(() => groupLines(en.page), { message: "the grouped table as drawn" }).toEqual([
       ["no", "3", "SAR 1,433.53", "SAR 215.03", "SAR 1,648.56"],
       ["Total", "3", "SAR 1,433.53", "SAR 215.03", "SAR 1,648.56"],
     ]);
@@ -221,7 +224,8 @@ test.describe.serial("19B 19.12 — grouping and subtotals in the builder", () =
     expect(await ar.page.getByTestId("builder-filter-is_opening").locator("option").allTextContents()).toEqual(["الكل", "نعم", "لا"]);
     await ar.page.getByTestId("builder-group").selectOption("isOpening");
     await runWith(ar.page);
-    expect(await groupLines(ar.page)).toEqual([
+    // the same wait: the rendered rows, not the response (a fresh page, so no earlier table can meet it)
+    await expect.poll(() => groupLines(ar.page), { message: "the Arabic grouped table as drawn" }).toEqual([
       ["لا", "3", "1,433.53 ر.س", "215.03 ر.س", "1,648.56 ر.س"],
       ["الإجمالي", "3", "1,433.53 ر.س", "215.03 ر.س", "1,648.56 ر.س"],
     ]);

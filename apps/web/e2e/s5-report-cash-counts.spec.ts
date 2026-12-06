@@ -137,7 +137,11 @@ test.describe("19B GAP C — cash movements in the builder: the counts filter, a
     await page.getByTestId("builder-group").selectOption("countsInAggregates");
     await runWith(page);
     // grouped by the marker itself: its groups read in words, and the grand total says what it is
-    expect(await page.getByTestId("builder-groups").locator("tbody tr").evaluateAll((trs) => trs.map((tr) => (tr.querySelector("td")?.textContent ?? "").trim())))
+    // 🔴 runWith waits for the RESPONSE; the table is drawn after it, and evaluateAll does not wait (the read that
+    // turned main red in s7-report-grouping.spec.ts, run 47583717737). Wait for the rendered rows. A fresh page: no
+    // grouped table was drawn before this run, so the wait cannot be met by an earlier one.
+    await expect
+      .poll(() => page.getByTestId("builder-groups").locator("tbody tr").evaluateAll((trs) => trs.map((tr) => (tr.querySelector("td")?.textContent ?? "").trim())), { message: "the grouped table as drawn" })
       .toEqual(["لا", "نعم", "حركة البنك، بما فيها البنود غير المراجعة"]);
     await fitsAtPhoneWidth(page, "cash movements grouped by whether a line counts");
     await close();
