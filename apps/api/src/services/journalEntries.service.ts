@@ -24,7 +24,7 @@ import { controlFlagsService } from "./controlFlags.service";
 import { approvalService } from "./approval";
 import { journalEntryApprovable } from "./journalEntries.approvable";
 import { buildJEOut } from "./journalEntries.presenter";
-import { journalEntriesRepository, DEFAULT_PAGE as JE_PAGE, type JournalEntryOwner } from "../repositories/journalEntries.repository";
+import { journalEntriesRepository, DEFAULT_PAGE as JE_PAGE, type JournalEntryOwner, type JournalEntryListFilter } from "../repositories/journalEntries.repository";
 import { entryTextOriginRepository } from "../repositories/entryTextOrigin";
 import { categoriesRepository } from "../repositories/categories.repository";
 import { customersRepository } from "../repositories/customers.repository";
@@ -198,7 +198,7 @@ function ownedEntryRefusal(owner: JournalEntryOwner, documentRef: string): strin
 
 export const journalEntriesService = {
   /** A PAGE of entries, plus the count for the whole filtered set. */
-  async list(filter: { status?: string; limit?: number; offset?: number } = {}) {
+  async list(filter: JournalEntryListFilter = {}) {
     const [rows, meta] = await Promise.all([
       journalEntriesRepository.list(filter),
       journalEntriesRepository.listMeta(filter),

@@ -8,6 +8,7 @@
 import type { JournalEntryCorrectionKind } from './journalEntryCorrectionKind';
 import type { JournalEntryLine } from './journalEntryLine';
 import type { JournalEntryStatus } from './journalEntryStatus';
+import type { JournalSourceType } from './journalSourceType';
 import type { TextOrigin } from './textOrigin';
 
 export interface JournalEntry {
@@ -21,6 +22,7 @@ export interface JournalEntry {
   status: JournalEntryStatus;
   /** @nullable */
   reversalOf?: number | null;
+  sourceType: JournalSourceType;
   /**
      * Phase 18 H-18 (DR-15): a mirror's classification; null on every other entry and on mirrors before it.
      * @nullable

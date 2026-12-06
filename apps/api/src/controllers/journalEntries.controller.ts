@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
-import { CreateJournalEntryBody } from "@workspace/api-zod";
+import { CreateJournalEntryBody, ListJournalEntriesQueryParams } from "@workspace/api-zod";
+import { parseListQuery } from "../lib/listQuery";
 import { journalEntriesService } from "../services/journalEntries.service";
 import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
@@ -11,14 +12,23 @@ function parseOr400<T>(result: { success: true; data: T } | { success: false; er
 }
 
 export const journalEntriesController = {
+  /**
+   * 🔴 19C #4 (B1): the query is parsed with the GENERATED schema (`parseListQuery`), so every bound the spec declares
+   * is the one enforced — status and source enums, the date pattern, a page of 1–200 — plus a whole page number and a
+   * real day. Anything else is a 400 in both languages, never a silent "no filter".
+   */
   async list(req: Request, res: Response) {
-    const { status, limit, offset } = req.query as Record<string, string>;
-    const n = Number(limit);
+    const q = parseListQuery(ListJournalEntriesQueryParams, req.query, {
+      list: "journal-entry list", listAr: "قائمة القيود", integers: ["limit", "offset"], dates: ["date_from", "date_to"],
+    });
     res.json(
       await journalEntriesService.list({
-        status: status || undefined,
-        limit: Number.isFinite(n) && n > 0 ? Math.min(200, Math.floor(n)) : 50,
-        offset: Math.max(0, Number(offset) || 0),
+        status: q.status,
+        sourceType: q.source,
+        dateFrom: q.date_from,
+        dateTo: q.date_to,
+        limit: q.limit,
+        offset: q.offset,
       }),
     );
   },

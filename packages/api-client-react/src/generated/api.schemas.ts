@@ -6,6 +6,53 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * T1d: what wrote a journal entry. Every entry carries exactly one (the column is NOT NULL); the database CHECK `journal_entries_source_type_chk` and `JOURNAL_SOURCE_TYPES` (packages/db) hold the same list, and tests/journal-entries-list-source-dates.test.ts fails when this enum drifts from them.
+ */
+export type JournalSourceType = typeof JournalSourceType[keyof typeof JournalSourceType];
+
+
+export const JournalSourceType = {
+  manual: 'manual',
+  recurring: 'recurring',
+  reversal: 'reversal',
+  invoice: 'invoice',
+  invoice_correction: 'invoice_correction',
+  invoice_write_off: 'invoice_write_off',
+  credit_note_application: 'credit_note_application',
+  customer_payment: 'customer_payment',
+  customer_payment_allocation: 'customer_payment_allocation',
+  customer_allocation_correction: 'customer_allocation_correction',
+  customer_refund: 'customer_refund',
+  customer_payment_reclassification: 'customer_payment_reclassification',
+  bill: 'bill',
+  bill_payment: 'bill_payment',
+  vat_evidence: 'vat_evidence',
+  supplier_payment: 'supplier_payment',
+  supplier_advance_allocation: 'supplier_advance_allocation',
+  supplier_allocation_reversal: 'supplier_allocation_reversal',
+  supplier_payment_reclassification: 'supplier_payment_reclassification',
+  supplier_refund: 'supplier_refund',
+  bank_transfer: 'bank_transfer',
+  bank_transaction: 'bank_transaction',
+  payroll_run: 'payroll_run',
+  payroll_net_pay: 'payroll_net_pay',
+  payroll_gosi_payment: 'payroll_gosi_payment',
+  depreciation: 'depreciation',
+  asset_disposal: 'asset_disposal',
+  recognition: 'recognition',
+  tax_computation: 'tax_computation',
+  wht_remittance: 'wht_remittance',
+  wht_remittance_reversal: 'wht_remittance_reversal',
+  migration_opening: 'migration_opening',
+  migration_reversal: 'migration_reversal',
+  opening_correction: 'opening_correction',
+  vat_return_filing: 'vat_return_filing',
+  legacy_unclassified: 'legacy_unclassified',
+  demo_seed: 'demo_seed',
+  test_fixture: 'test_fixture',
+} as const;
+
+/**
  * 19B (review follow-up, 2026-11-24): where an entry's text came from — a bank line (the bank's own text), unknown (written before the source tag, or a mirror of such an entry), or a document's own text. A mirror takes its original's origin. The bank's text is withheld from a role without bank_narrative on journal entries.
  */
 export type TextOrigin = typeof TextOrigin[keyof typeof TextOrigin];
@@ -3985,6 +4032,7 @@ export interface JournalEntry {
   status: JournalEntryStatus;
   /** @nullable */
   reversalOf?: number | null;
+  sourceType: JournalSourceType;
   /**
      * Phase 18 H-18 (DR-15): a mirror's classification; null on every other entry and on mirrors before it.
      * @nullable
@@ -15671,7 +15719,21 @@ date_to?: string;
 };
 
 export type ListJournalEntriesParams = {
-status?: string;
+status?: ListJournalEntriesStatus;
+/**
+ * 19C #4: only the entries this source wrote — the entry's `sourceType`, the tag every entry carries (T1d). One value.
+ */
+source?: JournalSourceType;
+/**
+ * Inclusive lower bound on the entry date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the entry date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
 /**
  * @minimum 1
  * @maximum 200
@@ -15682,6 +15744,15 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListJournalEntriesStatus = typeof ListJournalEntriesStatus[keyof typeof ListJournalEntriesStatus];
+
+
+export const ListJournalEntriesStatus = {
+  draft: 'draft',
+  posted: 'posted',
+  reversed: 'reversed',
+} as const;
 
 export type ListJournalEntries200 = {
   items: JournalEntry[];
