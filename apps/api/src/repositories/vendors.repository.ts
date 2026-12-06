@@ -35,6 +35,12 @@ import { billNotReversedSql } from "./openingReversal";
  *                         included, at the order's price) × the share of its quantity not yet billed. The one definition
  *                         of "left to bill" (batch 3's purchase-order list reads it too).
  */
+/**
+ * The session's company, stated in the SQL (not left to RLS's company arm alone): a supplier is organisation-wide, its
+ * bills and orders are one company's (N1). The same condition the bank-reconciliation repositories use.
+ */
+const inCompany = (alias: string): SQL => sql.raw(`${alias}.company_id::text = current_setting('app.current_company_id', true)`);
+
 export function vendorPositionsSql(): SQL {
   return sql`
     WITH b AS (
@@ -47,7 +53,7 @@ export function vendorPositionsSql(): SQL {
              MIN(CASE WHEN ${billOverdueSql("bl")} THEN COALESCE(NULLIF(bl.due_date, ''), bl.date)::date END) AS oldest_overdue_due,
              MIN(CASE WHEN ${billOpenNotYetDueSql("bl")} THEN COALESCE(NULLIF(bl.due_date, ''), bl.date)::date END) AS next_due_date
         FROM bills bl
-       WHERE bl.status NOT IN ('draft', 'submitted') AND ${billNotReversedSql("bl")} AND bl.vendor_id IS NOT NULL
+       WHERE bl.status NOT IN ('draft', 'submitted') AND ${billNotReversedSql("bl")} AND bl.vendor_id IS NOT NULL AND ${inCompany("bl")}
        GROUP BY bl.vendor_id),
     billed_qty AS (
       SELECT ci.purchase_order_item_id, SUM(ci.quantity::numeric) AS qty
@@ -59,7 +65,7 @@ export function vendorPositionsSql(): SQL {
         FROM purchase_orders o
         JOIN purchase_order_items i ON i.purchase_order_id = o.id
         LEFT JOIN billed_qty q ON q.purchase_order_item_id = i.id
-       WHERE o.status = 'approved' AND o.outcome IS NULL AND o.vendor_id IS NOT NULL
+       WHERE o.status = 'approved' AND o.outcome IS NULL AND o.vendor_id IS NOT NULL AND ${inCompany("o")}
        GROUP BY o.vendor_id)
     SELECT vendors.id AS vendor_id,
            COALESCE(b.total_billed, 0) AS total_billed,
