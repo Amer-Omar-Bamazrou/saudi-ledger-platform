@@ -5,9 +5,25 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { JournalSourceType } from './journalSourceType';
+import type { ListJournalEntriesStatus } from './listJournalEntriesStatus';
 
 export type ListJournalEntriesParams = {
-status?: string;
+status?: ListJournalEntriesStatus;
+/**
+ * 19C #4: only the entries this source wrote — the entry's `sourceType`, the tag every entry carries (T1d). One value.
+ */
+source?: JournalSourceType;
+/**
+ * Inclusive lower bound on the entry date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the entry date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
 /**
  * @minimum 1
  * @maximum 200

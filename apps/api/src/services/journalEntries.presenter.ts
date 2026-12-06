@@ -26,6 +26,8 @@ export function buildJEOut(je: JournalEntry, lines?: JournalEntryLine[], textOri
     reference: je.reference,
     status: je.status,
     reversalOf: je.reversalOf,
+    // 19C #4: what wrote the entry (T1d) — the tag the list's `source` filter reads
+    sourceType: je.sourceType,
     notes: je.notes,
     // H-18 (DR-15): a correction's attribution (null on every entry that is not a mirror)
     correctionKind: je.correctionKind ?? null,
