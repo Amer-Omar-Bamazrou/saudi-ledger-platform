@@ -7,5 +7,6 @@
  */
 import type { PartyTotals } from './partyTotals';
 import type { Vendor } from './vendor';
+import type { VendorPayables } from './vendorPayables';
 
-export type VendorWithBalance = Vendor & PartyTotals;
+export type VendorWithBalance = Vendor & PartyTotals & VendorPayables;

@@ -2,7 +2,7 @@
 import { db, billsTable, billItemsTable, vendorsTable, billPaymentsTable, bankAccountsTable } from "@workspace/db";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { billNotReversed } from "./openingReversal";
-import { billIsPayableSql, billOutstandingSql } from "./billPosition";
+import { billIsPayableSql, billOutstandingSql, billOverdueSql } from "./billPosition";
 import { capturedDocumentsRepository } from "./capturedDocuments.repository";
 import { searchMatches } from "./search";
 
@@ -69,12 +69,8 @@ export const DEFAULT_PAGE = 50;
  * Same rule as invoices, including the `COALESCE(due_date, date)` fallback, so
  * AP aging and this figure answer the same question.
  */
-const OVERDUE = sql`(
-  COALESCE(NULLIF(${billsTable.dueDate}, ''), ${billsTable.date})::date < CURRENT_DATE
-  AND ${billsTable.status} NOT IN ('draft','submitted','rejected','paid')
-  AND ${billIsPayableSql("bills")}
-  AND ${OUTSTANDING} > 0
-)`;
+// 19C B1: the rule now lives in `billPosition.ts` (`billOverdueSql`), read here and by every supplier's position.
+const OVERDUE = billOverdueSql("bills");
 
 /** One predicate for the rows AND the totals — so they cannot describe different sets. */
 function billListConditions(filter: BillListFilter) {

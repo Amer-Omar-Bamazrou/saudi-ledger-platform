@@ -18,7 +18,20 @@ const VENDOR_FIELDS = [
 import { auditService } from "./audit.service";
 import { bankDetailChangesService } from "./bankDetailChanges.service";
 import { vatEvidenceService } from "./purchaseEvidence/vatEvidence.service";
-import { vendorsRepository, type VendorListFilter } from "../repositories/vendors.repository";
+import { vendorsRepository, type VendorListFilter, type VendorPositionRow } from "../repositories/vendors.repository";
+
+/** A supplier's figures on the list and the detail (19C B1 #52): the balance, and what is overdue, next due and on order. */
+function figuresOf(p: VendorPositionRow | undefined) {
+  return {
+    totalBilled: p?.totalBilled ?? 0,
+    totalPaid: p?.totalPaid ?? 0,
+    balance: p?.balance ?? 0,
+    overdueAmount: p?.overdueAmount ?? 0,
+    oldestOverdueDays: p?.oldestOverdueDays ?? null,
+    nextDueDate: p?.nextDueDate ?? null,
+    openPoAmount: p?.openPoAmount ?? 0,
+  };
+}
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import type { vendorsTable } from "@workspace/db";
 import { partyHolders } from "../repositories/partyUsage.repository";
@@ -70,21 +83,16 @@ export const vendorsService = {
   },
 
   async list(filter: VendorListFilter) {
-    const [rows, balances, total, totals] = await Promise.all([
+    const [rows, total, totals] = await Promise.all([
       vendorsRepository.list(filter),
-      vendorsRepository.vendorBalances(),
       vendorsRepository.listCount(filter),
       vendorsRepository.listTotals(filter),
     ]);
-    const byVendor = new Map(balances.map((b) => [b.vendorId, b]));
+    // the page's positions only (19C B1: the list used to read every supplier's balance to show one page)
+    const byVendor = new Map((await vendorsRepository.positionsFor(rows.map((v) => v.id))).map((p) => [p.vendorId, p]));
     // 19B S3: each supplier's IBAN state (a change waiting; the fallback's line) — one read for the page.
     const views = await bankDetailChangesService.partyIbanViews("vendor_iban", rows.map((v) => v.id));
-    const items = rows.map((v) => {
-      const bal = byVendor.get(v.id);
-      const totalBilled = Number(bal?.totalBilled ?? 0);
-      const totalPaid = Number(bal?.totalPaid ?? 0);
-      return { ...v, ...views.get(v.id)!, totalBilled, totalPaid, balance: totalBilled - totalPaid };
-    });
+    const items = rows.map((v) => ({ ...v, ...views.get(v.id)!, ...figuresOf(byVendor.get(v.id)) }));
     return {
       items,
       page: { limit: filter.limit ?? DEFAULT_PAGE, offset: filter.offset ?? 0, total },
@@ -95,17 +103,13 @@ export const vendorsService = {
   async getById(id: number) {
     const [vendor] = await vendorsRepository.findById(id);
     if (!vendor) throw new NotFoundError("Vendor not found");
-    // Same aggregate the list reads, so the two cannot disagree about what we owe.
-    const [bal] = await vendorsRepository.vendorBalances(id);
-    const totalBilled = Number(bal?.totalBilled ?? 0);
-    const totalPaid = Number(bal?.totalPaid ?? 0);
+    // Same position the list reads, so the two cannot disagree about what we owe.
+    const [pos] = await vendorsRepository.positionsFor([id]);
     return {
       ...vendor,
       ...(await partyIbanView(id)),
-      totalBilled,
-      totalPaid,
-      balance: totalBilled - totalPaid,
-      billCount: Number(bal?.billCount ?? 0),
+      ...figuresOf(pos),
+      billCount: pos?.billCount ?? 0,
     };
   },
 

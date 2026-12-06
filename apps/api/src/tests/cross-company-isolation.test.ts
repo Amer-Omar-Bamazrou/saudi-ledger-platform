@@ -282,6 +282,10 @@ describeMaybe("same-org cross-company isolation", () => {
   // proves the rule per company. Its OLDER readers (list, findById, the
   // figures) still rely on RLS's company arm (0065) alone; as with `bills`
   // and `payroll`, the removal is the detector's requirement, not an audit.
+  // 🔴 19C B1 #52/#53 (2026-12-06): `vendors` LEFT — its supplier position (`vendorPositionsSql`: the list's figures,
+  // sort and totals, and the detail) now reads bills and purchase orders in raw SQL with the session's company stated
+  // (`inCompany`), and vendors-list-sort-figures proves it per company (presence, absence, movement). Its other readers
+  // read only the organisation-level `vendors` table.
   /**
    * 🔴 Phase 18 audit A24: the Drizzle exports the detector below treats as company-scoped. Hand-named, it fell
    * behind: none of the fifteen tables Phase 18 created was on it (and two of its nineteen names were not exports at
@@ -306,7 +310,7 @@ describeMaybe("same-org cross-company isolation", () => {
   const NO_COMPANY_FILTER = [
     "assets", "categorize",
     "employees",
-    "transactions", "vendors",
+    "transactions",
   ];
 
   it("🔴 the set of company-blind repositories only SHRINKS", async () => {

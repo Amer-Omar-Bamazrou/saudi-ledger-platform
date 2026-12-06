@@ -18680,6 +18680,12 @@ export const getListVendorsUrl = (params?: ListVendorsParams,) => {
 }
 
 /**
+ * 19C B1 (#52/#53): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same suppliers (the totals select the suppliers once, then sum their positions). The rows are sorted
+ * in SQL before the page is cut, ties by name then id. Each row carries what is overdue, how old the oldest overdue
+ * bill is, the next due date and the amount left to bill on open purchase orders. Every bound below is enforced
+ * (400): a search over 200 characters, an unknown residency, sort or direction, a boolean other than
+ * `true`/`false`, a repeated parameter, or a page outside 1–200.
  * @summary A PAGE of vendors, each with its payable balance, plus set-wide totals
  */
 export const listVendors = async (params?: ListVendorsParams, options?: RequestInit): Promise<ListVendors200> => {

@@ -7199,7 +7199,31 @@ export interface CreateCustomerInput {
 
 export type UpdateCustomerInput = CustomerInputFields;
 
-export type VendorWithBalance = Vendor & PartyTotals;
+export interface VendorPayables {
+  /**
+     * 19C B1 (#52) — Σ what the supplier's bills past their due date (their own date when they have none) still owe, by the bill list's own overdue rule. An amount.
+     * @minimum 0
+     */
+  overdueAmount: number;
+  /**
+     * Days since the due date of the oldest overdue bill; null when none is overdue.
+     * @minimum 1
+     * @nullable
+     */
+  oldestOverdueDays: number | null;
+  /**
+     * The nearest due date among open bills not yet due (today included); null when none.
+     * @nullable
+     */
+  nextDueDate: string | null;
+  /**
+     * What is left to bill on the supplier's APPROVED, LIVE purchase orders: each line's total (VAT included, at the order's price) × the share of its quantity not yet billed. Not a liability — an order is not a bill.
+     * @minimum 0
+     */
+  openPoAmount: number;
+}
+
+export type VendorWithBalance = Vendor & PartyTotals & VendorPayables;
 
 export type VendorDetail = VendorWithBalance & {
   billCount: number;
@@ -15937,8 +15961,24 @@ date_to?: string;
 };
 
 export type ListVendorsParams = {
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+ * @maxLength 200
+ */
 search?: string;
 is_active?: boolean;
+/**
+ * The supplier's declared residency for withholding tax; `unknown` lists the ones not yet declared.
+ */
+residency?: ListVendorsResidency;
+/**
+ * The supplier's name, or a figure of its position — the balance (what we owe), or the overdue amount.
+ */
+sort?: ListVendorsSort;
+/**
+ * Omitted — ascending for the name, descending (the largest first) for a figure.
+ */
+dir?: ListVendorsDir;
 /**
  * @minimum 1
  * @maximum 200
@@ -15949,6 +15989,32 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListVendorsResidency = typeof ListVendorsResidency[keyof typeof ListVendorsResidency];
+
+
+export const ListVendorsResidency = {
+  resident: 'resident',
+  non_resident: 'non_resident',
+  unknown: 'unknown',
+} as const;
+
+export type ListVendorsSort = typeof ListVendorsSort[keyof typeof ListVendorsSort];
+
+
+export const ListVendorsSort = {
+  name: 'name',
+  balance: 'balance',
+  overdue: 'overdue',
+} as const;
+
+export type ListVendorsDir = typeof ListVendorsDir[keyof typeof ListVendorsDir];
+
+
+export const ListVendorsDir = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
 
 export type ListVendors200 = {
   items: VendorWithBalance[];
