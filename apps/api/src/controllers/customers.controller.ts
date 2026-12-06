@@ -11,7 +11,7 @@ import { customersService } from "../services/customers.service";
 import { paymentsService } from "../services/payments.service";
 import { customerStatementService } from "../services/customerStatement.service";
 import { advanceInvoicesService } from "../services/advanceInvoices.service";
-import { pageParams, requireIdParam } from "../lib/httpParams";
+import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
 
 export const customersController = {

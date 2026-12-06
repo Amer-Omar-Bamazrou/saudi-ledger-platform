@@ -25,7 +25,8 @@
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { invoiceNotReversedSql, invoiceOverdueSql, paymentNotReversedSql } from "./openingReversal";
+import { invoiceNotReversedSql, paymentNotReversedSql } from "./openingReversal";
+import { invoiceOverdueSql } from "./invoiceOverdue";
 
 /** Drafts and submitted documents are not in the books (mirrors `INVOICE_NOT_IN_BOOKS`); a reversed opening item is history (Policy C, openingReversal.ts). */
 const IN_BOOKS = sql`i.status NOT IN ('draft','submitted') AND ${invoiceNotReversedSql("i")}`;
