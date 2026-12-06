@@ -3,7 +3,8 @@
  * Async throws propagate to the centralized errorHandler (Express 5).
  */
 import type { Request, Response } from "express";
-import { CreateCustomerBody, ListCustomerPickerQueryParams, UpdateCustomerBody } from "@workspace/api-zod";
+import { CreateCustomerBody, ListCustomerPickerQueryParams, ListCustomersQueryParams, UpdateCustomerBody } from "@workspace/api-zod";
+import { parseListQuery } from "../lib/listQuery";
 import { peekPermissions } from "../lib/rbac";
 import { fieldAccess } from "../lib/fieldClasses/access";
 import { customersService } from "../services/customers.service";
@@ -25,13 +26,27 @@ export const customersController = {
   fieldAccess(req: Request, res: Response) {
     res.json(fieldAccess("customers", req.tenant!.role, peekPermissions()));
   },
+  /**
+   * 🔴 19C B1 (#22/#24): the query is parsed with the GENERATED schema (`parseListQuery`), so every bound the spec
+   * declares is the one enforced — the search's length, the sort and direction enums, a page of 1–200 — plus whole
+   * numbers, and booleans read as written (`true`/`false` only; the generated coercion would read "false" as true).
+   */
   async list(req: Request, res: Response) {
-    const { search, is_active } = req.query as Record<string, string>;
+    const q = parseListQuery(ListCustomersQueryParams, req.query, {
+      list: "customer list", listAr: "قائمة العملاء", integers: ["limit", "offset"],
+      booleans: ["is_active", "overdue", "has_credit", "has_deposit"],
+    });
     res.json(
       await customersService.list({
-        search,
-        isActive: is_active !== undefined ? is_active === "true" : undefined,
-        ...pageParams(req.query as Record<string, unknown>),
+        search: q.search,
+        isActive: q.is_active,
+        overdue: q.overdue,
+        hasCredit: q.has_credit,
+        hasDeposit: q.has_deposit,
+        sort: q.sort,
+        dir: q.dir,
+        limit: q.limit,
+        offset: q.offset,
       }),
     );
   },

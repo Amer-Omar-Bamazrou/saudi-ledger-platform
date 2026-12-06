@@ -5,10 +5,36 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListCustomersDir } from './listCustomersDir';
+import type { ListCustomersSort } from './listCustomersSort';
 
 export type ListCustomersParams = {
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+ * @maxLength 200
+ */
 search?: string;
 is_active?: boolean;
+/**
+ * true — only customers with an amount past due; false — only those without.
+ */
+overdue?: boolean;
+/**
+ * true — only customers holding a credit (an unapplied credit-note balance); false — only those without.
+ */
+has_credit?: boolean;
+/**
+ * true — only customers holding a deposit (receipts not yet allocated); false — only those without.
+ */
+has_deposit?: boolean;
+/**
+ * The customer's name, or a figure of its position (receivable, overdue, credit, deposit).
+ */
+sort?: ListCustomersSort;
+/**
+ * Omitted — ascending for the name, descending (the largest first) for a figure.
+ */
+dir?: ListCustomersDir;
 /**
  * @minimum 1
  * @maximum 200

@@ -7000,15 +7000,23 @@ export interface Customer {
   createdAt: string;
 }
 
+export interface CustomerOverdue {
+  /**
+     * 19C B1 (#22): the part of `receivable` that is past due — Σ over issued invoices and debit notes past their due date (their own date when they have none) of what each still owes, by the invoice list's own overdue rule. An amount, never a count. In `totals`, the sum over every matching customer.
+     * @minimum 0
+     */
+  overdue: number;
+}
+
 /**
  * `balance` IS `netPosition` — kept under its historical name for net-exposure readers; the components are beside it.
  */
-export type CustomerTotals = PartyTotals & CustomerPosition;
+export type CustomerTotals = PartyTotals & CustomerPosition & CustomerOverdue;
 
 /**
  * `balance` IS `netPosition` (see CustomerPosition).
  */
-export type CustomerWithBalance = Customer & PartyTotals & CustomerPosition;
+export type CustomerWithBalance = Customer & PartyTotals & CustomerPosition & CustomerOverdue;
 
 export type CustomerStatementLineKind = typeof CustomerStatementLineKind[keyof typeof CustomerStatementLineKind];
 
@@ -15836,8 +15844,32 @@ export type ListSupplierOpenAdvanceInvoices200 = {
 };
 
 export type ListCustomersParams = {
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+ * @maxLength 200
+ */
 search?: string;
 is_active?: boolean;
+/**
+ * true — only customers with an amount past due; false — only those without.
+ */
+overdue?: boolean;
+/**
+ * true — only customers holding a credit (an unapplied credit-note balance); false — only those without.
+ */
+has_credit?: boolean;
+/**
+ * true — only customers holding a deposit (receipts not yet allocated); false — only those without.
+ */
+has_deposit?: boolean;
+/**
+ * The customer's name, or a figure of its position (receivable, overdue, credit, deposit).
+ */
+sort?: ListCustomersSort;
+/**
+ * Omitted — ascending for the name, descending (the largest first) for a figure.
+ */
+dir?: ListCustomersDir;
 /**
  * @minimum 1
  * @maximum 200
@@ -15848,6 +15880,25 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListCustomersSort = typeof ListCustomersSort[keyof typeof ListCustomersSort];
+
+
+export const ListCustomersSort = {
+  name: 'name',
+  receivable: 'receivable',
+  overdue: 'overdue',
+  credit: 'credit',
+  deposit: 'deposit',
+} as const;
+
+export type ListCustomersDir = typeof ListCustomersDir[keyof typeof ListCustomersDir];
+
+
+export const ListCustomersDir = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
 
 export type ListCustomers200 = {
   items: CustomerWithBalance[];

@@ -45,6 +45,25 @@ export const billNotReversedSql = (alias: string): SQL => sql.raw(`${alias}.reve
 export const paymentNotReversedSql = (alias: string): SQL =>
   sql.raw(`NOT EXISTS (SELECT 1 FROM migration_deposit_reversals mdr WHERE mdr.payment_id = ${alias}.id)`);
 
+/**
+ * 🔴 OVERDUE, ONE DEFINITION — an issued receivable document past its due date (its own date when it has none) that
+ * still owes something. Read by the invoice list (`status=overdue` and its totals) and, since 19C B1 (#22/#24), by every
+ * customer's position (`overdue`, the part of `receivable` that is past due), so the two cannot disagree. A raw-SQL
+ * form over `alias`, as `openingReversal.ts` does for its rules.
+ *
+ * AP-2: an advance tax invoice (386) is never receivable — never overdue, never outstanding. Not-yet-issued documents
+ * cannot be overdue (the zero-movement standard), and a fully-paid one is not outstanding.
+ */
+export const invoiceOverdueSql = (alias: string): SQL => {
+  const a = sql.raw(alias);
+  return sql`(
+  COALESCE(NULLIF(${a}.due_date, ''), ${a}.date)::date < CURRENT_DATE
+  AND ${a}.status NOT IN ('draft','submitted','rejected','paid')
+  AND ${a}.document_type NOT IN ('credit_note','advance_invoice','advance_credit_note','recovery_invoice')
+  AND (${a}.total::numeric - COALESCE(${a}.paid_amount::numeric, 0) - ${a}.credited_amount::numeric - ${a}.written_off_amount::numeric) > 0
+)`;
+};
+
 /** Plain-string forms for scripts that build SQL as text (ledgerInvariants.ts). */
 export const INVOICE_NOT_REVERSED_TEXT = (alias: string) => `${alias}.reversed_at IS NULL`;
 export const BILL_NOT_REVERSED_TEXT = (alias: string) => `${alias}.reversed_at IS NULL`;

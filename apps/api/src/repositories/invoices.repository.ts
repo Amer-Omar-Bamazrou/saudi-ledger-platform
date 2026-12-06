@@ -9,7 +9,7 @@ import {
 } from "@workspace/db";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { businessToday, searchPattern } from "@workspace/shared";
-import { invoiceNotReversed } from "./openingReversal";
+import { invoiceNotReversed, invoiceOverdueSql } from "./openingReversal";
 import { receivableInBooks } from "./receivableInBooks";
 import { searchMatches } from "./search";
 
@@ -91,12 +91,8 @@ const issuedAsLoaded = (loaded: InvoiceRow) =>
  * a fully-paid one is not outstanding.
  */
 // AP-2: an advance tax invoice (386) is never receivable — never overdue, never outstanding.
-const OVERDUE = sql`(
-  COALESCE(NULLIF(${invoicesTable.dueDate}, ''), ${invoicesTable.date})::date < CURRENT_DATE
-  AND ${invoicesTable.status} NOT IN ('draft','submitted','rejected','paid')
-  AND ${invoicesTable.documentType} NOT IN ('credit_note','advance_invoice','advance_credit_note','recovery_invoice')
-  AND (${invoicesTable.total}::numeric - COALESCE(${invoicesTable.paidAmount}::numeric, 0) - ${invoicesTable.creditedAmount}::numeric - ${invoicesTable.writtenOffAmount}::numeric) > 0
-)`;
+// 19C B1: the rule now lives in `openingReversal.ts` (`invoiceOverdueSql`), read here and by every customer's position.
+const OVERDUE = invoiceOverdueSql("invoices");
 
 /** One predicate for the rows AND the totals — so they cannot describe different sets. */
 function invoiceListConditions(filter: InvoiceListFilter) {

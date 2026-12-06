@@ -4969,9 +4969,38 @@ paths:
       operationId: listCustomers
       tags: [customers]
       summary: A PAGE of customers, each with its receivable balance, plus set-wide totals
+      description: |
+        19C B1 (#22/#24): every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+        describe the same customers; the rows are sorted in SQL before the page is cut, ties by name then id. Each row
+        carries `overdue`, the part of its receivable past due. Every bound below is enforced (400): a search over 200
+        characters, an unknown sort or direction, a boolean other than `true`/`false`, a repeated parameter, or a page
+        outside 1–200.
       parameters:
-        - { in: query, name: search, schema: { type: string } }
+        - in: query
+          name: search
+          description: The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the name and the Arabic name.
+          schema: { type: string, maxLength: 200 }
         - { in: query, name: is_active, schema: { type: boolean } }
+        - in: query
+          name: overdue
+          description: true — only customers with an amount past due; false — only those without.
+          schema: { type: boolean }
+        - in: query
+          name: has_credit
+          description: true — only customers holding a credit (an unapplied credit-note balance); false — only those without.
+          schema: { type: boolean }
+        - in: query
+          name: has_deposit
+          description: true — only customers holding a deposit (receipts not yet allocated); false — only those without.
+          schema: { type: boolean }
+        - in: query
+          name: sort
+          description: The customer's name, or a figure of its position (receivable, overdue, credit, deposit).
+          schema: { type: string, enum: [name, receivable, overdue, credit, deposit], default: name }
+        - in: query
+          name: dir
+          description: Omitted — ascending for the name, descending (the largest first) for a figure.
+          schema: { type: string, enum: [asc, desc] }
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
@@ -15138,11 +15167,24 @@ components:
         depositBalance: { type: number, minimum: 0 }
         netPosition: { type: number }
 
+    CustomerOverdue:
+      type: object
+      required: [overdue]
+      properties:
+        overdue:
+          type: number
+          minimum: 0
+          description: >
+            19C B1 (#22): the part of `receivable` that is past due — Σ over issued invoices and debit notes past their due
+            date (their own date when they have none) of what each still owes, by the invoice list's own overdue rule. An
+            amount, never a count. In `totals`, the sum over every matching customer.
+
     CustomerTotals:
       description: "`balance` IS `netPosition` — kept under its historical name for net-exposure readers; the components are beside it."
       allOf:
         - { $ref: "#/components/schemas/PartyTotals" }
         - { $ref: "#/components/schemas/CustomerPosition" }
+        - { $ref: "#/components/schemas/CustomerOverdue" }
 
     CustomerWithBalance:
       description: "`balance` IS `netPosition` (see CustomerPosition)."
@@ -15150,6 +15192,7 @@ components:
         - { $ref: "#/components/schemas/Customer" }
         - { $ref: "#/components/schemas/PartyTotals" }
         - { $ref: "#/components/schemas/CustomerPosition" }
+        - { $ref: "#/components/schemas/CustomerOverdue" }
 
     CustomerStatementLine:
       type: object

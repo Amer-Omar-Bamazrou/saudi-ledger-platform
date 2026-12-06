@@ -5,10 +5,11 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerOverdue } from './customerOverdue';
 import type { CustomerPosition } from './customerPosition';
 import type { PartyTotals } from './partyTotals';
 
 /**
  * `balance` IS `netPosition` — kept under its historical name for net-exposure readers; the components are beside it.
  */
-export type CustomerTotals = PartyTotals & CustomerPosition;
+export type CustomerTotals = PartyTotals & CustomerPosition & CustomerOverdue;
