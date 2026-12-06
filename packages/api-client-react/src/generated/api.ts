@@ -15304,6 +15304,11 @@ export const getListJournalEntriesUrl = (params?: ListJournalEntriesParams,) => 
  * lines. There is deliberately no set-wide money total: an entry's debits
  * equal its credits, so a cross-entry sum is a number with no meaning.
  * List rows carry `lines: []`; fetch `/journal-entries/{id}` for lines.
+ *
+ * 19C #4 (B1): `source` and the date range are conditions of the ONE filtered set, so the rows and `page.total`
+ * describe the same entries; the rows are sorted (date, then id, newest first) before the page is cut. Every
+ * bound below is enforced (400): an unknown status or source, a date that is not a real `YYYY-MM-DD` day, a
+ * repeated parameter, or a page outside 1–200.
  * @summary A PAGE of journal entries with each entry's own debit/credit totals
  */
 export const listJournalEntries = async (params?: ListJournalEntriesParams, options?: RequestInit): Promise<ListJournalEntries200> => {
@@ -19280,6 +19285,11 @@ export const getListBillsUrl = (params?: ListBillsParams,) => {
  * Offset pagination; `totals` are computed over every matching row, never
  * over the page. `status=overdue` is DERIVED (unpaid and past due), not a
  * stored status.
+ *
+ * 19C B1: the date range is a condition of the ONE filtered set, so the rows, `page.total` and `totals`
+ * describe the same bills (with `status=draft` it answers "drafts dated in the month"). Every bound below is
+ * enforced (400): an unknown status, a supplier id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated
+ * parameter, or a page outside 1–200.
  * @summary A PAGE of bills, with totals for the whole filtered set
  */
 export const listBills = async (params?: ListBillsParams, options?: RequestInit): Promise<ListBills200> => {
