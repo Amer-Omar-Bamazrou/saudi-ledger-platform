@@ -25,6 +25,7 @@ import { auditService } from "./audit.service";
 import { postJournalEntry } from "./accounting/glPosting";
 import { documentSign } from "../repositories/reports.repository";
 import { billsRepository } from "../repositories/bills.repository";
+import { refuseNoteAgainstCapitalisedBill } from "./accounting/purchaseNotePolicy";
 import { assetCapitalisationService } from "./assets/capitalisation.service";
 import { categoriesRepository } from "../repositories/categories.repository";
 import { captureService } from "./capture/capture.service";
@@ -380,18 +381,22 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
   /**
    * 🔴 A note against a CAPITALISED bill is refused rather than posted
    * approximately. Reversing part of an asset's cost changes a depreciation
-   * schedule whose posted rows are FROZEN, and the register — not this path —
-   * owns that correction (fixed-assets pack §21). Refusing names the next
-   * step; posting would put the register and the GL out of agreement in the
-   * exact place `/assets/report` exists to surface.
+   * schedule whose posted rows are FROZEN, and no path corrects an asset's cost
+   * today (fixed-assets pack §21); posting would put the register and the GL out
+   * of agreement in the exact place `/assets/report` exists to surface.
+   * 🔴 13B-2 D-3 / D-7 (owner, 2026-12-07): the ORIGINAL bill decides — it is the
+   * row that carries `capitalises_asset_id` — for a CREDIT and a DEBIT note
+   * alike. This used to read the note's own field, null on every note, so the
+   * refusal never fired. Checked here, before anything is posted, as well as at
+   * create (`assertPurchaseNote`), so a draft written before the rule, or edited
+   * since, is refused too. A note naming an asset itself stays refused.
    */
-  if (isNote && bill.capitalisesAssetId != null) {
-    throw new BusinessRuleError(422, {
-      error: "This note adjusts a bill that capitalised a fixed asset. Correct the asset in the register (a cost adjustment or a disposal) rather than through a purchase note — the depreciation already posted would otherwise disagree with the asset's cost.",
-      code: "note_against_capitalised_bill",
-      field: "creditNoteAgainstBillId",
-    });
+  const adjustsABill = (bill.documentType === "credit_note" || bill.documentType === "debit_note");
+  if (adjustsABill && bill.creditNoteAgainstBillId != null) {
+    const [against] = await billsRepository.findById(bill.creditNoteAgainstBillId);
+    if (against?.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(against.billNumber);
   }
+  if (adjustsABill && bill.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(null);
 
   const plan = bill.capitalisesAssetId != null
     ? await assetCapitalisationService.billCapitalisationPlan(bill.capitalisesAssetId, subtotal, vatAmount)
