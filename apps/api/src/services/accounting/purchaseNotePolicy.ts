@@ -41,14 +41,15 @@ const refuse = (code: string, error: string, field?: string, status = 422): neve
  * the old check read the note's own field, which is null on every note, so the note posted to an EXPENSE account and the
  * asset's cost never moved). Until the accounting treatment is confirmed (the cost, its depreciation, the VAT and the
  * supplier's balance — a question for the accountant, Stage 1c), such a note is refused rather than posted wrongly.
- * The words name no step the product does not have: there is no asset cost adjustment today.
+ * The words name no step the product does not have: there is no asset cost adjustment today, and they never suggest
+ * scrapping or writing off the asset (that would not record the supplier's note). Wording approved by the owner, 2026-12-07.
  * ONE refusal, read at create (`assertPurchaseNote`) and again at approval (`bills.approvable`).
  */
 export function refuseNoteAgainstCapitalisedBill(originalBillNumber: string | null): never {
   // null: the note itself names an asset (no capitalising original to name)
   const opening = originalBillNumber
-    ? { en: `Bill ${originalBillNumber} bought a fixed asset. A supplier's credit or debit note against it cannot be recorded yet`,
-        ar: `الفاتورة ${originalBillNumber} اشترت أصلاً ثابتاً. لا يمكن بعدُ تسجيل إشعار دائن أو مدين من المورد مقابلها` }
+    ? { en: `Bill ${originalBillNumber} records the purchase of a fixed asset. A supplier's credit or debit note against it cannot be recorded yet`,
+        ar: `فاتورة المورد ${originalBillNumber} تخص شراء أصل ثابت. لا يمكن بعدُ تسجيل إشعار دائن أو مدين من المورد مقابلها` }
     : { en: "This note names a fixed asset. A supplier's credit or debit note cannot adjust a fixed asset yet",
         ar: "هذا الإشعار يشير إلى أصل ثابت. لا يمكن بعدُ أن يعدّل إشعار دائن أو مدين من المورد أصلاً ثابتاً" };
   throw new BusinessRuleError(422, {

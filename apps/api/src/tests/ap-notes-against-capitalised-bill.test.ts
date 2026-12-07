@@ -56,6 +56,13 @@ describeMaybe("13B-2 D-3/D-7 — supplier notes against a bill that capitalised 
       await client.query("COMMIT");
     } catch (err) { await client.query("ROLLBACK"); throw err; } finally { client.release(); }
   };
+  /** The owner-approved words (2026-12-07): the opening sentence names the original, and no workaround is suggested. */
+  const expectApprovedWords = (r: { error: string; errorAr: string }) => {
+    expect(r.error).toContain("Bill NCAP-B1 records the purchase of a fixed asset. A supplier's credit or debit note against it cannot be recorded yet");
+    expect(r.errorAr).toContain("فاتورة المورد NCAP-B1 تخص شراء أصل ثابت. لا يمكن بعدُ تسجيل إشعار دائن أو مدين من المورد مقابلها");
+    expect(r.error.toLowerCase()).not.toMatch(/cost adjustment|scrap|write off|write-off|written off|dispos/);
+    expect(r.errorAr).not.toMatch(/شطب|استبعاد/);
+  };
   const refusal = async (p: Promise<unknown>) => {
     let err: { statusCode?: number; payload?: Record<string, unknown> } | undefined;
     try { await p; } catch (e) { err = e as typeof err; }
@@ -112,6 +119,7 @@ describeMaybe("13B-2 D-3/D-7 — supplier notes against a bill that capitalised 
       expect(r.errorAr).toContain("NCAP-B1");
       // the words name no step the product does not have
       expect(r.error.toLowerCase()).not.toContain("cost adjustment");
+      expectApprovedWords(r);
     }
     expect(await state()).toEqual(before);
   });
@@ -127,6 +135,7 @@ describeMaybe("13B-2 D-3/D-7 — supplier notes against a bill that capitalised 
       const r = await refusal(inTenant(() => billsService.approve(id, {}, userId)));
       expect([type, r.status, r.code]).toEqual([type, 422, "note_against_capitalised_bill"]);
       expect(r.errorAr).toMatch(/[؀-ۿ]/);
+      expectApprovedWords(r);
       expect((await pool.query(`SELECT status FROM bills WHERE id = $1`, [id])).rows[0].status, `${type} stays a draft`).toBe("draft");
     }
     expect(await state(), "no journal, the asset and the capitalising bill unchanged").toEqual(before);
