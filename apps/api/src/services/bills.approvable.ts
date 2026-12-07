@@ -25,7 +25,7 @@ import { auditService } from "./audit.service";
 import { postJournalEntry } from "./accounting/glPosting";
 import { documentSign } from "../repositories/reports.repository";
 import { billsRepository } from "../repositories/bills.repository";
-import { refuseNoteAgainstCapitalisedBill } from "./accounting/purchaseNotePolicy";
+import { assertCreditNoteNetWithinBill, assertCreditNoteTotalWithinBill, refuseNoteAgainstCapitalisedBill } from "./accounting/purchaseNotePolicy";
 import { assetCapitalisationService } from "./assets/capitalisation.service";
 import { categoriesRepository } from "../repositories/categories.repository";
 import { captureService } from "./capture/capture.service";
@@ -462,6 +462,13 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
   const original = isNote && bill.creditNoteAgainstBillId != null
     ? await billsRepository.lockForUpdate(bill.creditNoteAgainstBillId)
     : null;
+  /**
+   * 🔴 Owner 2026-12-07 (13B-2 D-1, Stage 1b A04-G01): the credit-note LIMIT, re-checked here — after the original's row
+   * is locked (AP-3's pattern), before anything posts — against the notes already in the books, this one never counted.
+   * Two drafts that each fit cannot both post; of two concurrent approvals, the second waits on this lock and then sees
+   * the first. The amount before VAT here; the VAT is the ledger's (`assertNoteAdmissible`, below); the total after it.
+   */
+  if (original) await assertCreditNoteNetWithinBill(original, { id: bill.id, subtotal: toNum(bill.subtotal), vatAmount: toNum(bill.vatAmount), total: toNum(bill.total) });
   let treatment = inputVatTreatment(evidence, original ? { state: original.inputVatState } : null);
   /**
    * 🔴 PHASE 13B-3 — O-2 AND D-6, BEFORE ANYTHING POSTS. A supplier credit note
@@ -495,6 +502,8 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
       }
     }
   }
+  // the total, after the ledger's VAT limit (so a refusal names the part that was exceeded), still under the lock
+  if (original) await assertCreditNoteTotalWithinBill(original, { id: bill.id, subtotal: toNum(bill.subtotal), vatAmount: toNum(bill.vatAmount), total: toNum(bill.total) });
   /**
    * Art. 50 VAT that a supplier's advance tax invoice already CLAIMED (Z-AP1)
    * cannot be made non-deductible by moving the rest into cost: the claim is on

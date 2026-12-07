@@ -16,7 +16,8 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared";
 import { documentNumbersRepository } from "../repositories/documentNumbers.repository";
 import { assertNotReversedOpening, assertNotReservedOpeningNumber } from "./accounting/openingReversed";
-import { assertPurchaseNote } from "./accounting/purchaseNotePolicy";
+import { assertCreditNoteWithinBill, assertPurchaseNote } from "./accounting/purchaseNotePolicy";
+import { inputVatLedgerService } from "./accounting/inputVatLedger.service";
 import { BadRequestError, BusinessRuleError, ConflictError, NotFoundError } from "../lib/errors";
 import { pick, assertAmount, assertRate, assertDateString } from "../lib/writeGuards";
 import { vendorsRepository } from "../repositories/vendors.repository";
@@ -285,7 +286,7 @@ export const billsService = {
      * it is made inexpressible rather than refused.
      */
     const noteAgainst = await assertPurchaseNote(
-      billData.documentType, billData.creditNoteAgainstBillId, finalTotal,
+      billData.documentType, billData.creditNoteAgainstBillId, { subtotal: finalSubtotal, vatAmount: finalVatAmount, total: finalTotal },
     );
     if (noteAgainst) billData.vendorId = noteAgainst.vendorId;
     await assertOutOfScopeVatStated({
@@ -434,6 +435,22 @@ export const billsService = {
       vatAmount: Number(values.vatAmount ?? existing.vatAmount),
       commercialSupplyReason: values.commercialSupplyReason !== undefined ? values.commercialSupplyReason : existing.commercialSupplyReason,
     });
+    // 🔴 Owner 2026-12-07 (13B-2 D-1, Stage 1b A04-G01): a draft CREDIT note is re-checked against what is left to
+    //    credit on its bill, as it will STAND — before VAT, the VAT (the ledger's own limit), then the total. Approval
+    //    checks again under the bill's lock; this refuses the edit itself, so a draft cannot sit above the limit.
+    if (existing.documentType === "credit_note" && existing.creditNoteAgainstBillId != null) {
+      const [original] = await billsRepository.findById(existing.creditNoteAgainstBillId);
+      if (original) {
+        const amounts = {
+          id: existing.id,
+          subtotal: Number(values.subtotal ?? existing.subtotal),
+          vatAmount: Number(values.vatAmount ?? existing.vatAmount),
+          total: Number(values.total ?? existing.total),
+        };
+        await assertCreditNoteWithinBill(original, amounts, () =>
+          inputVatLedgerService.assertNoteVatWithinCeiling({ id: existing.id, vatAmount: amounts.vatAmount }, original));
+      }
+    }
     // 🔴 PR B (bill half): the edit applies only while the bill is still a draft, in the same
     //    statement. The check above ran on a row read without a lock, so an approval could commit
     //    between it and this write, which then rewrote the posted bill's figures. The loser now gets
