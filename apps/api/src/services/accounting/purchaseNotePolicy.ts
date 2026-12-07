@@ -64,15 +64,80 @@ export function refuseNoteAgainstCapitalisedBill(originalBillNumber: string | nu
   });
 }
 
-/** How much of one bill has already been credited by notes that are IN the books. */
-export async function creditedAgainst(billId: number, excludeNoteId?: number): Promise<number> {
-  const [row] = await db.execute<{ v: string }>(sql`
-    SELECT coalesce(sum(b.total), 0)::text v FROM bills b
+/** How much of one bill has already been credited, by part, by notes that are IN the books (a note never counts itself). */
+export async function creditedPartsAgainst(billId: number, excludeNoteId?: number): Promise<{ net: number; vat: number; total: number }> {
+  const [row] = await db.execute<{ net: string; vat: string; total: string }>(sql`
+    SELECT coalesce(sum(b.subtotal), 0)::text net, coalesce(sum(b.vat_amount), 0)::text vat, coalesce(sum(b.total), 0)::text total
+      FROM bills b
      WHERE b.credit_note_against_bill_id = ${billId}
        AND b.document_type = 'credit_note'
        AND b.status NOT IN ('draft', 'submitted')
        ${excludeNoteId ? sql`AND b.id <> ${excludeNoteId}` : sql``}`).then((r) => r.rows);
-  return round2(Number(row?.v ?? 0));
+  return { net: round2(Number(row?.net ?? 0)), vat: round2(Number(row?.vat ?? 0)), total: round2(Number(row?.total ?? 0)) };
+}
+
+type BillRow = typeof billsTable.$inferSelect;
+type NoteAmounts = { id?: number; subtotal: number; vatAmount: number; total: number };
+
+/**
+ * 🔴 THE CREDIT-NOTE LIMIT, BY PART (owner, 2026-12-07; 13B-2 D-1, Stage 1b A04-G01). A supplier credit note may not
+ * credit more than the bill CHARGED, less what the notes already in the books have credited — the note itself never
+ * counted. It is checked when the note is CREATED, when a draft is EDITED, and again immediately before APPROVAL,
+ * under the original bill's row lock (`bills.approvable`), so two drafts that each fit cannot together exceed the bill,
+ * and of two concurrent approvals only the one that fits commits. (It used to be checked at create only, counting
+ * approved notes only, so two drafts both posted.)
+ *
+ * Three parts, checked in this order so the refusal says WHICH part was exceeded:
+ *   1. the amount BEFORE VAT — the original's own stored amount before VAT (`subtotal`), less the approved notes'.
+ *      An OPENING payable stores what was still owed at cut-over as both `subtotal` and `total`, with VAT 0 on the row
+ *      (its historical VAT lives in the input-VAT ledger, declared): for it this part is the total, and the VAT part
+ *      below is the ledger's declared-history cap. (Total less the declared VAT would mix two bases: the declared VAT
+ *      is the original invoice's, the row's total only what was still owed.)
+ *   2. the VAT — the input-VAT ledger's own limit (`input_vat_note_refusal`, CI-1), passed in by the caller because the
+ *      ledger owns it (at approval the ledger asks it itself, under the same lock);
+ *   3. the total — the original rule, kept as the backstop.
+ */
+export async function assertCreditNoteNetWithinBill(original: BillRow, note: NoteAmounts): Promise<void> {
+  const credited = await creditedPartsAgainst(original.id, note.id);
+  const netCharged = round2(Number(original.subtotal));
+  const netLeft = Math.max(0, round2(netCharged - credited.net));
+  if (note.subtotal > netLeft + 0.005) {
+    throw new BusinessRuleError(409, {
+      code: "credit_exceeds_bill",
+      field: "subtotal",
+      error:
+        `Bill ${original.billNumber} was charged ${netCharged.toFixed(2)} before VAT, and ${netLeft.toFixed(2)} of it is left to ` +
+        `credit; this note credits ${note.subtotal.toFixed(2)} before VAT. The amount before VAT is what exceeds the bill.`,
+      errorAr:
+        `مبلغ فاتورة المورد ${original.billNumber} قبل الضريبة ${netCharged.toFixed(2)}، والمتبقي منه لإشعارات الدائن ${netLeft.toFixed(2)}؛ ` +
+        `وهذا الإشعار بمبلغ ${note.subtotal.toFixed(2)} قبل الضريبة. المبلغ قبل الضريبة هو ما يتجاوز الفاتورة.`,
+    });
+  }
+}
+
+/** Part 3, the backstop: the total, as the rule always read it (approved notes only; the note never counts itself). */
+export async function assertCreditNoteTotalWithinBill(original: BillRow, note: NoteAmounts): Promise<void> {
+  const credited = await creditedPartsAgainst(original.id, note.id);
+  const totalLeft = Math.max(0, round2(Number(original.total) - credited.total));
+  if (note.total > totalLeft + 0.005) {
+    throw new BusinessRuleError(409, {
+      code: "credit_exceeds_bill",
+      field: "total",
+      error:
+        `Bill ${original.billNumber} was charged ${Number(original.total).toFixed(2)} in total (with VAT), and ${totalLeft.toFixed(2)} of it is left to ` +
+        `credit; this note credits ${note.total.toFixed(2)} in total. The total is what exceeds the bill.`,
+      errorAr:
+        `إجمالي فاتورة المورد ${original.billNumber} شاملاً الضريبة ${Number(original.total).toFixed(2)}، والمتبقي منه لإشعارات الدائن ${totalLeft.toFixed(2)}؛ ` +
+        `وإجمالي هذا الإشعار ${note.total.toFixed(2)}. الإجمالي شاملاً الضريبة هو ما يتجاوز الفاتورة.`,
+    });
+  }
+}
+
+/** The three parts in order (create and edit). `checkVat` is the ledger's VAT limit, given by the caller; none at create. */
+export async function assertCreditNoteWithinBill(original: BillRow, note: NoteAmounts, checkVat?: () => Promise<void>): Promise<void> {
+  await assertCreditNoteNetWithinBill(original, note);
+  if (checkVat) await checkVat();
+  await assertCreditNoteTotalWithinBill(original, note);
 }
 
 /**
@@ -82,7 +147,7 @@ export async function creditedAgainst(billId: number, excludeNoteId?: number): P
 export async function assertPurchaseNote(
   documentType: unknown,
   againstBillId: unknown,
-  total: number,
+  amounts: { subtotal: number; vatAmount: number; total: number },
   opts: { excludeNoteId?: number } = {},
 ): Promise<{ vendorId: number | null } | null> {
   const type = String(documentType ?? "bill");
@@ -124,15 +189,7 @@ export async function assertPurchaseNote(
    * A DEBIT note has no such ceiling: it is an ADDITIONAL charge, not a
    * reversal, and a supplier may charge more than the original at any time.
    */
-  if (type === "credit_note") {
-    const ceiling = round2(Number(original!.total) - (await creditedAgainst(againstId, opts.excludeNoteId)));
-    if (total > ceiling + 0.005) {
-      refuse(
-        "credit_exceeds_bill",
-        `Bill ${original!.billNumber} was charged ${Number(original!.total).toFixed(2)} and has ${ceiling.toFixed(2)} left to credit; ${total.toFixed(2)} was entered.`,
-        "total", 409,
-      );
-    }
-  }
+  // The limit by part (before VAT, then the total). The VAT part is the ledger's, asked at edit and at approval.
+  if (type === "credit_note") await assertCreditNoteWithinBill(original!, { id: opts.excludeNoteId, ...amounts });
   return { vendorId: original!.vendorId };
 }

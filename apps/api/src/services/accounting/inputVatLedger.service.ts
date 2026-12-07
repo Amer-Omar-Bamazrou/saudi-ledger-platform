@@ -185,6 +185,27 @@ async function assertNotSettlingReversed(note: Bill, original: Bill, vat: number
 
 export const inputVatLedgerService = {
   /**
+   * 🔴 Owner 2026-12-07 (13B-2 D-1): the VAT part of a supplier credit note's limit, asked when a DRAFT is EDITED — the
+   * same SQL the approval reads (`input_vat_note_refusal`, CI-1), acting ONLY on its VAT-limit refusal. The evidence,
+   * declared-history and state conditions stay approval's: a draft may wait for its evidence, but not above the limit.
+   */
+  async assertNoteVatWithinCeiling(note: { id: number; vatAmount: number }, original: Bill): Promise<void> {
+    const vat = round2(Number(note.vatAmount));
+    if (!(vat > 0)) return;
+    const { rows } = await db.execute<{ refusal: string | null; remaining: string; bucket_amount: string; ceiling: string }>(
+      sql`SELECT refusal, remaining::text, bucket_amount::text, input_vat_document_ceiling(${original.id})::text AS ceiling
+            FROM input_vat_note_refusal(${original.id}, ${note.id}, ${money2(vat)}::numeric)`);
+    const r = rows[0];
+    if (r?.refusal === "credit_note_exceeds_invoice_vat") {
+      throw new BusinessRuleError(422, {
+        code: r.refusal,
+        error: noteRefusalWords(r.refusal, original, vat, Number(r.remaining).toFixed(2), Number(r.ceiling).toFixed(2), Number(r.bucket_amount).toFixed(2)),
+        field: "vatAmount",
+      });
+    }
+  },
+
+  /**
    * 🔴 O-2, D-6 and S1, asked BEFORE a supplier credit note posts — so a
    * refusal reaches the user in words, never as a raw database error. The same
    * SQL functions (`input_vat_opening_note_precheck`, `input_vat_note_refusal`)
