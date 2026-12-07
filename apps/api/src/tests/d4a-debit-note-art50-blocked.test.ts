@@ -158,8 +158,10 @@ describeMaybe("D-4a — a debit note on an Art. 50-blocked supply, on real rows"
     expect(s.input_vat_state, "the debit note's VAT is blocked").toBe("not_deductible");
     const lines = await entryLines(`BILL-${blockedDn.billNumber}`);
     expect(lines.map((l) => l[0]), "never VAT_INPUT").not.toContain("VAT_INPUT");
-    expect(lines, "Dr the expense for net + VAT, Cr AP for the total — the X5 blocked posting").toEqual([
-      ["PURCHASES", "115.00", "0.00"],
+    // 🔴 AP-1 (owner, 2026-12-07): the expense is the ORIGINAL's account (FOOD_MEALS), not the PURCHASES the note was
+    // entered with — a note posts to what its bill posted to. This line read PURCHASES before AP-1, which was the defect.
+    expect(lines, "Dr the original's expense for net + VAT, Cr AP for the total — the X5 blocked posting").toEqual([
+      ["FOOD_MEALS", "115.00", "0.00"],
       ["AP", "0.00", "115.00"],
     ]);
     expect(await gl("VAT_INPUT") - before.vatInput, "no input VAT claimed").toBeCloseTo(0, 2);

@@ -80,6 +80,66 @@ type BillRow = typeof billsTable.$inferSelect;
 type NoteAmounts = { id?: number; subtotal: number; vatAmount: number; total: number };
 
 /**
+ * 🔴 AP-1 (owner, 2026-12-07) — A SUPPLIER NOTE POSTS TO THE ACCOUNT ITS ORIGINAL BILL POSTED TO: the expense account the
+ * bill's OWN entry (`BILL-<n>`) debited. A note corrects that bill, so it moves the accounts the bill moved, in its own
+ * direction; it used to post wherever the note itself or the approval body said, and from the web that was always
+ * PURCHASES (a credit note against a Rent bill credited Purchases).
+ *
+ * Read from the ENTRY, not from `bills.expense_account_id`: an approval body may name another account than the stored
+ * one, and nothing writes the resolved account back, so the entry is the record of where the bill's cost went. A bill
+ * posts exactly ONE line on an `expense` account (its items carry no account; `resolveExpenseLine` accepts only an expense
+ * account; an Art. 50-blocked bill's VAT is added to that same line); its other lines are AP and VAT or advance assets.
+ *
+ * null for an OPENING payable (Batch 1C): it was posted by the migration's opening journal, which debits no expense
+ * account of this company, so the original settles nothing and its notes keep their existing behaviour — an open
+ * question for the accountant, not assumed here. An in-system bill whose entry does not show exactly one expense
+ * account is REFUSED a note rather than guessed onto Purchases. A capitalising bill never gets here (refused first).
+ */
+export async function originalExpenseAccount(original: BillRow): Promise<{ accountId: number; accountName: string } | null> {
+  if (original.isOpening) return null;
+  const { rows } = await db.execute<{ account_id: number; name: string }>(sql`
+    SELECT DISTINCT l.account_id, c.name
+      FROM journal_entries e
+      JOIN journal_entry_lines l ON l.journal_entry_id = e.id
+      JOIN categories c ON c.id = l.account_id
+     WHERE e.source_type = 'bill' AND e.source_id = ${original.id} AND e.reversal_of IS NULL
+       AND e.entry_number = ${`BILL-${original.billNumber}`}
+       AND c.type = 'expense'`);
+  if (rows.length !== 1) {
+    throw new BusinessRuleError(409, {
+      code: "note_original_account_unknown",
+      field: "creditNoteAgainstBillId",
+      error:
+        `The expense account bill ${original.billNumber} posted to cannot be read from its entry, so a supplier's note against it ` +
+        "cannot be recorded on the same account. Nothing was changed.",
+      errorAr:
+        `تعذّرت قراءة حساب المصروف الذي رُحِّلت إليه فاتورة المورد ${original.billNumber} من قيدها، لذا لا يمكن تسجيل إشعار من المورد ` +
+        "مقابلها على الحساب نفسه. لم يتغيّر شيء.",
+    });
+  }
+  return { accountId: Number(rows[0]!.account_id), accountName: rows[0]!.name };
+}
+
+/**
+ * AP-1 at the WRITE boundary: the account a credit or debit note CARRIES on its row — its original's — so every reader
+ * of the row (the Approvals queue, the VAT default, L4, the evidence verdict) agrees with the entry it will post. Like
+ * its supplier, it is inherited rather than chosen; a value sent for a note is not consulted. null for a bill, for an
+ * opening payable's note, and for an original `assertPurchaseNote` refuses by name (unknown, not a bill, not approved,
+ * capitalised) — those are left to it, so its words are the ones a caller sees.
+ */
+export async function noteExpenseAccount(documentType: unknown, againstBillId: unknown): Promise<{ accountId: number; accountName: string } | null> {
+  const type = String(documentType ?? "bill");
+  if (type !== "credit_note" && type !== "debit_note") return null;
+  const id = Number(againstBillId);
+  if (!isIntegerId(id)) return null;
+  const [original] = await db.select().from(billsTable).where(eq(billsTable.id, id)).limit(1);
+  if (!original || original.documentType !== "bill" || ["draft", "submitted"].includes(original.status) || original.capitalisesAssetId != null) {
+    return null;
+  }
+  return originalExpenseAccount(original);
+}
+
+/**
  * 🔴 THE CREDIT-NOTE LIMIT, BY PART (owner, 2026-12-07; 13B-2 D-1, Stage 1b A04-G01). A supplier credit note may not
  * credit more than the bill CHARGED, less what the notes already in the books have credited — the note itself never
  * counted. It is checked when the note is CREATED, when a draft is EDITED, and again immediately before APPROVAL,

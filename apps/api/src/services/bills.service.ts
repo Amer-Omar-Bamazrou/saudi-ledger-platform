@@ -16,7 +16,7 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared";
 import { documentNumbersRepository } from "../repositories/documentNumbers.repository";
 import { assertNotReversedOpening, assertNotReservedOpeningNumber } from "./accounting/openingReversed";
-import { assertCreditNoteWithinBill, assertPurchaseNote } from "./accounting/purchaseNotePolicy";
+import { assertCreditNoteWithinBill, assertPurchaseNote, noteExpenseAccount } from "./accounting/purchaseNotePolicy";
 import { inputVatLedgerService } from "./accounting/inputVatLedger.service";
 import { BadRequestError, BusinessRuleError, ConflictError, NotFoundError } from "../lib/errors";
 import { pick, assertAmount, assertRate, assertDateString } from "../lib/writeGuards";
@@ -225,6 +225,11 @@ export const billsService = {
     // the same rule resolveExpenseLine applies at posting, checked at entry so
     // a wrong choice is refused when it is made, not when it is approved.
     if (billData.expenseAccountId != null) await assertExpenseAccount(billData.expenseAccountId);
+    // 🔴 AP-1 (owner, 2026-12-07): a supplier NOTE carries the account its original bill posted to — inherited here,
+    //    like its supplier, before the VAT default, L4 and the evidence verdict read it; a value sent for a note is not
+    //    consulted. (An opening payable's note keeps its own: the original settles none — see `originalExpenseAccount`.)
+    const noteAccount = await noteExpenseAccount(billData.documentType, billData.creditNoteAgainstBillId);
+    if (noteAccount) billData.expenseAccountId = noteAccount.accountId;
     // 🔴 G04 (2026-10-07): the asset a bill capitalises is THIS company's. The
     // column had no foreign key: another tenant's asset, the other company's,
     // and a missing id were all stored (approval later answered 404). Refused
@@ -398,6 +403,9 @@ export const billsService = {
       Object.assign(values, merged);
     }
     if (values.expenseAccountId != null) await assertExpenseAccount(values.expenseAccountId);
+    // 🔴 AP-1: a note's account is its original's after every write — an edit cannot move it (see create).
+    const noteAccount = await noteExpenseAccount(existing.documentType, existing.creditNoteAgainstBillId);
+    if (noteAccount) values.expenseAccountId = noteAccount.accountId;
     if (values.date !== undefined) {
       assertDateString(values.date, "date");
       // Owner policy (2026-08-23): a document must not be DATED into a closed
