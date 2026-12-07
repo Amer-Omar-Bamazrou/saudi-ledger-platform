@@ -35,6 +35,34 @@ const refuse = (code: string, error: string, field?: string, status = 422): neve
   throw new BusinessRuleError(status, { code, error, ...(field ? { field } : {}) });
 };
 
+/**
+ * 🔴 13B-2 D-3 / D-7 (owner, 2026-12-07): a supplier CREDIT or DEBIT note against a bill that CAPITALISED a fixed asset is
+ * REFUSED — by the ORIGINAL bill's `capitalises_asset_id`, which is where the asset is recorded (a note never carries it:
+ * the old check read the note's own field, which is null on every note, so the note posted to an EXPENSE account and the
+ * asset's cost never moved). Until the accounting treatment is confirmed (the cost, its depreciation, the VAT and the
+ * supplier's balance — a question for the accountant, Stage 1c), such a note is refused rather than posted wrongly.
+ * The words name no step the product does not have: there is no asset cost adjustment today.
+ * ONE refusal, read at create (`assertPurchaseNote`) and again at approval (`bills.approvable`).
+ */
+export function refuseNoteAgainstCapitalisedBill(originalBillNumber: string | null): never {
+  // null: the note itself names an asset (no capitalising original to name)
+  const opening = originalBillNumber
+    ? { en: `Bill ${originalBillNumber} bought a fixed asset. A supplier's credit or debit note against it cannot be recorded yet`,
+        ar: `الفاتورة ${originalBillNumber} اشترت أصلاً ثابتاً. لا يمكن بعدُ تسجيل إشعار دائن أو مدين من المورد مقابلها` }
+    : { en: "This note names a fixed asset. A supplier's credit or debit note cannot adjust a fixed asset yet",
+        ar: "هذا الإشعار يشير إلى أصل ثابت. لا يمكن بعدُ أن يعدّل إشعار دائن أو مدين من المورد أصلاً ثابتاً" };
+  throw new BusinessRuleError(422, {
+    code: "note_against_capitalised_bill",
+    field: "creditNoteAgainstBillId",
+    error:
+      `${opening.en}: the change would have to go into the asset's cost and its depreciation, and that is not supported. ` +
+      "Nothing was posted, and the bill and the asset are unchanged. Keep the supplier's note on file.",
+    errorAr:
+      `${opening.ar}، لأن التعديل يجب أن ينعكس على تكلفة الأصل واستهلاكه، وهذا غير مدعوم حالياً. ` +
+      "لم يُرحَّل شيء، وبقيت الفاتورة والأصل دون تغيير. احتفظ بإشعار المورد في ملفاتك.",
+  });
+}
+
 /** How much of one bill has already been credited by notes that are IN the books. */
 export async function creditedAgainst(billId: number, excludeNoteId?: number): Promise<number> {
   const [row] = await db.execute<{ v: string }>(sql`
@@ -82,6 +110,8 @@ export async function assertPurchaseNote(
   if (["draft", "submitted"].includes(original!.status)) {
     refuse("bill_not_approved", `Bill ${original!.billNumber} is ${original!.status} and carries no payable to adjust yet.`, "creditNoteAgainstBillId", 409);
   }
+  // 13B-2 D-3 / D-7: refused here, before a draft is written, by the ORIGINAL's field (and again at approval)
+  if (original!.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(original!.billNumber);
 
   /**
    * 🔴 The ceiling for a CREDIT note is what the bill was CHARGED, less what
