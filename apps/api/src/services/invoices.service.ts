@@ -20,7 +20,7 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared";
 import { ConflictError, NotFoundError, BadRequestError, BusinessRuleError } from "../lib/errors";
 import { pick, assertAmount, assertRate, assertDateString, assertTaxCategoryCode } from "../lib/writeGuards";
-import { assertNoteCustomerIsOriginals, assertNoteIsValid, isNoteType } from "./creditNotes";
+import { assertNoteCustomerIsOriginals, assertNoteIsValid, isNoteType, resolveNoteLineTreatments } from "./creditNotes";
 import { auditService } from "./audit.service";
 import { periodRecordsService } from "./periodRecords.service";
 import { postJournalEntry } from "./accounting/glPosting";
@@ -223,7 +223,10 @@ export const invoicesService = {
     // summing the rounded values makes header = Σ lines by construction.
     let subtotal = 0;
     let vatTotal = 0;
-    const preparedItems = items.map((it: any, i: number) => {
+    // 🔴 AR-2: a credit or debit note's lines take the VAT treatment of the invoice it corrects — set here, before
+    // each line's VAT is computed from its rate (refused in words when the request names another, or several fit).
+    const lineInputs = await resolveNoteLineTreatments(invData.documentType, invData.originalInvoiceId, items as Record<string, unknown>[]);
+    const preparedItems = lineInputs.map((it: any, i: number) => {
       const lineTotal = Number(it.quantity) * Number(it.unitPrice);
       const disc = Number(it.discount ?? 0);
       const base = round2(lineTotal - disc);
@@ -346,6 +349,7 @@ export const invoicesService = {
         customerId: invData.customerId != null ? Number(invData.customerId) : null,
         noteReason: invData.noteReason,
         total,
+        lines: preparedItems,
         chargeSubstance: invData.chargeSubstance ?? null,
         chargeEventDate: invData.chargeEventDate ?? null,
         noteDate: invData.date ?? null,
@@ -497,7 +501,9 @@ export const invoicesService = {
       await assertProductsOwned(items as Array<{ productId?: unknown }>); // G04 — the draft edit writes lines too
       let subtotal = 0;
       let vatTotal = 0;
-      prepared = (items as any[]).map((it, i) => {
+      // 🔴 AR-2: a draft note's edited lines take the VAT treatment of the invoice it corrects, as at create.
+      const lineInputs = await resolveNoteLineTreatments(existing.documentType, existing.originalInvoiceId, items as Record<string, unknown>[]);
+      prepared = (lineInputs as any[]).map((it, i) => {
         assertAmount(it.quantity, `item ${i + 1} quantity`, { min: 0, allowZero: true });
         assertAmount(it.unitPrice, `item ${i + 1} unit price`, { min: 0, allowZero: true });
         if (it.discount != null) assertAmount(it.discount, `item ${i + 1} discount`, { min: 0, allowZero: true });
@@ -520,6 +526,22 @@ export const invoicesService = {
       });
       const total = round2(subtotal + vatTotal - Number(existing.discount ?? 0));
       totals = { subtotal: subtotal.toFixed(2), vatAmount: vatTotal.toFixed(2), total: total.toFixed(2) };
+      // 🔴 AR-2 (owner D2): an edited credit or debit note is re-validated against its original as at create — its
+      // total, and per VAT category — so the edit is refused now rather than at approval.
+      if (existing.documentType === "credit_note" || existing.documentType === "debit_note") {
+        await assertNoteIsValid({
+          documentType: existing.documentType,
+          originalInvoiceId: existing.originalInvoiceId,
+          customerId: values.customerId !== undefined ? values.customerId : existing.customerId,
+          noteReason: existing.noteReason,
+          total,
+          lines: prepared,
+          excludeNoteId: existing.id,
+          chargeSubstance: existing.chargeSubstance,
+          chargeEventDate: existing.chargeEventDate,
+          noteDate: values.date ?? existing.date,
+        });
+      }
     }
 
     // 🔴 PR B (R1): the edit applies only while the invoice is still a draft, in the same statement.

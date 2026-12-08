@@ -7,11 +7,14 @@
  * same table, same approval workflow, same ZATCA chain.
  */
 import { BusinessRuleError, NotFoundError } from "../lib/errors";
+import { isIntegerId } from "../lib/inputGuards";
 import { invoicesRepository } from "../repositories/invoices.repository";
-import { assertNotReversedOpening } from "./accounting/openingReversed";
+import { assertNotReversedOpening, isReversedOpening } from "./accounting/openingReversed";
 import { INVOICE_IN_BOOKS_STATUSES, ADVANCE_CREDIT_NOTE_TYPE, isAdvanceInvoiceType, isRecoveryInvoiceType } from "@workspace/shared";
 import { advanceInvoicesRepository } from "../repositories/advanceInvoices.repository";
 import { migrationCorrectionService } from "./migrationCorrection.service";
+import { migrationRepository } from "../repositories/migration.repository";
+import { round2 } from "../lib/money";
 import { CHARGE_SUBSTANCES } from "@workspace/shared";
 
 /**
@@ -147,6 +150,8 @@ export async function assertNoteIsValid(input: {
   customerId: number | null | undefined;
   noteReason: string | null | undefined;
   total: number;
+  /** AR-2 — the note's lines (the prepared request lines at create/edit, the stored lines at approval). Required. */
+  lines: ReadonlyArray<NoteLineFacts>;
   /** Set when re-checking an existing note, so it does not count against itself. */
   excludeNoteId?: number;
   /** Decision 8 — a DEBIT note's substance, the day the price changed, and the note's own date. */
@@ -286,6 +291,10 @@ export async function assertNoteIsValid(input: {
     assertChargeEventDate(input.chargeEventDate, original, input.noteDate);
   }
 
+  // ── AR-2: every line's VAT treatment is one the original has (re-read at approval, so a draft written before the
+  // rule is refused before anything is issued) ──
+  await assertNoteLinesOnOriginal(original, input.lines, input.documentType);
+
   // ── Over-crediting guard ────────────────────────────────────────────────
   // Only credit notes are capped: they give value back, so crediting more than
   // was invoiced is a real tax exposure. A DEBIT note adds charges and has no
@@ -312,6 +321,236 @@ export async function assertNoteIsValid(input: {
         originalTotal: fmt(originalTotal),
         alreadyCredited: fmt(alreadyCredited),
         remaining: fmt(remaining),
+      });
+    }
+    // ── AR-2 (owner D2): and within each VAT category — the total above can hold while one category is over ──
+    await assertCreditWithinEachCategory(original, input.lines, input.excludeNoteId);
+  }
+}
+
+// ── AR-2 (owner, 2026-12-07; decisions D1–D3, 2026-12-08): a note's VAT treatment is the ORIGINAL's ────────────────
+// VAT Implementing Regulations Art. 40(3): the adjustment is to the output tax OF THAT SUPPLY, recomputed on the changed
+// consideration; Art. 54(1) (the Arabic): a credit note corrects the tax CHARGED in the invoice. So a note line takes
+// the category, rate and exemption reason of the invoice it corrects — never the request's. Capping a credit note PER
+// CATEGORY (its amount before VAT as well as its VAT) is the owner's decision D2, not a text of the Regulations; the
+// words of that refusal therefore cite no article. Evidence and sources: the AR-2 PR record.
+
+type VatCategory = "S" | "Z" | "E" | "O";
+
+/** One VAT treatment of the ORIGINAL — what a note line may take. `rate` null: a migration record that stated none. */
+export interface NoteTreatment {
+  category: VatCategory;
+  rate: number | null;
+  reasonCode: string | null;
+  reasonText: string | null;
+}
+
+/** A note line as the checks read it: the prepared request line at create/edit, the stored line at approval. */
+export interface NoteLineFacts {
+  taxCategoryCode?: string | null;
+  vatRate?: unknown;
+  taxExemptionReasonCode?: string | null;
+  vatAmount?: unknown;
+  total?: unknown;
+}
+
+const CATEGORY_WORDS: Record<VatCategory, { en: string; ar: string }> = {
+  S: { en: "standard-rated", ar: "خاضع للنسبة الأساسية" },
+  Z: { en: "zero-rated", ar: "خاضع لنسبة الصفر" },
+  E: { en: "exempt", ar: "معفى من الضريبة" },
+  O: { en: "out of scope", ar: "خارج النطاق" },
+};
+
+type Invoice = NonNullable<Awaited<ReturnType<typeof invoicesRepository.findById>>[number]>;
+
+const textOf = (v: unknown): string | null => (v == null || String(v).trim() === "" ? null : String(v).trim());
+const rateOf = (v: unknown): number | null => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : round2(Number(v)));
+const fmtRate = (r: number): string => (Number.isInteger(r) ? String(r) : r.toFixed(2));
+
+/** The category a line is FILED under — the VAT return's own reading (reports.service): no recorded category files as S when the line carries VAT, else Z. */
+function filedCategory(code: string | null | undefined, vat: number): VatCategory {
+  const c = textOf(code)?.toUpperCase();
+  return c === "S" || c === "Z" || c === "E" || c === "O" ? c : vat > 0 ? "S" : "Z";
+}
+
+function describe(t: { category: VatCategory | null; rate: number | null; reasonCode: string | null }, lang: "en" | "ar"): string {
+  return [t.category ? CATEGORY_WORDS[t.category][lang] : null, t.rate != null ? `${fmtRate(t.rate)}%` : null, t.reasonCode ? `(${t.reasonCode})` : null]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * The original's treatments. An invoice with lines: their distinct (category as filed, rate, reason). An OPENING
+ * invoice (no lines): the VAT the migration RECORDED (owner D3) — or null when it recorded no category, and the note
+ * then states its own under today's rule (open question AR-2-Q1).
+ */
+async function originalTreatments(original: Invoice): Promise<NoteTreatment[] | null> {
+  const items = await invoicesRepository.itemsByInvoice(original.id);
+  if (items.length > 0) {
+    const out = new Map<string, NoteTreatment>();
+    for (const it of items) {
+      const t: NoteTreatment = {
+        category: filedCategory(it.taxCategoryCode, money(it.vatAmount)),
+        rate: round2(money(it.vatRate)),
+        reasonCode: textOf(it.taxExemptionReasonCode),
+        reasonText: textOf(it.taxExemptionReasonText),
+      };
+      const key = `${t.category}|${t.rate}|${t.reasonCode ?? ""}`;
+      if (!out.has(key)) out.set(key, t);
+    }
+    return [...out.values()];
+  }
+  if (!original.isOpening || original.migrationOpenItemId == null) return null;
+  const hist = await migrationRepository.openItemHistoricalVat(original.migrationOpenItemId);
+  const rate = hist?.rate != null && Number.isFinite(hist.rate) ? round2(hist.rate) : null;
+  const recorded = textOf(hist?.category)?.toUpperCase() ?? null;
+  const category = (recorded ?? (rate != null && rate > 0 ? "S" : null)) as VatCategory | null;
+  if (!category) return null;
+  return [{ category, rate: rate ?? (category === "S" ? null : 0), reasonCode: null, reasonText: null }];
+}
+
+/** The one treatment a line takes: refused when none fits (a treatment the original does not have) or several do (D1). */
+function matchTreatment(
+  original: Invoice,
+  treatments: readonly NoteTreatment[],
+  line: { taxCategoryCode?: unknown; vatRate?: unknown; taxExemptionReasonCode?: unknown },
+  index: number,
+  documentType: NoteType,
+): NoteTreatment {
+  const cat = (textOf(line.taxCategoryCode)?.toUpperCase() ?? null) as VatCategory | null;
+  const rate = rateOf(line.vatRate);
+  const reason = textOf(line.taxExemptionReasonCode);
+  const fits = treatments.filter(
+    (t) =>
+      (cat == null || t.category === cat) &&
+      (rate == null || t.rate == null || t.rate === rate) &&
+      (reason == null || t.reasonCode == null || t.reasonCode === reason) &&
+      // a record that stated a category but no rate: a standard-rated line has a positive rate, any other none
+      (t.rate != null || rate == null || (t.category === "S") === rate > 0),
+  );
+  if (fits.length === 1) return fits[0]!;
+  const n = original.invoiceNumber;
+  const lineNo = index + 1;
+  if (fits.length === 0) {
+    const asked = { category: cat, rate, reasonCode: reason };
+    const source = original.isOpening ? ", as the migration recorded it" : "";
+    const sourceAr = original.isOpening ? "، كما سجّلها ترحيل البيانات" : "";
+    throw new BusinessRuleError(422, {
+      code: "note_line_treatment_not_on_original",
+      field: "items",
+      line: lineNo,
+      error:
+        `Line ${lineNo} (${describe(asked, "en") || "no VAT treatment stated"}) is not a VAT treatment of invoice ${n}. A ${LABEL[documentType]} takes the VAT treatment ` +
+        `of the invoice it corrects — here${source}: ${treatments.map((t) => describe(t, "en")).join("; ")}. Use one of these. Nothing was changed.`,
+      errorAr:
+        `البند ${lineNo} («${describe(asked, "ar") || "دون معاملة ضريبية"}») ليس من المعاملات الضريبية للفاتورة ${n}. يأخذ ${LABEL_AR[documentType]} المعاملة الضريبية ` +
+        `للفاتورة التي يصحّحها، وهي هنا${sourceAr}: ${treatments.map((t) => describe(t, "ar")).join("؛ ")}. استخدم إحداها. لم يتغيّر شيء.`,
+      treatments: treatments.map((t) => ({ category: t.category, rate: t.rate, reasonCode: t.reasonCode })),
+    });
+  }
+  throw new BusinessRuleError(422, {
+    code: "note_line_treatment_ambiguous",
+    field: "items",
+    line: lineNo,
+    error:
+      `Line ${lineNo}: invoice ${n} has lines in more than one VAT treatment this line could correct (${fits.map((t) => describe(t, "en")).join("; ")}), ` +
+      `and the line's rate does not tell them apart. Name the category the line corrects (through the API: taxCategoryCode; the Credit & debit notes page cannot name it yet). Nothing was changed.`,
+    errorAr:
+      `البند ${lineNo}: تتضمن الفاتورة ${n} بنودًا بأكثر من معاملة ضريبية يمكن أن يصحّحها هذا البند (${fits.map((t) => describe(t, "ar")).join("؛ ")})، ` +
+      `ولا تميّز نسبة الضريبة في البند بينها. حدّد الفئة التي يصحّحها البند (عبر واجهة البرمجة: taxCategoryCode؛ لا تتيح صفحة الإشعارات ذلك بعد). لم يتغيّر شيء.`,
+    treatments: fits.map((t) => ({ category: t.category, rate: t.rate, reasonCode: t.reasonCode })),
+  });
+}
+
+/**
+ * 🔴 AR-2 — set each REQUEST line's category, rate and exemption reason from the invoice the note corrects, BEFORE its
+ * VAT is computed from the rate (create, and a draft note's line edit). Refuses a line naming a treatment the invoice
+ * does not have, and one the invoice's treatments leave ambiguous (D1). Returns the lines as they are when the note's
+ * original cannot be corrected by an ordinary note at all — `assertNoteIsValid` then refuses that by name — or records
+ * no VAT treatment (an opening invoice with nothing recorded: today's rule, AR-2-Q1).
+ */
+export async function resolveNoteLineTreatments<T extends Record<string, unknown>>(documentType: unknown, originalInvoiceId: unknown, items: readonly T[]): Promise<T[]> {
+  if (documentType !== "credit_note" && documentType !== "debit_note") return [...items];
+  const id = Number(originalInvoiceId);
+  if (!isIntegerId(id)) return [...items];
+  const [original] = await invoicesRepository.findById(id);
+  if (
+    !original ||
+    !ISSUED_STATUSES.includes(original.status) ||
+    isNoteType(original.documentType) ||
+    isRecoveryInvoiceType(original.documentType) ||
+    isAdvanceInvoiceType(original.documentType) ||
+    // an opening invoice a note cannot correct yet (reversed, or its e-invoicing identity unstated): its own refusal comes first
+    (original.isOpening && (isReversedOpening(original) || !(await migrationCorrectionService.noteEligibility(original)).eligible))
+  ) {
+    return [...items];
+  }
+  const treatments = await originalTreatments(original);
+  if (!treatments) return [...items];
+  return items.map((it, i) => {
+    const t = matchTreatment(original, treatments, it, i, documentType);
+    return {
+      ...it,
+      taxCategoryCode: t.category,
+      vatRate: t.rate ?? it.vatRate,
+      taxExemptionReasonCode: t.reasonCode ?? textOf(it.taxExemptionReasonCode),
+      taxExemptionReasonText: t.reasonCode ? t.reasonText : (it.taxExemptionReasonText ?? null),
+    } as T;
+  });
+}
+
+/** AR-2 — every line of the note (as it will be issued) carries a treatment of the original. */
+async function assertNoteLinesOnOriginal(original: Invoice, lines: ReadonlyArray<NoteLineFacts>, documentType: NoteType): Promise<void> {
+  const treatments = await originalTreatments(original);
+  if (!treatments) return;
+  lines.forEach((l, i) => matchTreatment(original, treatments, l, i, documentType));
+}
+
+function byCategory(lines: ReadonlyArray<NoteLineFacts>): Map<VatCategory, { net: number; vat: number }> {
+  const out = new Map<VatCategory, { net: number; vat: number }>();
+  for (const l of lines) {
+    const vat = money(l.vatAmount);
+    const net = round2(money(l.total) - vat);
+    const c = filedCategory(l.taxCategoryCode ?? null, vat);
+    const cur = out.get(c) ?? { net: 0, vat: 0 };
+    out.set(c, { net: round2(cur.net + net), vat: round2(cur.vat + vat) });
+  }
+  return out;
+}
+
+/**
+ * 🔴 AR-2 (owner D2, 2026-12-08) — a credit note takes back, in each VAT category, no more than the invoice charged in
+ * it less the credit notes already ISSUED against it (the same set the total cap counts; re-read at approval under the
+ * issuance lock). An opening invoice records no composition, so only its total cap applies (AR-2-Q1).
+ */
+async function assertCreditWithinEachCategory(original: Invoice, lines: ReadonlyArray<NoteLineFacts>, excludeNoteId: number | undefined): Promise<void> {
+  const originalItems = await invoicesRepository.itemsByInvoice(original.id);
+  if (originalItems.length === 0) return;
+  const charged = byCategory(originalItems);
+  const earlier = (await invoicesRepository.notesAgainst(original.id, "credit_note")).filter((n) => n.id !== excludeNoteId);
+  const credited = byCategory((await Promise.all(earlier.map((n) => invoicesRepository.itemsByInvoice(n.id)))).flat());
+  for (const [c, note] of byCategory(lines)) {
+    const ch = charged.get(c) ?? { net: 0, vat: 0 };
+    const cr = credited.get(c) ?? { net: 0, vat: 0 };
+    const left = { net: Math.max(0, round2(ch.net - cr.net)), vat: Math.max(0, round2(ch.vat - cr.vat)) };
+    if (note.net > left.net + 0.005 || note.vat > left.vat + 0.005) {
+      const w = CATEGORY_WORDS[c];
+      throw new BusinessRuleError(409, {
+        code: "note_over_credit_category",
+        field: "items",
+        category: c,
+        error:
+          `This credit note takes back ${fmt(note.net)} before VAT and ${fmt(note.vat)} VAT in ${w.en} supplies, but invoice ${original.invoiceNumber} charged ` +
+          `${fmt(ch.net)} and ${fmt(ch.vat)} VAT in them, of which ${fmt(left.net)} and ${fmt(left.vat)} VAT are left to credit. A credit note cannot take back ` +
+          `more than the invoice charged in a category. Nothing was changed.`,
+        errorAr:
+          `يسترد هذا الإشعار الدائن ${fmt(note.net)} قبل الضريبة و${fmt(note.vat)} ضريبة في فئة «${w.ar}»، بينما حمّلت الفاتورة ${original.invoiceNumber} في هذه الفئة ` +
+          `${fmt(ch.net)} و${fmt(ch.vat)} ضريبة، والمتبقي منها للإشعار ${fmt(left.net)} و${fmt(left.vat)} ضريبة. لا يسترد الإشعار الدائن أكثر مما حمّلته الفاتورة ` +
+          `في الفئة. لم يتغيّر شيء.`,
+        chargedNet: fmt(ch.net),
+        chargedVat: fmt(ch.vat),
+        leftNet: fmt(left.net),
+        leftVat: fmt(left.vat),
       });
     }
   }

@@ -214,6 +214,7 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
       customerId: inv.customerId,
       noteReason: inv.noteReason,
       total: toNum(inv.total),
+      lines: await invoicesRepository.itemsByInvoice(inv.id),
       excludeNoteId: inv.id,
       chargeSubstance: inv.chargeSubstance,
       chargeEventDate: inv.chargeEventDate,
@@ -323,6 +324,7 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
       customerId: inv.customerId,
       noteReason: inv.noteReason,
       total: toNum(inv.total),
+      lines: issuingItems,
       excludeNoteId: inv.id,
     });
   }

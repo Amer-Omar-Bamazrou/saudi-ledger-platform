@@ -197,6 +197,12 @@ export const migrationRepository = {
   updateOpenItem(rowId: number, values: Partial<typeof migrationOpenItemsTable.$inferInsert>) {
     return db.update(migrationOpenItemsTable).set(values).where(eq(migrationOpenItemsTable.id, rowId)).returning();
   },
+  /** AR-2 (owner D3, 2026-12-08): the VAT category and rate the migration RECORDED for one open item, or null when it recorded none. */
+  async openItemHistoricalVat(itemId: number): Promise<{ category: string | null; rate: number | null } | null> {
+    const [row] = await db.select({ historicalVat: migrationOpenItemsTable.historicalVat }).from(migrationOpenItemsTable).where(eq(migrationOpenItemsTable.id, itemId));
+    const hv = (row?.historicalVat ?? null) as { category?: string | null; rate?: number | string | null } | null;
+    return hv ? { category: hv.category ?? null, rate: hv.rate == null ? null : Number(hv.rate) } : null;
+  },
   updateAdvance(rowId: number, values: Partial<typeof migrationAdvancesTable.$inferInsert>) {
     return db.update(migrationAdvancesTable).set(values).where(eq(migrationAdvancesTable.id, rowId)).returning();
   },
