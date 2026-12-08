@@ -7,6 +7,7 @@
  * same table, same approval workflow, same ZATCA chain.
  */
 import { BusinessRuleError, NotFoundError } from "../lib/errors";
+import { isIntegerId } from "../lib/inputGuards";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { assertNotReversedOpening, isReversedOpening } from "./accounting/openingReversed";
 import { INVOICE_IN_BOOKS_STATUSES, ADVANCE_CREDIT_NOTE_TYPE, isAdvanceInvoiceType, isRecoveryInvoiceType } from "@workspace/shared";
@@ -471,7 +472,7 @@ function matchTreatment(
 export async function resolveNoteLineTreatments<T extends Record<string, unknown>>(documentType: unknown, originalInvoiceId: unknown, items: readonly T[]): Promise<T[]> {
   if (documentType !== "credit_note" && documentType !== "debit_note") return [...items];
   const id = Number(originalInvoiceId);
-  if (!Number.isInteger(id) || id <= 0) return [...items];
+  if (!isIntegerId(id)) return [...items];
   const [original] = await invoicesRepository.findById(id);
   if (
     !original ||
