@@ -211,6 +211,7 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
     await assertNoteIsValid({
       documentType: inv.documentType,
       originalInvoiceId: inv.originalInvoiceId,
+      customerId: inv.customerId,
       noteReason: inv.noteReason,
       total: toNum(inv.total),
       excludeNoteId: inv.id,
@@ -319,6 +320,7 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
     await assertNoteIsValid({
       documentType: inv.documentType,
       originalInvoiceId: inv.originalInvoiceId,
+      customerId: inv.customerId,
       noteReason: inv.noteReason,
       total: toNum(inv.total),
       excludeNoteId: inv.id,

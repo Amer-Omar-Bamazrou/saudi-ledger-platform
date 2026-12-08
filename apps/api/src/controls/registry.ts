@@ -1227,4 +1227,17 @@ export const CONTROLS: readonly Control[] = [
     ],
     provingTests: ["permission-reconcile.test.ts", "permission-startup-check.test.ts", "permission-grant-migration-ratchet.test.ts"],
   },
+  {
+    id: "AR-1",
+    title: "A sales note (a credit note, a debit note, or a credit note against an advance tax invoice) names the same customer and the same company as the invoice it corrects — refused in words at create, at a draft note's edit and at both approval passes, and beneath every writer by the database (under a tenant's RLS another organisation's invoice reads as nothing and is refused).",
+    answers: [],
+    type: "preventive",
+    activation: ALWAYS,
+    refusalCodes: ["note_customer_not_original"],
+    points: [
+      trigger("invoices", "invoices_note_references_check"),
+      code(`${API}/services/creditNotes.ts`, "assertNoteCustomerIsOriginals"),
+    ],
+    provingTests: ["ar-note-customer-is-originals.test.ts"],
+  },
 ];

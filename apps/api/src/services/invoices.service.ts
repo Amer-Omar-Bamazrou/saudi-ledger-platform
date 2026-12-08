@@ -20,7 +20,7 @@
 import { DEFAULT_VAT_RATE } from "@workspace/shared";
 import { ConflictError, NotFoundError, BadRequestError, BusinessRuleError } from "../lib/errors";
 import { pick, assertAmount, assertRate, assertDateString, assertTaxCategoryCode } from "../lib/writeGuards";
-import { assertNoteIsValid, isNoteType } from "./creditNotes";
+import { assertNoteCustomerIsOriginals, assertNoteIsValid, isNoteType } from "./creditNotes";
 import { auditService } from "./audit.service";
 import { periodRecordsService } from "./periodRecords.service";
 import { postJournalEntry } from "./accounting/glPosting";
@@ -343,6 +343,7 @@ export const invoicesService = {
       await assertNoteIsValid({
         documentType: invData.documentType,
         originalInvoiceId: invData.originalInvoiceId,
+        customerId: invData.customerId != null ? Number(invData.customerId) : null,
         noteReason: invData.noteReason,
         total,
         chargeSubstance: invData.chargeSubstance ?? null,
@@ -476,6 +477,12 @@ export const invoicesService = {
             : "A credit note against an advance tax invoice takes its amount, line and customer from the advance it cancels. Delete this draft and issue another for a different amount.",
         field: items !== undefined ? "items" : "customerId",
       });
+    }
+    // 🔴 AR-1: a draft NOTE keeps its original's customer — an edit naming another (or none) is refused in words;
+    // migration 0179 holds the same rule beneath every writer.
+    if (values.customerId !== undefined && isNoteType(existing.documentType) && existing.originalInvoiceId != null) {
+      const [original] = await invoicesRepository.findById(existing.originalInvoiceId);
+      if (original) assertNoteCustomerIsOriginals(existing.documentType, values.customerId, original);
     }
     const prepaymentsInput = (data as { prepayments?: unknown }).prepayments;
     if (isNoteType(existing.documentType) || isAdvanceInvoiceType(existing.documentType)) assertNoPrepaymentsOnNote(prepaymentsInput);

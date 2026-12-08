@@ -76,6 +76,40 @@ function assertChargeSubstance(substance: string | null | undefined): void {
   }
 }
 
+const LABEL_AR: Record<NoteType, string> = {
+  credit_note: "الإشعار الدائن",
+  debit_note: "الإشعار المدين",
+  advance_credit_note: "الإشعار الدائن عن الدفعة المقدمة",
+};
+
+/**
+ * 🔴 AR-1 (owner, 2026-12-07) — a note names the customer of the invoice it corrects. A note corrects ONE sale: its
+ * amount settles that invoice and belongs on that customer's account, and its tax document names that buyer. An
+ * original issued with no customer is corrected only by a note with none. Held again beneath every writer by the
+ * database (migration 0179, `invoices_note_references_check`); this is the refusal in words. Runs wherever
+ * `assertNoteIsValid` runs — create and both approval passes — and at a draft note's edit (`invoices.service`).
+ */
+export function assertNoteCustomerIsOriginals(
+  documentType: NoteType,
+  customerId: number | null | undefined,
+  original: { invoiceNumber: string; customerId: number | null },
+): void {
+  if ((customerId ?? null) === (original.customerId ?? null)) return;
+  const label = LABEL[documentType];
+  const labelAr = LABEL_AR[documentType];
+  const n = original.invoiceNumber;
+  throw new BusinessRuleError(422, {
+    code: "note_customer_not_original",
+    field: "customerId",
+    error: original.customerId == null
+      ? `Invoice ${n} was issued without a named customer, so a ${label} against it names no customer either. Remove the customer. Nothing was changed.`
+      : `A ${label} against invoice ${n} must name the customer that invoice was issued to: it corrects that sale, so its amount settles that invoice and belongs on that customer's account. Choose the invoice's customer. Nothing was changed.`,
+    errorAr: original.customerId == null
+      ? `صدرت الفاتورة ${n} دون تحديد عميل، لذا لا يُحدَّد عميل في ${labelAr} المقابل لها أيضًا. أزل العميل. لم يتغيّر شيء.`
+      : `يجب أن يُصدَر ${labelAr} المقابل للفاتورة ${n} للعميل نفسه الذي صدرت له الفاتورة، لأنه يصحّح عملية البيع تلك: يُسوّى مبلغه على تلك الفاتورة ويُقيَّد في حساب ذلك العميل. اختر عميل الفاتورة. لم يتغيّر شيء.`,
+  });
+}
+
 function assertChargeEventDate(eventDate: string | null | undefined, original: { date: string; invoiceNumber: string }, noteDate: string | null | undefined): void {
   if (!eventDate) {
     throw new BusinessRuleError(400, { code: "charge_event_date_required", error: "Enter the date the price changed: the Art. 54(6) deadline runs from it.", field: "chargeEventDate" });
@@ -109,6 +143,8 @@ function assertChargeEventDate(eventDate: string | null | undefined, original: {
 export async function assertNoteIsValid(input: {
   documentType: NoteType;
   originalInvoiceId: number | null | undefined;
+  /** AR-1 — the customer the NOTE names (required: every caller states it, so none can forget the check). */
+  customerId: number | null | undefined;
   noteReason: string | null | undefined;
   total: number;
   /** Set when re-checking an existing note, so it does not count against itself. */
@@ -212,6 +248,9 @@ export async function assertNoteIsValid(input: {
       field: "originalInvoiceId",
     });
   }
+
+  assertNoteCustomerIsOriginals(input.documentType, input.customerId, original);
+
   if (input.documentType === ADVANCE_CREDIT_NOTE_TYPE) {
     if (!isAdvanceInvoiceType(original.documentType)) {
       throw new BusinessRuleError(409, {
