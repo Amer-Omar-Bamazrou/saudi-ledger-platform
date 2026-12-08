@@ -73,12 +73,21 @@ export interface EnqueueResult {
  * issuance for onboarded companies rather than degrading quietly. That is the
  * same fail-closed posture as `requireIssuanceSeller` in M11.6.
  */
+/**
+ * Is this company a Phase-2 taxpayer — its active ZATCA credential in this environment, metadata only (no key
+ * material). ONE question, asked here and by issuance's checks before the ICV (AR-4, invoices.approvable.ts), so the
+ * two can never disagree about which companies build a ZATCA document.
+ */
+export async function zatcaCredentialOf(companyId: string) {
+  return signingService.findActiveMetadata(companyId, loadEnv().ZATCA_ENVIRONMENT);
+}
+
 export async function enqueueEInvoice(invoice: EnqueueTarget): Promise<EnqueueResult> {
   const env = loadEnv();
   const environment = env.ZATCA_ENVIRONMENT;
 
   // Is this company a Phase-2 taxpayer? Metadata only — no key material.
-  const credential = await signingService.findActiveMetadata(invoice.companyId, environment);
+  const credential = await zatcaCredentialOf(invoice.companyId);
   if (!credential) {
     logger.debug(
       { companyId: invoice.companyId, invoiceId: invoice.id, environment },

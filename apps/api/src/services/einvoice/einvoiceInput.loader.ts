@@ -22,6 +22,7 @@ import { assembleEInvoiceInput } from "./einvoiceInput.assembler";
 import { advanceInvoicesRepository } from "../../repositories/advanceInvoices.repository";
 import { paymentsRepository } from "../../repositories/payments.repository";
 import { migrationCorrectionService } from "../migrationCorrection.service";
+import { originalIssuedType } from "./noteIssuedType";
 import type { EInvoiceInput } from "./types";
 
 /**
@@ -82,8 +83,21 @@ export async function loadEInvoiceInput(
   const originalRow = invoice.originalInvoiceId
     ? (await invoicesRepository.findById(invoice.originalInvoiceId))[0] ?? null
     : null;
+  // 🔴 AR-4: and the type the original was ISSUED as, read from its issued record (noteIssuedType.ts) — the note's
+  // type. A note whose original's type no record states is refused at approval, in words, before this runs; this
+  // refuses it again rather than build the document as either type.
+  const originalType = originalRow ? await originalIssuedType(originalRow) : null;
+  if (originalRow && originalType?.subtype == null) {
+    throw new BusinessRuleError(422, {
+      error: `No record states whether ${originalRow.invoiceNumber} was issued as a standard or a simplified tax invoice (${originalType?.record}), so a note of it cannot be built as either.`,
+      code: "note_original_type_unknown",
+    });
+  }
   const original = originalRow
-    ? { invoiceNumber: originalRow.isOpening ? (await migrationCorrectionService.noteEligibility(originalRow).then((e) => (e.eligible ? e.referenceNumber : originalRow.invoiceNumber))) : originalRow.invoiceNumber }
+    ? {
+        invoiceNumber: originalRow.isOpening ? (await migrationCorrectionService.noteEligibility(originalRow).then((e) => (e.eligible ? e.referenceNumber : originalRow.invoiceNumber))) : originalRow.invoiceNumber,
+        issuedAs: originalType!.subtype!,
+      }
     : null;
 
   // AP-2: the final invoice's prepayment adjustment rows, each with the
@@ -120,7 +134,7 @@ export async function loadEInvoiceInput(
       // KSA-5: the tax point precedes issuance on a 386 (the receipt date) and on an Art. 40(9) invoice (the payment date).
       supplyDate: advancePayment?.paidAt ?? recoveryPayment?.paidAt ?? null,
     },
-    originalInvoice: original ? { invoiceNumber: original.invoiceNumber } : null,
+    originalInvoice: original ? { invoiceNumber: original.invoiceNumber, issuedAs: original.issuedAs } : null,
     recoveredInvoice: recovered ? { invoiceNumber: recovered.invoiceNumber, badDebtReliefClaimedOn: recovered.badDebtReliefClaimedOn ?? null } : null,
     prepayments,
     items: items.map((it) => ({

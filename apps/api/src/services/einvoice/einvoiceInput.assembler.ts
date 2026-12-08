@@ -105,8 +105,11 @@ export interface AssembleRows {
    * ZATCA's `cac:BillingReference` carries the original's NUMBER, but it is
    * derived from the referenced ROW here — a stored string could drift from the
    * document it names.
+   *
+   * 🔴 AR-4: `issuedAs` is the type the original was ISSUED as (noteIssuedType.ts), and a note takes it — never the
+   * note's own buyer. Required, so a note's type cannot be left to a default.
    */
-  originalInvoice?: { invoiceNumber: string } | null;
+  originalInvoice?: { invoiceNumber: string; issuedAs: EInvoiceSubtype } | null;
   items: Array<{
     description: string;
     quantity: unknown;
@@ -176,6 +179,7 @@ function addressOf(src: {
  * Standard (B2B) vs simplified (B2C) is decided by whether the BUYER is
  * VAT-registered — that is the substantive distinction ZATCA draws, and it also
  * decides clearance vs reporting. A buyer with a VAT number is a business.
+ * 🔴 AR-4: for an invoice, at its issue. A NOTE takes the type its original was issued as (`originalInvoice.issuedAs`).
  */
 export function subtypeFor(customerVatNumber: string | null | undefined): EInvoiceSubtype {
   return customerVatNumber ? "standard" : "simplified";
@@ -246,6 +250,14 @@ export function assembleEInvoiceInput(rows: AssembleRows): EInvoiceInput {
       throw new BusinessRuleError(400, {
         error: "A credit or debit note must state why it was issued (ZATCA rule BR-KSA-17).",
         code: "note_reason_missing",
+      });
+    }
+    // 🔴 AR-4: a note of a standard original is a standard note, which states its buyer's VAT number. The approval of
+    // an onboarded company refuses it first, in words (creditNotes.ts `assertNoteTypeForZatca`); this is the backstop.
+    if (rows.originalInvoice.issuedAs === "standard" && !customer?.taxNumber?.trim()) {
+      throw new BusinessRuleError(422, {
+        error: `A note of a standard tax invoice must state the buyer's VAT number, and its buyer has none (original ${rows.originalInvoice.invoiceNumber}).`,
+        code: "note_standard_buyer_vat_missing",
       });
     }
   } else if (rows.originalInvoice) {
@@ -398,7 +410,8 @@ export function assembleEInvoiceInput(rows: AssembleRows): EInvoiceInput {
     icv: invoice.icv,
     previousInvoiceHash: rows.previousInvoiceHash ?? GENESIS_PIH,
     documentType,
-    subtype: subtypeFor(customer?.taxNumber),
+    // 🔴 AR-4: a note is of the type its original was issued as; an invoice, of its buyer at issue.
+    subtype: isNote ? rows.originalInvoice!.issuedAs : subtypeFor(customer?.taxNumber),
     issuedAt: invoice.issuedAt,
     supplyDate: invoice.supplyDate ?? null,
     currency: invoice.currency ?? "SAR",

@@ -1261,6 +1261,13 @@
       "when": 1796734083988,
       "tag": "0179_19c_ar1_invoice_note_references",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796741220688,
+      "tag": "0180_19c_ar4_note_buyer_from_original",
+      "breakpoints": true
     }
   ]
 }

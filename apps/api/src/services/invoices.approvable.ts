@@ -28,14 +28,15 @@ import { checkPeriodOpen } from "./accounting/periodLock";
 import { generateZatcaQr, computeInvoiceHash, LEGACY_GENESIS_HASH } from "./accounting/zatca";
 import { invoicesRepository, isUnissued, type UnissuedStatus } from "../repositories/invoices.repository";
 import { bankAccountsRepository } from "../repositories/bankAccounts.repository";
-import { assertNoteIsValid, isNoteType } from "./creditNotes";
+import { assertNoteIsValid, assertNoteTypeForZatca, isNoteType, type NoteType } from "./creditNotes";
+import { originalIssuedType } from "./einvoice/noteIssuedType";
 import { paymentsRepository, invoiceSettlementRepository } from "../repositories/payments.repository";
 import { CUSTOMER_CREDIT_ACCOUNT, CUSTOMER_CREDIT_ACCOUNT_NAME, depositLiabilityAccount } from "./accounting/customerCreditPolicy";
 import { round2 } from "../lib/money";
 import { requireIssuanceSeller } from "./sellerIdentity";
-import { captureIssuedParties } from "./issuedParties";
+import { captureIssuedParties, statedBuyerFields } from "./issuedParties";
 import { assertCorrectionIssuable, mirrorRejectedInvoiceEntries } from "./invoiceCorrections.service";
-import { enqueueEInvoice } from "./einvoice/outbox/enqueue";
+import { enqueueEInvoice, zatcaCredentialOf } from "./einvoice/outbox/enqueue";
 import { assertBuyerNationalIdForExemptions } from "./einvoice/buyerNationalId";
 import { assertBuyerAddressForStandardInvoice } from "./einvoice/buyerAddress";
 import { BusinessRuleError, ConflictError } from "../lib/errors";
@@ -234,14 +235,24 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
   if (isAdvance) await assertAdvanceInvoiceIssuable(inv);
   // Phase 18 (the PR C correction route): a correction names a rejected invoice of its own customer and date.
   await assertCorrectionIssuable(inv);
+  // 🔴 AR-4 (owner, 2026-12-07b Part 3 + 2026-12-08b): a note states the buyer its ORIGINAL captured at issue (D1,
+  // 0180) and is of the type its original was issued as (einvoice/noteIssuedType.ts) — never the customer's current
+  // data. For a company onboarded to ZATCA, a note whose original's type no record states, or a standard note with no
+  // buyer VAT number, is refused here in words, before the ICV. The checks below read the buyer the note will state.
+  const noteOriginal = isNoteType(inv.documentType) ? (await invoicesRepository.findById(inv.originalInvoiceId!))[0] ?? null : null;
+  const noteType = noteOriginal ? await originalIssuedType(noteOriginal) : null;
+  const buyer = statedBuyerFields(row.cust, noteOriginal);
+  if (noteOriginal && noteType && (await zatcaCredentialOf(inv.companyId))) {
+    assertNoteTypeForZatca(inv.documentType as NoteType, noteOriginal.invoiceNumber, noteType, buyer);
+  }
   // 🔴 BR-KSA-49 (2026-11-21): a private education or healthcare line needs the buyer's Saudi national ID — for EVERY
   // company, onboarded to ZATCA or not, and before the ICV: a refusal issues, writes and sends nothing.
   const issuingItems = await invoicesRepository.itemsByInvoice(inv.id);
   // 🔴 each zero-rated, exempt or out-of-scope line names its reason from ZATCA's list (invoiceLineReasons.ts)
   assertLineReasons(issuingItems);
-  assertBuyerNationalIdForExemptions(issuingItems, row.cust?.nationalId);
+  assertBuyerNationalIdForExemptions(issuingItems, buyer?.nationalId);
   // 🔴 a standard tax invoice names its buyer's address (BR-KSA-63 / BR-KSA-67 / BR-KSA-10; buyerAddress.ts) — before the ICV
-  assertBuyerAddressForStandardInvoice(inv.documentType, row.cust);
+  assertBuyerAddressForStandardInvoice(inv.documentType, buyer, noteType?.subtype ?? undefined);
   const prepayments = !isAdvance && !isNoteType(inv.documentType) ? await assertPrepaymentsIssuable(inv, total) : [];
 
   // The tenant's real ZATCA identity — fails closed if unconfigured, so an
@@ -264,7 +275,8 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
   // the seller's Arabic name, CR, address and logo, and the whole buyer block —
   // captured now from the records themselves. A reprint reads only this capture,
   // and the database checks it against the records at this write (0133).
-  const parties = await captureIssuedParties(inv.companyId, inv.customerId ?? null);
+  // 🔴 AR-4 (D1, 0180): a note's buyer is its original's capture, where the original has one.
+  const parties = await captureIssuedParties(inv.companyId, inv.customerId ?? null, noteOriginal);
 
   // M12.1a: the real issuance instant. `inv.date` is the ACCOUNTING date (what
   // the ledger and reports use); ZATCA needs date+time and the 24-hour

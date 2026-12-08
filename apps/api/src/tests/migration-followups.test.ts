@@ -159,7 +159,7 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     for (const r of stagingRefusals) expect(r.body?.code ?? r.code, r.message).not.toBe("migration_already_committed");
   });
 
-  it("🔴 D: a credit note against an opening item is REFUSED by name while its identity is unstated; recorded ONCE (never changed), the note is allowed and its billing reference is the previous system's NUMBER; a pre-e-invoicing original needs only its number", async () => {
+  it("🔴 D: a credit note against an opening item is REFUSED by name while its identity is unstated; recorded ONCE (never changed), the note is allowed and its billing reference is the previous system's NUMBER; a pre-e-invoicing original's note is allowed where no ZATCA document is built, and no ZATCA document can be built for it (AR-4 D2: its type is on no record)", async () => {
     // S3: identity not stated → refused, explaining what to record
     const s3CustomerId = (await inv(invoiceOf.S3!)).customer_id;
     const refused = await expectRefusal(inTenant(() => invoicesService.create({ invoiceNumber: "CN-S3-1", date: "2026-07-05", customerId: s3CustomerId, documentType: "credit_note", originalInvoiceId: invoiceOf.S3, noteReason: "Goods returned", items: [{ description: "Return", quantity: 1, unitPrice: 100, vatRate: 15 }] }, userId)), 409, "opening_item_einvoicing_identity_missing");
@@ -181,9 +181,13 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     expect(input.billingReference).toEqual({ invoiceNumber: "OLD-1002" });
     expect(buildInvoiceXml(input)).toMatch(/<cac:BillingReference>\s*<cac:InvoiceDocumentReference>\s*<cbc:ID>OLD-1002<\/cbc:ID>/);
     expect(Number((await inv(invoiceOf.S3!)).credited_amount)).toBe(1150);
-    // S2 (pre-e-invoicing): number only, allowed
+    // S2 (pre-e-invoicing): the note is allowed in this company, which holds no ZATCA credential. 🔴 AR-4 D2 (owner,
+    // 2026-12-08b): no record states whether OLD-0900 was a standard or a simplified tax invoice, so its ZATCA document
+    // cannot be built as either — the loader refuses it by name, and an onboarded company's approval refuses the note in
+    // words before the ICV (ar-note-type-from-original.test.ts; open question AR-4-Q1).
     const cn2 = await inTenant(() => createApproved<Awaited<ReturnType<typeof invoicesService.getById>>>(invoicesService, { invoiceNumber: "CN-S2-1", date: "2026-07-05", customerId: custId, documentType: "credit_note", originalInvoiceId: invoiceOf.S2, noteReason: "Price adjustment", items: [{ description: "Adj", quantity: 1, unitPrice: 100, vatRate: 15 }] }, userId));
-    expect((await inTenant(() => loadEInvoiceInput(cn2.id, null))).billingReference).toEqual({ invoiceNumber: "OLD-0900" });
+    expect(cn2.status).toBe("sent");
+    await expectRefusal(inTenant(() => loadEInvoiceInput(cn2.id, null)), 422, "note_original_type_unknown");
   });
 
   // ── B: the correction ───────────────────────────────────────────────────
