@@ -16,6 +16,7 @@ import { migrationRepository } from "../repositories/migration.repository";
 import { round2 } from "../lib/money";
 import { CHARGE_SUBSTANCES } from "@workspace/shared";
 import type { OriginalIssuedType } from "./einvoice/noteIssuedType";
+import { badDebtReliefClause, hasBadDebtRelief } from "./badDebtRelief";
 
 /**
  * AP-3: `advance_credit_note` is a note (ZATCA 381 with a billing reference
@@ -273,6 +274,24 @@ export async function assertNoteIsValid(input: {
         `a recovery's correction adjusts its receipt, the receivable and the VAT together, and that controlled correction is not available yet. ` +
         `Record the facts and take advice; nothing was created.`,
       field: "originalInvoiceId",
+    });
+  }
+
+  // ── 🔴 AR-5 (owner, 2026-12-07b): no credit note after bad-debt relief or a write-off (badDebtRelief.ts) ──
+  // Refused at create, at a draft's edit and at approval — wherever this function runs. A DEBIT note is not refused
+  // (AR-5b, an open question). No treatment is assumed; the invoice and its relief stay as they are.
+  if (input.documentType !== "debit_note" && hasBadDebtRelief(original)) {
+    const c = badDebtReliefClause(original);
+    throw new BusinessRuleError(409, {
+      code: "note_original_bad_debt_relieved",
+      field: "originalInvoiceId",
+      error:
+        `A ${label} cannot be issued against invoice ${original.invoiceNumber}: ${c.en}. A credit note would reduce the revenue and the output VAT ` +
+        `of a debt whose VAT was already relieved, and what should happen in this case is an open question for the accountant. ` +
+        `The invoice, its write-off and its relief are unchanged. Nothing was changed.`,
+      errorAr:
+        `لا يمكن إصدار ${LABEL_AR[input.documentType]} مقابل الفاتورة ${original.invoiceNumber}: ${c.ar}. فالإشعار الدائن يخفّض الإيراد وضريبة المخرجات ` +
+        `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. الفاتورة وشطبها وتخفيض ضريبتها دون تغيير. لم يتغيّر شيء.`,
     });
   }
 

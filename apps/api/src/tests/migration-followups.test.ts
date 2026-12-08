@@ -103,9 +103,9 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     batchId = b.id;
     await inTenant(() => migrationService.importChart(batchId, { rows: [
       { sourceCode: "1100", sourceName: "Bank", sourceType: "asset", openingDebit: 1000, sourceRole: "bank", evidenceNote: "stmt" },
-      { sourceCode: "1200", sourceName: "Debtors", sourceType: "asset", openingDebit: 131500, sourceRole: "receivable" },
+      { sourceCode: "1200", sourceName: "Debtors", sourceType: "asset", openingDebit: 143000, sourceRole: "receivable" },
       { sourceCode: "2100", sourceName: "Creditors", sourceType: "liability", openingCredit: 5000, sourceRole: "payable" },
-      { sourceCode: "3100", sourceName: "Capital", sourceType: "equity", openingCredit: 127500 },
+      { sourceCode: "3100", sourceName: "Capital", sourceType: "equity", openingCredit: 139000 },
     ] }, userId));
     const chart = await inTenant(() => migrationService.getChart(batchId));
     const row = (code: string) => chart.rows.find((r) => r.sourceCode === code)!;
@@ -130,6 +130,8 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
       { itemType: "ar", sourceId: "S1", partySourceId: "C1", documentNumber: "OLD-1001", issueDate: "2026-05-10", dueDate: "2026-06-09", originalAmount: 100000, outstandingAmount: 100000, einvoicingStatus: "cleared", sourceUuid: UUID_A, historicalVat: { category: "S", rate: 15 } },
       { itemType: "ar", sourceId: "S2", partySourceId: "C1", documentNumber: "OLD-0900", issueDate: "2021-03-01", dueDate: "2021-03-31", originalAmount: 20000, outstandingAmount: 20000, einvoicingStatus: "pre_einvoicing", historicalVat: { category: "S", rate: 15 } },
       { itemType: "ar", sourceId: "S3", partySourceId: "C1", documentNumber: "OLD-1002", issueDate: "2024-11-01", dueDate: "2024-12-01", originalAmount: 11500, outstandingAmount: 11500, historicalVat: { category: "S", rate: 15, badDebtReliefClaimed: true, badDebtReliefClaimedOn: "2025-12-15", badDebtReliefVatAmount: 1500 } },
+      // S4: S3's identity gap WITHOUT relief — the note D issues once the identity is recorded (AR-5 refuses one on S3)
+      { itemType: "ar", sourceId: "S4", partySourceId: "C1", documentNumber: "OLD-1003", issueDate: "2024-11-01", dueDate: "2024-12-01", originalAmount: 11500, outstandingAmount: 11500, historicalVat: { category: "S", rate: 15 } },
       { itemType: "ap", sourceId: "P1", partySourceId: "V1", documentNumber: "BILL-77", issueDate: "2026-06-01", dueDate: "2026-06-30", originalAmount: 5000, outstandingAmount: 5000 },
     ] }, userId));
     const v = await inTenant(() => migrationValidationService.validate(batchId, userId));
@@ -159,7 +161,7 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     for (const r of stagingRefusals) expect(r.body?.code ?? r.code, r.message).not.toBe("migration_already_committed");
   });
 
-  it("🔴 D: a credit note against an opening item is REFUSED by name while its identity is unstated; recorded ONCE (never changed), the note is allowed and its billing reference is the previous system's NUMBER; a pre-e-invoicing original's note is allowed where no ZATCA document is built, and no ZATCA document can be built for it (AR-4 D2: its type is on no record)", async () => {
+  it("🔴 D: a credit note against an opening item is REFUSED by name while its identity is unstated; recorded ONCE (never changed), the note is allowed and its billing reference is the previous system's NUMBER — on an item without bad-debt relief (AR-5: on one with it, refused even once its identity is recorded); a pre-e-invoicing original's note is allowed where no ZATCA document is built, and no ZATCA document can be built for it (AR-4 D2: its type is on no record)", async () => {
     // S3: identity not stated → refused, explaining what to record
     const s3CustomerId = (await inv(invoiceOf.S3!)).customer_id;
     const refused = await expectRefusal(inTenant(() => invoicesService.create({ invoiceNumber: "CN-S3-1", date: "2026-07-05", customerId: s3CustomerId, documentType: "credit_note", originalInvoiceId: invoiceOf.S3, noteReason: "Goods returned", items: [{ description: "Return", quantity: 1, unitPrice: 100, vatRate: 15 }] }, userId)), 409, "opening_item_einvoicing_identity_missing");
@@ -172,15 +174,22 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     await expectRefusal(inTenant(() => migrationCorrectionService.recordIdentity(items.S3!, { einvoicingStatus: "pre_einvoicing" }, userId)), 409, "opening_identity_already_recorded");
     // the trigger, too: a raw change of a recorded identity is refused by the database
     await expect(pool.query(`UPDATE invoices SET opening_einvoicing_status = 'cleared' WHERE id = $1`, [invoiceOf.S3])).rejects.toThrow(/recorded once/);
-    // now the note: allowed, its reference = OLD-1002 (the staging number), Model C accounting, the return moves in the note's period
+    // 🔴 AR-5 (owner, 2026-12-07b): its identity recorded, OLD-1002's note is STILL refused — the previous system claimed
+    // bad-debt relief on it (C below), and no credit note is issued after relief. Nothing is created.
     const custId = (await inv(invoiceOf.S3!)).customer_id;
-    const cn = await inTenant(() => createApproved<Awaited<ReturnType<typeof invoicesService.getById>>>(invoicesService, { invoiceNumber: "CN-S3-2", date: "2026-07-05", customerId: custId, documentType: "credit_note", originalInvoiceId: invoiceOf.S3, noteReason: "Goods returned", items: [{ description: "Return", quantity: 1, unitPrice: 1000, vatRate: 15 }] }, userId));
+    const relieved = await expectRefusal(inTenant(() => invoicesService.create({ invoiceNumber: "CN-S3-2", date: "2026-07-05", customerId: custId, documentType: "credit_note", originalInvoiceId: invoiceOf.S3, noteReason: "Goods returned", items: [{ description: "Return", quantity: 1, unitPrice: 1000, vatRate: 15 }] }, userId)), 409, "note_original_bad_debt_relieved");
+    expect(relieved.body.error).toMatch(/OLD-1002/);
+    expect(Number((await inv(invoiceOf.S3!)).credited_amount)).toBe(0);
+    // S4 (OLD-1003: the same identity gap, no relief): recorded, the note is allowed, its reference = OLD-1003 (the staging
+    // number), Model C accounting, the return moves in the note's period
+    await inTenant(() => migrationCorrectionService.recordIdentity(items.S4!, { einvoicingStatus: "reported", sourceUuid: "1c2d3e4f-5061-4b7c-8d9e-0f1a2b3c4d5e" }, userId));
+    const cn = await inTenant(() => createApproved<Awaited<ReturnType<typeof invoicesService.getById>>>(invoicesService, { invoiceNumber: "CN-S4-1", date: "2026-07-05", customerId: custId, documentType: "credit_note", originalInvoiceId: invoiceOf.S4, noteReason: "Goods returned", items: [{ description: "Return", quantity: 1, unitPrice: 1000, vatRate: 15 }] }, userId));
     expect(cn.status).toBe("sent");
     expect(cn.icv).not.toBeNull();
     const input = await inTenant(() => loadEInvoiceInput(cn.id, null));
-    expect(input.billingReference).toEqual({ invoiceNumber: "OLD-1002" });
-    expect(buildInvoiceXml(input)).toMatch(/<cac:BillingReference>\s*<cac:InvoiceDocumentReference>\s*<cbc:ID>OLD-1002<\/cbc:ID>/);
-    expect(Number((await inv(invoiceOf.S3!)).credited_amount)).toBe(1150);
+    expect(input.billingReference).toEqual({ invoiceNumber: "OLD-1003" });
+    expect(buildInvoiceXml(input)).toMatch(/<cac:BillingReference>\s*<cac:InvoiceDocumentReference>\s*<cbc:ID>OLD-1003<\/cbc:ID>/);
+    expect(Number((await inv(invoiceOf.S4!)).credited_amount)).toBe(1150);
     // S2 (pre-e-invoicing): the note is allowed in this company, which holds no ZATCA credential. 🔴 AR-4 D2 (owner,
     // 2026-12-08b): no record states whether OLD-0900 was a standard or a simplified tax invoice, so its ZATCA document
     // cannot be built as either — the loader refuses it by name, and an onboarded company's approval refuses the note in
@@ -226,9 +235,9 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     expect(out2.delta).toBe(5_000);
     expect(await gl("AR", { customerId: custId })).toBe(arBefore - 5_000);
     expect(await gl("RETAINED_EARNINGS")).toBe(reBefore + 5_000);
-    // refusals: unchanged; touched (S3 has a credit note); a payable mirrors; audit rows
+    // refusals: unchanged; touched (S4 has a credit note — AR-5 refuses one on S3); a payable mirrors; audit rows
     await expectRefusal(inTenant(() => migrationCorrectionService.correctOpenItem(items.S1!, { correctOutstanding: 95_000, reason: "same" }, userId)), 409, "opening_correction_no_change");
-    await expectRefusal(inTenant(() => migrationCorrectionService.correctOpenItem(items.S3!, { correctOutstanding: 9_000, reason: "x" }, userId)), 409, "opening_item_partly_settled");
+    await expectRefusal(inTenant(() => migrationCorrectionService.correctOpenItem(items.S4!, { correctOutstanding: 9_000, reason: "x" }, userId)), 409, "opening_item_partly_settled");
     const vendorId = (await pool.query(`SELECT vendor_id FROM bills WHERE migration_open_item_id = $1`, [items.P1])).rows[0].vendor_id;
     const apBefore = await gl("AP", { vendorId });
     const ap = await inTenant(() => migrationCorrectionService.correctOpenItem(items.P1!, { correctOutstanding: 4_000, reason: "supplier statement shows 4,000" }, userId));
@@ -237,7 +246,8 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     expect(apLines.map((l) => [l.system_code, l.d, l.c])).toEqual([["AP", "1000.00", "0.00"], ["RETAINED_EARNINGS", "0.00", "1000.00"]]);
     expect(await gl("AP", { vendorId })).toBe(apBefore + 1_000); // AP is a credit balance: debit-minus-credit rises by 1,000
     const audit = (await pool.query(`SELECT action FROM audit_logs WHERE organization_id = $1 AND action IN ('opening_item_correct','opening_identity_record')`, [orgId])).rows.map((r) => r.action).sort();
-    expect(audit).toEqual(["opening_identity_record", "opening_item_correct", "opening_item_correct", "opening_item_correct"]);
+    // two identity records (D: S3's, then S4's — AR-5 moved the note to S4)
+    expect(audit).toEqual(["opening_identity_record", "opening_identity_record", "opening_item_correct", "opening_item_correct", "opening_item_correct"]);
     // dated before the opening: refused; a locked month: fails closed by name (nothing written), then reopened
     await expectRefusal(inTenant(() => migrationCorrectionService.correctOpenItem(items.S1!, { correctOutstanding: 96_000, reason: "x", date: "2026-06-15" }, userId)), 422, "opening_correction_before_opening");
     await pool.query(`INSERT INTO period_locks (organization_id, company_id, period, locked_by) VALUES ($1, $2, '2026-07', $3)`, [orgId, companyId, userId]);
@@ -259,7 +269,7 @@ describeMaybe("Migration follow-ups — identity, item-level correction to retai
     expect(view.badDebtRelief).toMatchObject({ source: "migrated", claimedOn: "2025-12-15", vatAmount: 1500 });
     // the write-off act stays refused on a migrated item
     await expectRefusal(inTenant(() => badDebtService.writeOffWithRelief(invoiceOf.S3!, { claimedOn: "2026-07-20", certificateRef: "x" }, userId)), 409, "opening_item_relief_is_migration_fact");
-    // money arrives: allocated to the open item (outstanding after the note: 11,500 − 1,150 = 10,350); the recovery invoice declares the VAT (rate from the migration's historical VAT: 15)
+    // money arrives: allocated to the open item (outstanding 11,500: AR-5 refuses a credit note after relief, so OLD-1002 has none); the recovery invoice declares the VAT (rate from the migration's historical VAT: 15)
     const rcpt = await inTenant(() => paymentsService.receive({ customerId: row.customer_id, amount: 4_600, paidAt: "2026-07-20", bankAccountId: bank, allocations: [{ invoiceId: invoiceOf.S3!, amount: 4_600 }] }, userId));
     const vatBefore = await gl("VAT_OUTPUT");
     // 2026-11-24: a recovery invoice is a standard tax invoice to this business buyer, which the import brought with a
