@@ -288,10 +288,10 @@ export async function assertNoteIsValid(input: {
       error:
         `A ${label} cannot be issued against invoice ${original.invoiceNumber}: ${c.en}. A credit note would reduce the revenue and the output VAT ` +
         `of a debt whose VAT was already relieved, and what should happen in this case is an open question for the accountant. ` +
-        `The invoice, its write-off and its relief are unchanged. Nothing was changed.`,
+        `Nothing was changed: the invoice and its relief records stay as they are.`,
       errorAr:
         `لا يمكن إصدار ${LABEL_AR[input.documentType]} مقابل الفاتورة ${original.invoiceNumber}: ${c.ar}. فالإشعار الدائن يخفّض الإيراد وضريبة المخرجات ` +
-        `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. الفاتورة وشطبها وتخفيض ضريبتها دون تغيير. لم يتغيّر شيء.`,
+        `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.`,
     });
   }
 

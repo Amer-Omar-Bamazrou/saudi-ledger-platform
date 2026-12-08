@@ -180,6 +180,9 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     expect(refused && [refused.status, refused.code]).toEqual([409, CODE]);
     expect(refused!.error).toMatch(/OLD-AR5-R: the previous system claimed bad-debt relief on it on 2026-05-15/);
     expect(refused!.errorAr).toContain("طالب النظام السابق");
+    // a migrated relief has no write-off here: the words name only what exists
+    expect(refused!.error).toMatch(/Nothing was changed: the invoice and its relief records stay as they are\.$/);
+    expect(refused!.error).not.toMatch(/write-off/);
     expect(await note(opening.plain)).toMatchObject({ documentType: "credit_note", originalInvoiceId: opening.plain.id, status: "draft" });
   });
 
