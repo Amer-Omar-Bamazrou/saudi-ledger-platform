@@ -126,7 +126,8 @@ export default function CreditNotes() {
               quantity: Number(form.quantity),
               unitPrice: Number(form.unitPrice),
               vatRate: Number(form.vatRate),
-              taxCategoryCode: "S",
+              // AR-2: no category is sent — the server takes the line's VAT category and exemption reason from the
+              // invoice the note corrects (the rate selects among them), and refuses in words when it cannot tell.
               unitCode: "PCE",
             },
           ],
