@@ -330,8 +330,9 @@ export async function assertNoteIsValid(input: {
 // ── AR-2 (owner, 2026-12-07; decisions D1–D3, 2026-12-08): a note's VAT treatment is the ORIGINAL's ────────────────
 // VAT Implementing Regulations Art. 40(3): the adjustment is to the output tax OF THAT SUPPLY, recomputed on the changed
 // consideration; Art. 54(1) (the Arabic): a credit note corrects the tax CHARGED in the invoice. So a note line takes
-// the category, rate and exemption reason of the invoice it corrects — never the request's — and a credit note takes
-// back, per category, no more than the invoice charged in it. Evidence and sources: the AR-2 PR record.
+// the category, rate and exemption reason of the invoice it corrects — never the request's. Capping a credit note PER
+// CATEGORY (its amount before VAT as well as its VAT) is the owner's decision D2, not a text of the Regulations; the
+// words of that refusal therefore cite no article. Evidence and sources: the AR-2 PR record.
 
 type VatCategory = "S" | "Z" | "E" | "O";
 
@@ -452,7 +453,7 @@ function matchTreatment(
     line: lineNo,
     error:
       `Line ${lineNo}: invoice ${n} has lines in more than one VAT treatment this line could correct (${fits.map((t) => describe(t, "en")).join("; ")}), ` +
-      `and the line's rate does not tell them apart. Name the category the line corrects (through the API: taxCategoryCode; the Credit notes page cannot name it yet). Nothing was changed.`,
+      `and the line's rate does not tell them apart. Name the category the line corrects (through the API: taxCategoryCode; the Credit & debit notes page cannot name it yet). Nothing was changed.`,
     errorAr:
       `البند ${lineNo}: تتضمن الفاتورة ${n} بنودًا بأكثر من معاملة ضريبية يمكن أن يصحّحها هذا البند (${fits.map((t) => describe(t, "ar")).join("؛ ")})، ` +
       `ولا تميّز نسبة الضريبة في البند بينها. حدّد الفئة التي يصحّحها البند (عبر واجهة البرمجة: taxCategoryCode؛ لا تتيح صفحة الإشعارات ذلك بعد). لم يتغيّر شيء.`,
@@ -540,11 +541,11 @@ async function assertCreditWithinEachCategory(original: Invoice, lines: Readonly
         error:
           `This credit note takes back ${fmt(note.net)} before VAT and ${fmt(note.vat)} VAT in ${w.en} supplies, but invoice ${original.invoiceNumber} charged ` +
           `${fmt(ch.net)} and ${fmt(ch.vat)} VAT in them, of which ${fmt(left.net)} and ${fmt(left.vat)} VAT are left to credit. A credit note cannot take back ` +
-          `more than the invoice charged in a category (VAT Implementing Regulations, Art. 54(1)). Nothing was changed.`,
+          `more than the invoice charged in a category. Nothing was changed.`,
         errorAr:
           `يسترد هذا الإشعار الدائن ${fmt(note.net)} قبل الضريبة و${fmt(note.vat)} ضريبة في فئة «${w.ar}»، بينما حمّلت الفاتورة ${original.invoiceNumber} في هذه الفئة ` +
           `${fmt(ch.net)} و${fmt(ch.vat)} ضريبة، والمتبقي منها للإشعار ${fmt(left.net)} و${fmt(left.vat)} ضريبة. لا يسترد الإشعار الدائن أكثر مما حمّلته الفاتورة ` +
-          `في الفئة (اللائحة التنفيذية لنظام ضريبة القيمة المضافة، المادة الرابعة والخمسون، الفقرة 1). لم يتغيّر شيء.`,
+          `في الفئة. لم يتغيّر شيء.`,
         chargedNet: fmt(ch.net),
         chargedVat: fmt(ch.vat),
         leftNet: fmt(left.net),
