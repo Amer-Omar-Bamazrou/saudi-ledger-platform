@@ -47,8 +47,18 @@ export interface IssuedBuyer {
   nationalId?: string | null;
 }
 
-/** Read inside the issuing transaction, beside G31's seller stamp and G30's bank capture. */
-export async function captureIssuedParties(companyId: string, customerId: number | null): Promise<{ seller: IssuedSeller; buyer: IssuedBuyer | null }> {
+/**
+ * Read inside the issuing transaction, beside G31's seller stamp and G30's bank capture.
+ *
+ * 🔴 AR-4 (owner D1, 2026-12-08; migration 0180): a NOTE states the buyer exactly as the invoice it corrects captured
+ * that buyer at issue — pass that original. An original with no capture (an opening invoice, or one issued before
+ * 0133) leaves the note to capture the customer as recorded now. The database checks the same rule at the issuing write.
+ */
+export async function captureIssuedParties(
+  companyId: string,
+  customerId: number | null,
+  original: { partiesCapturedAt: Date | null; issuedBuyer: unknown } | null = null,
+): Promise<{ seller: IssuedSeller; buyer: IssuedBuyer | null }> {
   const company = await companiesRepository.findById(companyId);
   if (!company) throw new Error(`captureIssuedParties: company ${companyId} is not readable in this transaction`);
   const seller: IssuedSeller = {
@@ -62,6 +72,7 @@ export async function captureIssuedParties(companyId: string, customerId: number
     logoPath: company.logoPath ?? null,
     additionalNumber: company.additionalNumber ?? null,
   };
+  if (original?.partiesCapturedAt != null) return { seller, buyer: (original.issuedBuyer ?? null) as IssuedBuyer | null };
   if (customerId == null) return { seller, buyer: null };
   const [customer] = await customersRepository.findById(customerId);
   if (!customer) throw new Error(`captureIssuedParties: customer ${customerId} is not readable in this transaction`);
@@ -82,5 +93,60 @@ export async function captureIssuedParties(companyId: string, customerId: number
       country: customer.country ?? null,
       nationalId: customer.nationalId ?? null,
     },
+  };
+}
+
+/** The buyer fields the checks made before an issue read (BR-KSA-49's national ID, the standard buyer's address). */
+export interface StatedBuyer {
+  name: string | null;
+  taxNumber: string | null;
+  buildingNumber: string | null;
+  street: string | null;
+  district: string | null;
+  city: string | null;
+  postalCode: string | null;
+  additionalNumber: string | null;
+  country: string | null;
+  nationalId: string | null;
+}
+
+type LiveBuyer = { name: string; taxNumber?: string | null; buildingNumber?: string | null; street?: string | null; district?: string | null; city?: string | null; postalCode?: string | null; additionalNumber?: string | null; country?: string | null; nationalId?: string | null };
+
+/**
+ * 🔴 AR-4 (owner D1, 2026-12-08; 0180): the buyer a document WILL state, for the checks made before its issue. For a
+ * note whose original captured its buyer, that capture — a key the capture lacks (issued between 0133 and 0156) read
+ * from the customer, as the e-invoice loader reads it (A10); otherwise the customer as recorded now.
+ */
+export function statedBuyerFields(customer: LiveBuyer | null, original: { partiesCapturedAt: Date | null; issuedBuyer: unknown } | null = null): StatedBuyer | null {
+  const live: StatedBuyer | null = customer
+    ? {
+        name: customer.name,
+        taxNumber: customer.taxNumber ?? null,
+        buildingNumber: customer.buildingNumber ?? null,
+        street: customer.street ?? null,
+        district: customer.district ?? null,
+        city: customer.city ?? null,
+        postalCode: customer.postalCode ?? null,
+        additionalNumber: customer.additionalNumber ?? null,
+        country: customer.country ?? null,
+        nationalId: customer.nationalId ?? null,
+      }
+    : null;
+  if (original?.partiesCapturedAt == null) return live;
+  const capture = (original.issuedBuyer ?? null) as Record<string, unknown> | null;
+  if (capture == null) return null;
+  const pick = (key: string, fallback: string | null | undefined): string | null =>
+    Object.prototype.hasOwnProperty.call(capture, key) ? ((capture[key] as string | null) ?? null) : (fallback ?? null);
+  return {
+    name: pick("name", live?.name),
+    taxNumber: pick("vatNumber", live?.taxNumber),
+    buildingNumber: pick("buildingNumber", live?.buildingNumber),
+    street: pick("street", live?.street),
+    district: pick("district", live?.district),
+    city: pick("city", live?.city),
+    postalCode: pick("postalCode", live?.postalCode),
+    additionalNumber: pick("additionalNumber", live?.additionalNumber),
+    country: pick("country", live?.country),
+    nationalId: pick("nationalId", live?.nationalId),
   };
 }

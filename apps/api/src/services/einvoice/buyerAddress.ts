@@ -17,9 +17,13 @@
  *
  * Credit notes are not refused: a credit note corrects an invoice already issued, possibly before this rule, and
  * refusing it would remove the correction.
+ *
+ * 🔴 AR-4: a DEBIT note is standard when its ORIGINAL was issued as standard (noteIssuedType.ts) and states the buyer
+ * its original captured (0180), so the caller passes both; without a type, the buyer's VAT number decides as before.
  */
 import { BusinessRuleError } from "../../lib/errors";
 import { subtypeFor } from "./einvoiceInput.assembler";
+import type { EInvoiceSubtype } from "./types";
 import { isSaudiParty } from "@workspace/shared";
 
 export interface BuyerAddressFields {
@@ -47,8 +51,8 @@ const LABELS: Record<Field, [string, string]> = {
 const blank = (v: string | null | undefined) => (v ?? "").trim() === "";
 
 /** The fields a standard invoice's buyer is missing (none for a simplified invoice's buyer). */
-export function missingBuyerAddressFields(buyer: BuyerAddressFields | null | undefined): Field[] {
-  if (!buyer || subtypeFor(buyer.taxNumber) !== "standard") return [];
+export function missingBuyerAddressFields(buyer: BuyerAddressFields | null | undefined, subtype?: EInvoiceSubtype): Field[] {
+  if (!buyer || (subtype ?? subtypeFor(buyer.taxNumber)) !== "standard") return [];
   // a Saudi buyer: country SA or unset — the one reading (lib/saudiIdentifiers.ts isSaudiParty)
   if (isSaudiParty(buyer.country)) {
     const missing: Field[] = [];
@@ -65,9 +69,9 @@ export function missingBuyerAddressFields(buyer: BuyerAddressFields | null | und
 }
 
 /** Refuse (422, named, both languages) a standard invoice whose buyer's address is incomplete. Credit notes pass. */
-export function assertBuyerAddressForStandardInvoice(documentType: string, buyer: BuyerAddressFields | null | undefined): void {
+export function assertBuyerAddressForStandardInvoice(documentType: string, buyer: BuyerAddressFields | null | undefined, subtype?: EInvoiceSubtype): void {
   if (documentType === "credit_note" || documentType === "advance_credit_note") return;
-  const missing = missingBuyerAddressFields(buyer);
+  const missing = missingBuyerAddressFields(buyer, subtype);
   if (missing.length === 0) return;
   throw new BusinessRuleError(422, {
     code: "buyer_address_incomplete",

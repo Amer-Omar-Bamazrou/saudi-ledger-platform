@@ -1240,4 +1240,30 @@ export const CONTROLS: readonly Control[] = [
     ],
     provingTests: ["ar-note-customer-is-originals.test.ts"],
   },
+  {
+    id: "AR-4",
+    title: "A sales note is of the type (standard or simplified) its original was issued as, read from the original's issued record — its e-invoice document, else the buyer captured at its issue, else the e-invoicing status the migration recorded — never from the customer's current data. For a company onboarded to ZATCA, a note whose original's type no record states (an opening original issued before e-invoicing, AR-4-Q1), or a standard note whose buyer has no VAT number, is refused in words at approval, before the ICV.",
+    answers: [],
+    type: "preventive",
+    activation: { kind: "organisation_fact", fact: "the note's company holds an active ZATCA credential (onboarded)" },
+    refusalCodes: ["note_original_type_unknown", "note_standard_buyer_vat_missing"],
+    points: [
+      code(`${API}/services/einvoice/noteIssuedType.ts`, "originalIssuedType"),
+      code(`${API}/services/creditNotes.ts`, "assertNoteTypeForZatca"),
+    ],
+    provingTests: ["ar-note-type-from-original.test.ts"],
+  },
+  {
+    id: "AR-4 D1",
+    title: "A sales note states the buyer exactly as the invoice it corrects captured that buyer at issue: the issuing write takes the original's capture, and the database refuses an issuing write that states any other buyer. An original with no capture (an opening invoice) keeps the customer as recorded at the note's issue.",
+    answers: ["AR-4"],
+    type: "preventive",
+    activation: ALWAYS,
+    refusalCodes: [],
+    points: [
+      trigger("invoices", "zz_invoices_issued_parties_trg"),
+      code(`${API}/services/issuedParties.ts`, "captureIssuedParties"),
+    ],
+    provingTests: ["ar-note-type-from-original.test.ts"],
+  },
 ];

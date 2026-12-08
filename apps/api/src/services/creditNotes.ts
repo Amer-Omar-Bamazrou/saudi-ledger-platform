@@ -15,6 +15,7 @@ import { migrationCorrectionService } from "./migrationCorrection.service";
 import { migrationRepository } from "../repositories/migration.repository";
 import { round2 } from "../lib/money";
 import { CHARGE_SUBSTANCES } from "@workspace/shared";
+import type { OriginalIssuedType } from "./einvoice/noteIssuedType";
 
 /**
  * AP-3: `advance_credit_note` is a note (ZATCA 381 with a billing reference
@@ -110,6 +111,46 @@ export function assertNoteCustomerIsOriginals(
       ? `صدرت الفاتورة ${n} دون تحديد عميل، لذا لا يُحدَّد عميل في ${labelAr} المقابل لها أيضًا. أزل العميل. لم يتغيّر شيء.`
       : `يجب أن يُصدَر ${labelAr} المقابل للفاتورة ${n} للعميل نفسه الذي صدرت له الفاتورة، لأنه يصحّح عملية البيع تلك: يُسوّى مبلغه على تلك الفاتورة ويُقيَّد في حساب ذلك العميل. اختر عميل الفاتورة. لم يتغيّر شيء.`,
   });
+}
+
+/**
+ * 🔴 AR-4 (owner decisions 2026-12-08b) — for a company ONBOARDED to ZATCA, a note is of the type its original was
+ * issued as (einvoice/noteIssuedType.ts), so that type must be on record, and a standard note must state its buyer's
+ * VAT number. Refused here, in words, at approval and before the ICV, so nothing is issued: D2 — an opening original
+ * issued before e-invoicing states no type (open question AR-4-Q1); and, for an opening original (which has no buyer
+ * capture, so the note states the customer as recorded now), a standard original whose customer has no VAT number
+ * recorded. A company without a credential builds no ZATCA document and is not refused.
+ */
+export function assertNoteTypeForZatca(
+  documentType: NoteType,
+  originalNumber: string,
+  type: OriginalIssuedType,
+  buyer: { name?: string | null; taxNumber?: string | null } | null,
+): void {
+  const label = LABEL[documentType];
+  const labelAr = LABEL_AR[documentType];
+  const n = originalNumber;
+  if (type.subtype == null) {
+    throw new BusinessRuleError(422, {
+      code: "note_original_type_unknown",
+      reason: type.record,
+      error: type.record === "pre_einvoicing"
+        ? `This ${label} cannot be issued: invoice ${n} is an opening item migrated from the previous system, which issued it before e-invoicing, and no record states whether it was a standard or a simplified tax invoice. A note sent to ZATCA must be of the same type as the invoice it corrects. Nothing was issued.`
+        : `This ${label} cannot be issued: no record states whether invoice ${n} was issued as a standard or a simplified tax invoice (it has no e-invoice document and no buyer details saved at its issue). A note sent to ZATCA must be of the same type as the invoice it corrects. Nothing was issued.`,
+      errorAr: type.record === "pre_einvoicing"
+        ? `لا يمكن إصدار ${labelAr}: الفاتورة ${n} بند افتتاحي نُقل من النظام السابق الذي أصدرها قبل الفوترة الإلكترونية، ولا يوجد سجل يبيّن هل كانت فاتورة ضريبية أم فاتورة ضريبية مبسطة. يجب أن يكون الإشعار المرسل إلى هيئة الزكاة والضريبة والجمارك من نوع الفاتورة التي يصححها. لم يُصدر شيء.`
+        : `لا يمكن إصدار ${labelAr}: لا يوجد سجل يبيّن هل صدرت الفاتورة ${n} فاتورةً ضريبية أم فاتورة ضريبية مبسطة (ليس لها مستند فوترة إلكترونية ولا بيانات مشترٍ محفوظة عند إصدارها). يجب أن يكون الإشعار المرسل إلى هيئة الزكاة والضريبة والجمارك من نوع الفاتورة التي يصححها. لم يُصدر شيء.`,
+    });
+  }
+  if (type.subtype === "standard" && !buyer?.taxNumber?.trim()) {
+    const who = buyer?.name ?? "";
+    throw new BusinessRuleError(422, {
+      code: "note_standard_buyer_vat_missing",
+      field: "customerId",
+      error: `This ${label} cannot be issued: invoice ${n} was a standard tax invoice, so the note must state the buyer's VAT number, and the customer ${who} has none recorded. Add the customer's VAT number, then approve again. Nothing was issued.`,
+      errorAr: `لا يمكن إصدار ${labelAr}: كانت الفاتورة ${n} فاتورة ضريبية، فيجب أن يذكر الإشعار الرقم الضريبي للمشتري، ولا يوجد رقم ضريبي مسجّل للعميل ${who}. أضف الرقم الضريبي للعميل ثم اعتمد مرة أخرى. لم يُصدر شيء.`,
+    });
+  }
 }
 
 function assertChargeEventDate(eventDate: string | null | undefined, original: { date: string; invoiceNumber: string }, noteDate: string | null | undefined): void {
