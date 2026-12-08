@@ -25,7 +25,7 @@ import { auditService } from "./audit.service";
 import { postJournalEntry } from "./accounting/glPosting";
 import { documentSign } from "../repositories/reports.repository";
 import { billsRepository } from "../repositories/bills.repository";
-import { assertCreditNoteNetWithinBill, assertCreditNoteTotalWithinBill, refuseNoteAgainstCapitalisedBill } from "./accounting/purchaseNotePolicy";
+import { assertCreditNoteNetWithinBill, assertCreditNoteTotalWithinBill, originalExpenseAccount, refuseNoteAgainstCapitalisedBill } from "./accounting/purchaseNotePolicy";
 import { assetCapitalisationService } from "./assets/capitalisation.service";
 import { categoriesRepository } from "../repositories/categories.repository";
 import { captureService } from "./capture/capture.service";
@@ -392,18 +392,27 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
    * since, is refused too. A note naming an asset itself stays refused.
    */
   const adjustsABill = (bill.documentType === "credit_note" || bill.documentType === "debit_note");
-  if (adjustsABill && bill.creditNoteAgainstBillId != null) {
-    const [against] = await billsRepository.findById(bill.creditNoteAgainstBillId);
-    if (against?.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(against.billNumber);
-  }
+  const against = adjustsABill && bill.creditNoteAgainstBillId != null
+    ? (await billsRepository.findById(bill.creditNoteAgainstBillId))[0] ?? null
+    : null;
+  if (against?.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(against.billNumber);
   if (adjustsABill && bill.capitalisesAssetId != null) refuseNoteAgainstCapitalisedBill(null);
+  /**
+   * 🔴 AP-1 (owner, 2026-12-07): a note's expense line is its ORIGINAL's account — the one the bill's own entry debited
+   * (`originalExpenseAccount`) — never the note's row, the body's `debitAccountId` / `debitAccount` or the PURCHASES
+   * default, which are not consulted for it. The row records it in the posting update below, so a draft written before
+   * this rule cannot keep another account. null (an opening payable's note): its existing resolution, unchanged.
+   */
+  const noteAccount = against ? await originalExpenseAccount(against) : null;
 
   const plan = bill.capitalisesAssetId != null
     ? await assetCapitalisationService.billCapitalisationPlan(bill.capitalisesAssetId, subtotal, vatAmount)
     : null;
   const debitLine = plan
     ? { accountId: plan.costAccountId, accountName: plan.costAccountName, description: `Asset ${plan.asset.assetNumber} — ${plan.asset.name}` }
-    : { ...(await resolveExpenseLine(debitAccountId ?? bill.expenseAccountId ?? undefined, debitAccount)), description: `Bill ${bill.billNumber}` };
+    : noteAccount
+      ? { ...noteAccount, description: `Bill ${bill.billNumber}` }
+      : { ...(await resolveExpenseLine(debitAccountId ?? bill.expenseAccountId ?? undefined, debitAccount)), description: `Bill ${bill.billNumber}` };
   // 🔴 L4: VAT on the account this approval ACTUALLY resolves (the body may name another) needs a stated supply.
   if (!plan) {
     await assertOutOfScopeVatStated({
@@ -588,7 +597,7 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
     prepayments: prepaid?.prepared.map((p) => ({ advanceBillId: p.advanceBillId, taxAmount: p.taxAmount })) ?? [],
     verdict: evidence,
     capture: evidenceCapture ? { id: evidenceCapture.id, sha256: evidenceCapture.sha256 } : null,
-    columns: { status: "received", reviewNote: null, ...vatEvidenceService.columns(evidence) },
+    columns: { status: "received", reviewNote: null, ...vatEvidenceService.columns(evidence), ...(noteAccount ? { expenseAccountId: noteAccount.accountId } : {}) },
     userId: actor.userId ?? null,
     expectedStatus: from,
   });
