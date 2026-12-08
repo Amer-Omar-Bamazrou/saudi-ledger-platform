@@ -1275,7 +1275,7 @@ export const CONTROLS: readonly Control[] = [
     refusalCodes: ["note_original_bad_debt_relieved", "rejected_invoice_written_off", "correction_of_written_off_invoice"],
     points: [
       code(`${API}/services/badDebtRelief.ts`, "hasBadDebtRelief"),
-      code(`${API}/services/creditNotes.ts`, "assertNoteIsValid"),
+      code(`${API}/services/creditNotes.ts`, "assertNoCreditNoteAfterBadDebtRelief"),
       code(`${API}/services/invoiceCorrections.service.ts`, "assertCorrectionNotOfRelievedInvoice"),
     ],
     provingTests: ["ar5-credit-note-after-bad-debt-relief.test.ts"],

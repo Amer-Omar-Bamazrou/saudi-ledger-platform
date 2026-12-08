@@ -28,7 +28,7 @@ import { checkPeriodOpen } from "./accounting/periodLock";
 import { generateZatcaQr, computeInvoiceHash, LEGACY_GENESIS_HASH } from "./accounting/zatca";
 import { invoicesRepository, isUnissued, type UnissuedStatus } from "../repositories/invoices.repository";
 import { bankAccountsRepository } from "../repositories/bankAccounts.repository";
-import { assertNoteIsValid, assertNoteTypeForZatca, isNoteType, type NoteType } from "./creditNotes";
+import { assertNoCreditNoteAfterBadDebtRelief, assertNoteIsValid, assertNoteTypeForZatca, isNoteType, type NoteType } from "./creditNotes";
 import { originalIssuedType } from "./einvoice/noteIssuedType";
 import { paymentsRepository, invoiceSettlementRepository } from "../repositories/payments.repository";
 import { CUSTOMER_CREDIT_ACCOUNT, CUSTOMER_CREDIT_ACCOUNT_NAME, depositLiabilityAccount } from "./accounting/customerCreditPolicy";
@@ -615,6 +615,9 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
        */
       const [original] = await invoiceSettlementRepository.lockInvoices([inv.originalInvoiceId!]);
       if (!original) throw new BusinessRuleError(409, { code: "note_original_not_found", error: `The invoice this credit note corrects no longer exists.` });
+      // 🔴 AR-5: re-checked on the original as read UNDER its row lock — the lock the write-off takes — so a write-off
+      //    that committed after this note's earlier checks is seen; the issue then rolls back whole (no ICV, no entry).
+      assertNoCreditNoteAfterBadDebtRelief(inv.documentType as NoteType, original);
       const originalOutstanding = Math.max(0, round2(toNum(original.total) - toNum(original.paidAmount) - toNum(original.creditedAmount) - toNum(original.writtenOffAmount)));
       const applied = round2(Math.min(total, originalOutstanding));
       const excess = round2(total - applied);

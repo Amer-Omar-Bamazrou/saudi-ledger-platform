@@ -26,6 +26,7 @@ import { BusinessRuleError, NotFoundError } from "../lib/errors";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { einvoiceDocumentsRepository } from "../repositories/einvoiceDocuments.repository";
 import { advanceInvoicesRepository } from "../repositories/advanceInvoices.repository";
+import { invoiceSettlementRepository } from "../repositories/payments.repository";
 import { postJournalEntry, type GLLine } from "./accounting/glPosting";
 import { auditService } from "./audit.service";
 import { buildInvoiceOut } from "./invoices.presenter";
@@ -247,8 +248,12 @@ export async function assertCorrectionIssuable(inv: Invoice): Promise<void> {
  */
 export async function mirrorRejectedInvoiceEntries(inv: Invoice): Promise<void> {
   if (inv.correctsInvoiceId == null) return;
-  const [prev] = await invoicesRepository.findById(inv.correctsInvoiceId);
+  // 🔴 AR-5: the rejected invoice is read UNDER its row lock — the lock the write-off takes; this runs after the company
+  //    sequence lock, the same order as a credit note's issue — so a write-off that committed after the earlier check
+  //    (`assertCorrectionIssuable`) is seen here, and the issue rolls back whole.
+  const [prev] = await invoiceSettlementRepository.lockInvoices([inv.correctsInvoiceId]);
   if (!prev) return; // assertCorrectionIssuable refused this already
+  assertCorrectionNotOfRelievedInvoice(prev, { en: "Nothing was issued.", ar: "لم يُصدر شيء." });
   const entries = await db.select().from(journalEntriesTable)
     .where(and(eq(journalEntriesTable.sourceType, "invoice"), eq(journalEntriesTable.sourceId, prev.id)));
   if (entries.some((e) => e.status !== "posted")) {

@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@workspace/db";
 import { g04Harness, type Res } from "./helpers/g04Harness";
 import { writeIssuedFixture } from "./helpers/issuedInvoiceFixtures";
+import { lockWaiters, until } from "./helpers/g08rRace";
 import { invoicesService } from "../services/invoices.service";
 import { bankAccountsService } from "../services/bankAccounts.service";
 import { migrationService } from "../services/migration.service";
@@ -45,9 +46,11 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
   let org = "", coP = "", coO = "";
   let uid = 0;
   let customerId = 0;
-  const inv: Record<"relieved" | "draftBefore" | "unrelieved" | "rejectAfter" | "rejectBefore" | "correctionBefore", { id: number; number: string }> = {} as any;
+  const inv: Record<"relieved" | "draftBefore" | "unrelieved" | "rejectAfter" | "rejectBefore" | "correctionBefore" | "raceNote" | "raceCorrection", { id: number; number: string }> = {} as any;
   let draftNote = 0;
   let correctionDraft = 0;
+  let raceNoteDraft = 0;
+  let raceCorrectionDraft = 0;
   const opening: Record<"relieved" | "plain", { id: number; customerId: number; number: string }> = {} as any;
 
   const ok = (r: Res, what: string) => {
@@ -78,6 +81,35 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
             (SELECT count(*)::int FROM journal_entries WHERE organization_id = $1) AS entries,
             (SELECT count(*)::int FROM invoice_rejections WHERE organization_id = $1) AS rejections`, [org])).rows[0];
   const rowOf = async (id: number) => (await pool.query(`SELECT status, icv, written_off_amount::float AS written_off, bad_debt_relief_source AS source FROM invoices WHERE id = $1`, [id])).rows[0];
+
+  /**
+   * The interleaving, FORCED (g08rRace.ts's pattern): a holder locks the invoice's row; the write-off is sent and seen
+   * waiting on it; then the approval is sent, and it either queues too (it reads the invoice under the lock the write-off
+   * takes) or completes without ever doing so. The holder commits: the write-off commits its relief FIRST, and only then
+   * can a queued approval read the invoice. `queued` says which happened.
+   */
+  async function writeOffDuring(invoiceId: number, approve: () => Promise<Res>) {
+    const holder = await pool.connect();
+    let open = false;
+    try {
+      await holder.query("BEGIN");
+      open = true;
+      const pid = Number((await holder.query(`SELECT pg_backend_pid() AS pid`)).rows[0].pid);
+      await holder.query(`SELECT id FROM invoices WHERE id = $1 FOR UPDATE`, [invoiceId]);
+      const w = writeOff(invoiceId);
+      await until("the write-off did not queue on the invoice", async () => (await lockWaiters(pid)) >= 1);
+      let settled = false;
+      const a = approve().finally(() => { settled = true; });
+      await until("the approval neither queued nor completed", async () => settled || (await lockWaiters(pid)) >= 2);
+      const queued = !settled;
+      await holder.query("COMMIT");
+      open = false;
+      return { writeOff: await w, approval: await a, queued };
+    } finally {
+      if (open) await holder.query("ROLLBACK");
+      holder.release();
+    }
+  }
 
   async function openingBatch() {
     const as = <T,>(fn: () => Promise<T>) => inTenant(org, coO, uid, fn);
@@ -122,15 +154,18 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     customerId = ok(await api("admin", "POST", "/customers", { name: "ARFV Buyer" }), "customer").id;
 
     // the invoices, all supplied in January 2025 — before that month is filed
-    for (const k of ["relieved", "draftBefore", "unrelieved", "rejectAfter", "rejectBefore", "correctionBefore"] as const) inv[k] = await issue(k);
+    for (const k of ["relieved", "draftBefore", "unrelieved", "rejectAfter", "rejectBefore", "correctionBefore", "raceNote", "raceCorrection"] as const) inv[k] = await issue(k);
     expect((await pool.query(`SELECT company_id FROM invoices WHERE id = $1`, [inv.relieved.id])).rows[0].company_id, "the HTTP company").toBe(coP);
 
     // made BEFORE the write-off: a draft credit note; a recorded rejection; a rejection with its correction drafted
     draftNote = ok(await creditNote(inv.draftBefore.id), "draft note before the write-off").id;
-    for (const k of ["rejectAfter", "rejectBefore", "correctionBefore"] as const) await submissionFailed(inv[k].id);
+    raceNoteDraft = ok(await creditNote(inv.raceNote.id), "draft note for the race").id;
+    for (const k of ["rejectAfter", "rejectBefore", "correctionBefore", "raceCorrection"] as const) await submissionFailed(inv[k].id);
     ok(await reject(inv.rejectBefore.id), "rejection before the write-off");
     ok(await reject(inv.correctionBefore.id), "rejection before the write-off (2)");
     correctionDraft = ok(await api("admin", "POST", `/invoices/${inv.correctionBefore.id}/correction`, {}), "correction drafted before the write-off").id;
+    ok(await reject(inv.raceCorrection.id), "rejection for the race");
+    raceCorrectionDraft = ok(await api("admin", "POST", `/invoices/${inv.raceCorrection.id}/correction`, {}), "correction drafted for the race").id;
 
     // Art. 40(7)(a): the month in a filed return (the product's own path); then the write-offs
     ok(await api("admin", "POST", "/tax/vat-return-filings", { periodFrom: "2025-01", periodTo: "2025-01", filedOn: "2025-02-20", zatcaReference: "ZATCA-AR5-2501" }), "filing");
@@ -230,5 +265,28 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     expect(r.body.error).toMatch(/Nothing was issued\./);
     expect(await rowOf(correctionDraft)).toMatchObject({ status: "draft", icv: null });
     expect({ row: await frozen(inv.correctionBefore.id), counts: await counts() }).toEqual(before);
+  });
+
+  // ── the same refusals under concurrency: a write-off that commits while the approval is in flight ──
+  const entriesOf = async (id: number) => Number((await pool.query(
+    `SELECT count(*)::int n FROM journal_entries WHERE source_id = $1 AND source_type IN ('invoice', 'invoice_correction')`, [id])).rows[0].n);
+
+  it("🔴 a write-off that commits WHILE a credit note is being approved is seen: the approval re-reads the invoice under the lock the write-off takes, and is refused — no ICV, nothing posts", async () => {
+    const r = await writeOffDuring(inv.raceNote.id, () => api("admin", "POST", `/invoices/${raceNoteDraft}/approve`, {}));
+    expect(r.writeOff.status, r.writeOff.text).toBe(200);
+    expect([r.queued, r.approval.status, r.approval.body.code], r.approval.text).toEqual([true, 409, CODE]);
+    expect(await rowOf(raceNoteDraft)).toMatchObject({ status: "draft", icv: null });
+    expect(await entriesOf(raceNoteDraft)).toBe(0);
+    expect(await rowOf(inv.raceNote.id)).toMatchObject({ written_off: 1150, source: "recorded" });
+  });
+
+  it("🔴 a write-off that commits WHILE a correction is being issued is seen the same way: refused — it stays a draft with no ICV, and the rejected invoice's entry is not mirrored", async () => {
+    const r = await writeOffDuring(inv.raceCorrection.id, () => api("admin", "POST", `/invoices/${raceCorrectionDraft}/approve`, {}));
+    expect(r.writeOff.status, r.writeOff.text).toBe(200);
+    expect([r.queued, r.approval.status, r.approval.body.code], r.approval.text).toEqual([true, 409, "correction_of_written_off_invoice"]);
+    expect(r.approval.body.error).toMatch(/Nothing was issued\./);
+    expect(await rowOf(raceCorrectionDraft)).toMatchObject({ status: "draft", icv: null });
+    expect(await entriesOf(raceCorrectionDraft)).toBe(0);
+    expect(await rowOf(inv.raceCorrection.id)).toMatchObject({ written_off: 1150, source: "recorded" });
   });
 });
