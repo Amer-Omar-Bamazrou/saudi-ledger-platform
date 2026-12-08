@@ -1254,6 +1254,13 @@
       "when": 1796396961944,
       "tag": "0178_19c_party_history_restrict",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796734083988,
+      "tag": "0179_19c_ar1_invoice_note_references",
+      "breakpoints": true
     }
   ]
 }
