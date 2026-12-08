@@ -26,11 +26,34 @@ import { BusinessRuleError, NotFoundError } from "../lib/errors";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { einvoiceDocumentsRepository } from "../repositories/einvoiceDocuments.repository";
 import { advanceInvoicesRepository } from "../repositories/advanceInvoices.repository";
+import { invoiceSettlementRepository } from "../repositories/payments.repository";
 import { postJournalEntry, type GLLine } from "./accounting/glPosting";
 import { auditService } from "./audit.service";
 import { buildInvoiceOut } from "./invoices.presenter";
+import { badDebtReliefClause, hasBadDebtRelief } from "./badDebtRelief";
 
 const ACCEPTED = new Set(["cleared", "reported"]);
+
+/**
+ * 🔴 AR-5 (owner, 2026-12-07b: "no bypass through another API"): a correction cancels the rejected invoice's entry
+ * and carries the sale again, so on an invoice with bad-debt relief it would reduce the same revenue and output VAT a
+ * second time and leave the relief on a document whose receivable has moved. Refused — at the correction's creation
+ * and at its issue (a draft correction made before the write-off) — like the rejection itself (`recordRejection`).
+ */
+function assertCorrectionNotOfRelievedInvoice(prev: Invoice, nothing: { en: string; ar: string }): void {
+  if (!hasBadDebtRelief(prev)) return;
+  const c = badDebtReliefClause(prev);
+  throw new BusinessRuleError(409, {
+    code: "correction_of_written_off_invoice",
+    field: "correctsInvoiceId",
+    error:
+      `${prev.invoiceNumber} cannot be corrected by a new invoice: ${c.en}. The correction would cancel this invoice's entry and carry the sale again, ` +
+      `reducing its revenue and output VAT a second time; what should happen after bad-debt relief is an open question for the accountant. ${nothing.en}`,
+    errorAr:
+      `لا يمكن تصحيح الفاتورة ${prev.invoiceNumber} بفاتورة جديدة: ${c.ar}. فالتصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيُخفَّض إيرادها وضريبة مخرجاتها ` +
+      `مرة ثانية؛ والمعالجة الواجبة بعد تخفيض ضريبة الدين المعدوم سؤال مفتوح لدى المحاسب. ${nothing.ar}`,
+  });
+}
 const isIssuedInvoice = (inv: Invoice) =>
   inv.documentType === "invoice" && !inv.isOpening && (INVOICE_IN_BOOKS_STATUSES as readonly string[]).includes(inv.status);
 
@@ -121,6 +144,20 @@ export const invoiceCorrectionsService = {
         error: `${inv.invoiceNumber} has payments or credits applied. A rejected invoice is never paid; moving what was applied to its correction is not built, so the rejection is not recorded. Nothing was recorded.`,
       });
     }
+    // 🔴 AR-5: a rejection leads to a correction (above); on an invoice with bad-debt relief it is refused first.
+    if (hasBadDebtRelief(inv)) {
+      const c = badDebtReliefClause(inv);
+      throw new BusinessRuleError(409, {
+        code: "rejected_invoice_written_off",
+        field: "id",
+        error:
+          `${inv.invoiceNumber} cannot be recorded as rejected: ${c.en}. A rejection leads to a correction that cancels this invoice's entry and carries the sale again, ` +
+          `reducing its revenue and output VAT a second time; what should happen after bad-debt relief is an open question for the accountant. Nothing was recorded.`,
+        errorAr:
+          `لا يمكن تسجيل رفض الفاتورة ${inv.invoiceNumber}: ${c.ar}. فتسجيل الرفض يتبعه تصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيُخفَّض إيرادها وضريبة مخرجاتها ` +
+          `مرة ثانية؛ والمعالجة الواجبة بعد تخفيض ضريبة الدين المعدوم سؤال مفتوح لدى المحاسب. لم يُسجَّل شيء.`,
+      });
+    }
     const [row] = await db.insert(invoiceRejectionsTable).values({
       invoiceId: id, einvoiceDocumentId: doc.id, zatcaResponse, reason, zatcaRejectedAt, recordedBy: userId,
     }).returning();
@@ -138,6 +175,7 @@ export const invoiceCorrectionsService = {
     if (existing) {
       throw new BusinessRuleError(409, { code: "invoice_already_corrected", field: "id", error: `${inv.invoiceNumber} is already corrected by ${existing.invoiceNumber}. Nothing was created.` });
     }
+    assertCorrectionNotOfRelievedInvoice(inv, { en: "Nothing was created.", ar: "لم يُنشأ شيء." });
     if ((await advanceInvoicesRepository.prepaymentsOfInvoice(id)).length > 0) {
       throw new BusinessRuleError(409, {
         code: "correction_of_advance_adjusted_invoice",
@@ -181,6 +219,7 @@ export const invoiceCorrectionsService = {
 export async function assertCorrectionIssuable(inv: Invoice): Promise<void> {
   if (inv.correctsInvoiceId == null) return;
   const [prev] = await invoicesRepository.findById(inv.correctsInvoiceId);
+  if (prev) assertCorrectionNotOfRelievedInvoice(prev, { en: "Nothing was issued.", ar: "لم يُصدر شيء." });
   const issuedCorrections = prev
     ? await db.select({ id: invoicesTable.id, n: invoicesTable.invoiceNumber }).from(invoicesTable)
         .where(and(eq(invoicesTable.correctsInvoiceId, prev.id), inArray(invoicesTable.status, [...INVOICE_IN_BOOKS_STATUSES])))
@@ -209,8 +248,12 @@ export async function assertCorrectionIssuable(inv: Invoice): Promise<void> {
  */
 export async function mirrorRejectedInvoiceEntries(inv: Invoice): Promise<void> {
   if (inv.correctsInvoiceId == null) return;
-  const [prev] = await invoicesRepository.findById(inv.correctsInvoiceId);
+  // 🔴 AR-5: the rejected invoice is read UNDER its row lock — the lock the write-off takes; this runs after the company
+  //    sequence lock, the same order as a credit note's issue — so a write-off that committed after the earlier check
+  //    (`assertCorrectionIssuable`) is seen here, and the issue rolls back whole.
+  const [prev] = await invoiceSettlementRepository.lockInvoices([inv.correctsInvoiceId]);
   if (!prev) return; // assertCorrectionIssuable refused this already
+  assertCorrectionNotOfRelievedInvoice(prev, { en: "Nothing was issued.", ar: "لم يُصدر شيء." });
   const entries = await db.select().from(journalEntriesTable)
     .where(and(eq(journalEntriesTable.sourceType, "invoice"), eq(journalEntriesTable.sourceId, prev.id)));
   if (entries.some((e) => e.status !== "posted")) {

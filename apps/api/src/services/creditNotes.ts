@@ -17,6 +17,7 @@ import { migrationRepository } from "../repositories/migration.repository";
 import { round2 } from "../lib/money";
 import { CHARGE_SUBSTANCES } from "@workspace/shared";
 import type { OriginalIssuedType } from "./einvoice/noteIssuedType";
+import { badDebtReliefClause, hasBadDebtRelief, type BadDebtReliefFacts } from "./badDebtRelief";
 
 /**
  * AP-3: `advance_credit_note` is a note (ZATCA 381 with a billing reference
@@ -111,6 +112,29 @@ export function assertNoteCustomerIsOriginals(
     errorAr: original.customerId == null
       ? `صدرت الفاتورة ${n} دون تحديد عميل، لذا لا يُحدَّد عميل في ${labelAr} المقابل لها أيضًا. أزل العميل. لم يتغيّر شيء.`
       : `يجب أن يُصدَر ${labelAr} المقابل للفاتورة ${n} للعميل نفسه الذي صدرت له الفاتورة، لأنه يصحّح عملية البيع تلك: يُسوّى مبلغه على تلك الفاتورة ويُقيَّد في حساب ذلك العميل. اختر عميل الفاتورة. لم يتغيّر شيء.`,
+  });
+}
+
+/**
+ * 🔴 AR-5 (owner, 2026-12-07b) — no credit note against an invoice with recorded bad-debt relief or a write-off
+ * (badDebtRelief.ts). Run by `assertNoteIsValid` (create, a draft's line edit, approval) AND again at the issue, on the
+ * original read under the row lock the write-off itself takes (`invoices.approvable.ts`), so a write-off that commits
+ * while the note is being approved is seen and the issue rolls back whole. A DEBIT note is not refused (AR-5b, an open
+ * question). No treatment is assumed; the invoice and its relief stay as they are.
+ */
+export function assertNoCreditNoteAfterBadDebtRelief(documentType: NoteType, original: BadDebtReliefFacts & { invoiceNumber: string }): void {
+  if (documentType === "debit_note" || !hasBadDebtRelief(original)) return;
+  const c = badDebtReliefClause(original);
+  throw new BusinessRuleError(409, {
+    code: "note_original_bad_debt_relieved",
+    field: "originalInvoiceId",
+    error:
+      `A ${LABEL[documentType]} cannot be issued against invoice ${original.invoiceNumber}: ${c.en}. A credit note would reduce the revenue and the output VAT ` +
+      `of a debt whose VAT was already relieved, and what should happen in this case is an open question for the accountant. ` +
+      `Nothing was changed: the invoice and its relief records stay as they are.`,
+    errorAr:
+      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${original.invoiceNumber}: ${c.ar}. فالإشعار الدائن يخفّض الإيراد وضريبة المخرجات ` +
+      `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.`,
   });
 }
 
@@ -276,6 +300,9 @@ export async function assertNoteIsValid(input: {
       field: "originalInvoiceId",
     });
   }
+
+  // ── 🔴 AR-5 (owner, 2026-12-07b): no credit note after bad-debt relief or a write-off ──
+  assertNoCreditNoteAfterBadDebtRelief(input.documentType, original);
 
   // ── AP-3: the two doors are kept apart by TYPE ─────────────────────────
   // An ordinary credit/debit note against an ADVANCE TAX INVOICE is refused:

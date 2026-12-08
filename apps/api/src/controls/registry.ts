@@ -1266,4 +1266,18 @@ export const CONTROLS: readonly Control[] = [
     ],
     provingTests: ["ar-note-type-from-original.test.ts"],
   },
+  {
+    id: "AR-5",
+    title: "No credit note against an invoice with recorded bad-debt relief or a write-off (recorded here or migrated) — refused at create, at a draft's edit and at approval — and no other route to the same reduction: a ZATCA rejection of such an invoice, and its correction's creation and issue, are refused too. No treatment is assumed; the invoice and its relief stay as they are (a debit note after relief is the open question AR-5b)",
+    answers: [],
+    type: "preventive",
+    activation: ALWAYS,
+    refusalCodes: ["note_original_bad_debt_relieved", "rejected_invoice_written_off", "correction_of_written_off_invoice"],
+    points: [
+      code(`${API}/services/badDebtRelief.ts`, "hasBadDebtRelief"),
+      code(`${API}/services/creditNotes.ts`, "assertNoCreditNoteAfterBadDebtRelief"),
+      code(`${API}/services/invoiceCorrections.service.ts`, "assertCorrectionNotOfRelievedInvoice"),
+    ],
+    provingTests: ["ar5-credit-note-after-bad-debt-relief.test.ts"],
+  },
 ];
