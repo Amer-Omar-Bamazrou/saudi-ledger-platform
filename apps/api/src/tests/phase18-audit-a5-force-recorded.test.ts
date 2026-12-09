@@ -2,8 +2,10 @@
  * 🔴 Phase 18 audit (2026-11-09), finding A5 — G27's "audit coverage for every posting and OVERRIDE": the bill
  * approval's `force` is recorded in the audit trail (control registry: DR-22).
  *
- * `force: true` lets a bill post although its totals do not reconcile (TOTALS_MISMATCH — the GL then uses the
- * computed total) or its vendor's VAT number is not in ZATCA's format (INVALID_VAT_NUMBER). Each override only
+ * `force: true` let a bill post although its totals did not reconcile (TOTALS_MISMATCH — the GL then used the
+ * computed total) or its vendor's VAT number is not in ZATCA's format (INVALID_VAT_NUMBER). 🔴 Since A06-G01 (owner,
+ * 2026-12-09) `force` no longer overrides TOTALS_MISMATCH: a forced mismatch is refused like an unforced one, and
+ * there is nothing to record; the INVALID_VAT_NUMBER override is unchanged and still recorded. Each override only
  * wrote a `console.warn`: the trail named an approval and nothing said a check had been overridden, by whom, or
  * with which figures. Whether `force` should exist at all is G13/DR-35, open with the accountant — this records
  * its use, and decides nothing about it.
@@ -52,17 +54,18 @@ describeMaybe("Phase 18 audit A5 — a forced bill approval is recorded in the a
 
   afterAll(async () => { await h.stop(); await h.cleanup(); });
 
-  it("🔴 TOTALS_MISMATCH forced: the approval posts AND the trail says the totals check was overridden, by whom, with the figures", async () => {
+  it("🔴 TOTALS_MISMATCH forced: REFUSED like the unforced approval (A06-G01) — the figures named, nothing posted, no override recorded", async () => {
     const id = await bill(goodVendor, "A5-B1", { subtotal: 100, vatAmount: 15, total: 120 });
     const refused = await h.api("admin", "POST", `/bills/${id}/approve`, {});
     expect([refused.status, refused.body?.code], JSON.stringify(refused.body)).toEqual([400, "TOTALS_MISMATCH"]);
     expect(await overrides(id), "a refused approval records no override").toEqual([]);
     const forced = await h.api("admin", "POST", `/bills/${id}/approve`, { force: true });
-    expect(forced.status, JSON.stringify(forced.body)).toBe(200);
-    const rows = await overrides(id);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.user_id, "the actor who forced it").toBe(adminId);
-    expect(rows[0]!.after).toMatchObject({ check: "TOTALS_MISMATCH", subtotal: 100, vatAmount: 15, computedTotal: 115, storedTotal: 120, postedTotal: 115 });
+    expect([forced.status, forced.body?.code], JSON.stringify(forced.body)).toEqual([400, "TOTALS_MISMATCH"]);
+    expect(forced.body?.detail, "the refusal names the figures").toMatchObject({ subtotal: 100, vatAmount: 15, computedTotal: 115, storedTotal: 120 });
+    expect(await overrides(id), "force overrode nothing, so the trail records no override").toEqual([]);
+    const after = (await pool.query(
+      `SELECT b.status, (SELECT count(*)::int FROM journal_entries e WHERE e.organization_id = b.organization_id AND e.source_type = 'bill' AND e.source_id = b.id) AS entries FROM bills b WHERE b.id = $1`, [id])).rows[0];
+    expect(after, "nothing posted: the bill is still a draft with no entry").toEqual({ status: "draft", entries: 0 });
   }, 60_000);
 
   it("🔴 INVALID_VAT_NUMBER forced: the trail names the check and the vendor's VAT number", async () => {
@@ -73,6 +76,7 @@ describeMaybe("Phase 18 audit A5 — a forced bill approval is recorded in the a
     expect(forced.status, JSON.stringify(forced.body)).toBe(200);
     const rows = await overrides(id);
     expect(rows.map((r) => r.after.check)).toEqual(["INVALID_VAT_NUMBER"]);
+    expect(rows[0]!.user_id, "the actor who forced it").toBe(adminId);
     expect(rows[0]!.after).toMatchObject({ vendorId: badVatVendor, vendorVatNumber: "12345" });
   }, 60_000);
 

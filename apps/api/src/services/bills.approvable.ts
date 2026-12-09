@@ -12,7 +12,7 @@
  *
  * `onApprove` is the entity's activation: the EXISTING bill post-to-GL path,
  * moved here unchanged — totals reconciliation, ZATCA vendor-VAT validation
- * (both overridable with `force`), the period-lock check (via postJournalEntry),
+ * (only the vendor-VAT check is overridable with `force`; A06-G01, 2026-12-09), the period-lock check (via postJournalEntry),
  * and the Dr Purchases/Input VAT / Cr Accounts Payable entry. Approval is the
  * only thing that makes a bill affect AP/expense/VAT.
  *
@@ -245,29 +245,19 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
   }
 
   // ── totals reconciliation ──
+  // 🔴 A06-G01 (owner, 2026-12-09): `force` no longer overrides a mismatch, for bills and expenses alike. A forced
+  // post credited AP with the COMPUTED total while what the bill owes is read from its STORED total (billPosition),
+  // so the bill disagreed with its own ledger and paying it left a residue in AP. Until the accountant answers
+  // G13/DR-35 on whether `force` should exist, the user corrects the amounts. (The INVALID_VAT_NUMBER override below
+  // is unchanged.)
   const computed = Math.round((subtotal + vatAmount) * 100) / 100;
   const diff = Math.abs(computed - total);
-  let effectiveTotal = total;
   if (diff > RECONCILE_TOLERANCE) {
-    if (!force) {
-      throw new BusinessRuleError(400, {
-        error: `Totals don't reconcile: ${subtotal} + ${vatAmount} = ${computed} but total is ${total} (difference: ${diff.toFixed(2)} SAR). Correct the amounts or pass force:true to override.`,
-        code: "TOTALS_MISMATCH",
-        detail: { subtotal, vatAmount, computedTotal: computed, storedTotal: total, diff },
-      });
-    }
-    effectiveTotal = computed;
-    console.warn(
-      `[FORCE-POST] bill ${bill.id} (${bill.billNumber}) posted with TOTALS_MISMATCH ` +
-        `diff=${diff.toFixed(2)} SAR; using computed total ${computed} for GL — ` +
-        `userId=${actor.userId ?? "unknown"} at ${new Date().toISOString()}`,
-    );
-    // 🔴 Phase 18 audit A5 (G27: "audit coverage for every posting and override"): the override is a fact of the
-    // approval, recorded in its transaction — the check, the figures it disagreed on, the total the GL used. The
-    // actor is the connection's own (T1b). Whether `force` should exist is G13/DR-35 (accountant); this records it.
-    await auditService.record({
-      action: "force_override", entityType: "bill", entityId: bill.id,
-      after: { check: "TOTALS_MISMATCH", billNumber: bill.billNumber, subtotal, vatAmount, computedTotal: computed, storedTotal: total, diff: round2(diff), postedTotal: computed },
+    throw new BusinessRuleError(400, {
+      error: `Totals don't reconcile: ${subtotal} + ${vatAmount} = ${computed} but total is ${total} (difference: ${diff.toFixed(2)} SAR). Correct the amounts, then approve again.`,
+      errorAr: `المجاميع غير متطابقة: ${subtotal} + ${vatAmount} = ${computed} لكن الإجمالي ${total} (الفرق ${diff.toFixed(2)} ريال). صحّح المبالغ ثم أعد الاعتماد.`,
+      code: "TOTALS_MISMATCH",
+      detail: { subtotal, vatAmount, computedTotal: computed, storedTotal: total, diff },
     });
   }
 
@@ -545,7 +535,7 @@ async function postBillToGL(row: BillRow, opts: BillApproveOptions, actor: Appro
   // X5: blocked VAT is part of the expense line's cost (the fixed-asset plan already capitalises its own).
   if (treatment === "not_deductible" && !plan && vatToClaim > 0) debitAmount = round2(debitAmount + vatToClaim);
 
-  const apAmount = round2(effectiveTotal - (prepaid?.amount ?? 0));
+  const apAmount = round2(total - (prepaid?.amount ?? 0));
   const advanceLine = prepaid && prepaid.taxable > 0
     ? [{ systemCode: "SUPPLIER_ADVANCES" as const, accountName: SUPPLIER_ON_ACCOUNT_ASSET_NAME.SUPPLIER_ADVANCES!, description: `Advance deducted on ${bill.billNumber}`, debitAmount: 0, creditAmount: prepaid.taxable, party: { type: "vendor" as const, vendorId: bill.vendorId! } }]
     : [];

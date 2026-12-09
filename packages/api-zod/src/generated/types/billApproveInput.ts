@@ -21,7 +21,7 @@ export interface BillApproveInput {
      */
   debitAccount?: string | null;
   /**
-     * Override totals-mismatch and invalid-VAT-number rejections.
+     * Override an invalid-VAT-number rejection. A totals mismatch is always refused; correct the amounts.
      * @nullable
      */
   force?: boolean | null;

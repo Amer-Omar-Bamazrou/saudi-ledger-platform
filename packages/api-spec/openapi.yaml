@@ -13028,7 +13028,7 @@ components:
             `debitAccountId`.
         force:
           type: ["boolean", "null"]
-          description: Override totals-mismatch and invalid-VAT-number rejections.
+          description: Override an invalid-VAT-number rejection. A totals mismatch is always refused; correct the amounts.
         captureId:
           type: ["string", "null"]
           description: >
