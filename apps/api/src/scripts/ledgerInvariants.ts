@@ -58,7 +58,8 @@ const n = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 async function main() {
   const jsonOut = process.argv.indexOf("--json") >= 0 ? process.argv[process.argv.indexOf("--json") + 1] : null;
   const minimums = parseMinimums(process.argv.slice(2)); // refuses a floor it cannot honour, before anything is read
-  const report: Record<string, unknown> = {};
+  // Every entry is a list of rows: the tests that read this report (`--json`) filter each entry by `org`.
+  const report: Record<string, Row[]> = {};
   let failures = 0;
   const fail = (name: string, rows: Row[]) => {
     report[name] = rows;
@@ -73,8 +74,7 @@ async function main() {
   const counts = {} as Counts;
   const countSql = COUNT_SQL(INVOICE_ISSUED_OR_OPENING_TEXT);
   for (const name of COUNT_NAMES) counts[name] = Number((await q(countSql[name]))[0]?.n ?? 0);
-  report["ledger counts (in the books)"] = counts;
-  report["ledger minimums (--min)"] = minimums;
+  report["ledger counts (in the books)"] = COUNT_NAMES.map((name) => ({ name, count: counts[name], minimum: minimums[name] ?? null }));
   console.log(`ℹ ledger counts (in the books): ${COUNT_NAMES.map((c) => `${c} ${counts[c]}${minimums[c] !== undefined ? ` (min ${minimums[c]})` : ""}`).join(" · ")}`);
   fail("ledger_minimum_counts — a count below its --min floor (an invariant over too few rows proves nothing)", shortfalls(counts, minimums));
 
