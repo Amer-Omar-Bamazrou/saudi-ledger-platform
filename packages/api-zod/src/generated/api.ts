@@ -9683,7 +9683,7 @@ export const ApproveBillParams = zod.object({
 export const ApproveBillBody = zod.object({
   "debitAccountId": zod.number().nullish().describe('The id of an EXPENSE account in this tenant\'s chart of accounts (GET \/categories, type = expense). The line is stored under that account\'s name.\n'),
   "debitAccount": zod.string().nullish().describe('Legacy — an account NAME, matched case-insensitively against the tenant\'s chart. Refused if it matches nothing. Prefer `debitAccountId`.\n'),
-  "force": zod.boolean().nullish().describe('Override totals-mismatch and invalid-VAT-number rejections.'),
+  "force": zod.boolean().nullish().describe('Override an invalid-VAT-number rejection. A totals mismatch is always refused; correct the amounts.'),
   "captureId": zod.string().nullish().describe('A1 — the staged captured document this bill was posted from. Links the bill to its source photograph atomically with the posting; the promotion job then moves the bytes into the immutable archive.\n')
 }).describe('Optional post options when approving a bill. The expense account is resolved BY ID from the tenant\'s own chart; a supplied id or name that resolves to nothing is refused (422 `expense_account_unresolved`) — never silently posted elsewhere. With neither supplied, the line posts to the PURCHASES system account under that account\'s real name.\n')
 
@@ -16381,7 +16381,7 @@ export const PostBillParams = zod.object({
 export const PostBillBody = zod.object({
   "debitAccountId": zod.number().nullish().describe('The id of an EXPENSE account in this tenant\'s chart of accounts (GET \/categories, type = expense). The line is stored under that account\'s name.\n'),
   "debitAccount": zod.string().nullish().describe('Legacy — an account NAME, matched case-insensitively against the tenant\'s chart. Refused if it matches nothing. Prefer `debitAccountId`.\n'),
-  "force": zod.boolean().nullish().describe('Override totals-mismatch and invalid-VAT-number rejections.'),
+  "force": zod.boolean().nullish().describe('Override an invalid-VAT-number rejection. A totals mismatch is always refused; correct the amounts.'),
   "captureId": zod.string().nullish().describe('A1 — the staged captured document this bill was posted from. Links the bill to its source photograph atomically with the posting; the promotion job then moves the bytes into the immutable archive.\n')
 }).describe('Optional post options when approving a bill. The expense account is resolved BY ID from the tenant\'s own chart; a supplied id or name that resolves to nothing is refused (422 `expense_account_unresolved`) — never silently posted elsewhere. With neither supplied, the line posts to the PURCHASES system account under that account\'s real name.\n')
 
