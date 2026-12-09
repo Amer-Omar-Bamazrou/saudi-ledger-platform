@@ -1,7 +1,11 @@
 /**
  * THE LEDGER INVARIANT SWEEP — read-only, every organization (2026-09-17).
  *
- *   DATABASE_URL=... npx tsx src/scripts/ledgerInvariants.ts [--json out.json]
+ *   DATABASE_URL=... npx tsx src/scripts/ledgerInvariants.ts [--json out.json] [--min name=N ...]
+ *
+ * It prints the counts of what is in the books (journal entries, invoices, bills, payments, bill payments) and, for
+ * each `--min name=N`, fails when the count is below N (ledgerInvariantMinimums.ts): an invariant over no rows holds
+ * vacuously, so a floor makes a pass on an empty ledger impossible. CI runs it so after the browser suite.
  *
  * Checks the D-4 invariant set across the whole database and exits 2 on any
  * UNEXPLAINED divergence. "Explained" is decided by STATED RULES, never by
@@ -36,6 +40,7 @@ import { INVOICE_ISSUED_OR_OPENING_TEXT } from "../repositories/receivableInBook
 import { BILL_AP_CONTRIBUTION_TEXT } from "../repositories/billPosition";
 import { SUPPLIER_PAYMENT_REVERSED_TEXT } from "../repositories/paymentReversal";
 import { SUPPLIER_ON_ACCOUNT_ASSET, SUPPLIER_ON_ACCOUNT_CODES } from "../services/accounting/supplierCreditPolicy";
+import { COUNT_NAMES, COUNT_SQL, parseMinimums, shortfalls, type Counts } from "./ledgerInvariantMinimums";
 
 /**
  * Phase 11 Part 2: the classification → asset account map as SQL, generated
@@ -52,6 +57,7 @@ const n = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 
 async function main() {
   const jsonOut = process.argv.indexOf("--json") >= 0 ? process.argv[process.argv.indexOf("--json") + 1] : null;
+  const minimums = parseMinimums(process.argv.slice(2)); // refuses a floor it cannot honour, before anything is read
   const report: Record<string, unknown> = {};
   let failures = 0;
   const fail = (name: string, rows: Row[]) => {
@@ -62,6 +68,15 @@ async function main() {
       for (const r of rows.slice(0, 20)) console.log("   ", JSON.stringify(r));
     } else console.log(`✓ ${name}`);
   };
+
+  // ── What is in the books, and the floors (owner, 2026-12-09) ─────────
+  const counts = {} as Counts;
+  const countSql = COUNT_SQL(INVOICE_ISSUED_OR_OPENING_TEXT);
+  for (const name of COUNT_NAMES) counts[name] = Number((await q(countSql[name]))[0]?.n ?? 0);
+  report["ledger counts (in the books)"] = counts;
+  report["ledger minimums (--min)"] = minimums;
+  console.log(`ℹ ledger counts (in the books): ${COUNT_NAMES.map((c) => `${c} ${counts[c]}${minimums[c] !== undefined ? ` (min ${minimums[c]})` : ""}`).join(" · ")}`);
+  fail("ledger_minimum_counts — a count below its --min floor (an invariant over too few rows proves nothing)", shortfalls(counts, minimums));
 
   // ── Universal invariants (no exceptions) ──────────────────────────────
   fail("journal_balance — entries whose debits ≠ credits", await q(`

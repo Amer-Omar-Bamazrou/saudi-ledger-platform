@@ -405,6 +405,16 @@ jobs:
       - name: Browser suite
         run: pnpm --filter @workspace/bookkeeping run test:e2e
 
+      # 🔴 THE LEDGER THE BROWSER SUITE WROTE MUST HOLD (owner, 2026-12-09). The suite above records invoices, bills,
+      # payments and journals through the product's own screens and API; the invariant sweep then reads THAT database
+      # and fails the job on any violation (exit 2). The `--min` floors make a pass on an empty ledger impossible: an
+      # invariant over no rows holds vacuously, so the sweep prints what it measured and refuses fewer than the floor.
+      - name: Ledger invariants on the browser suite's database
+        run: >-
+          pnpm --filter @workspace/api-server exec tsx src/scripts/ledgerInvariants.ts
+          --json ledger-invariants.json
+          --min journal_entries=1 --min invoices=1 --min bills=1 --min payments=1
+
       # With retries at zero, the trace from the single failure is the whole
       # diagnosis. Keep it.
       - name: Upload traces and report
@@ -415,6 +425,7 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+            apps/api/ledger-invariants.json
           retention-days: 7
 
   # ── Production build of every app/package ──────────────────────────────────
