@@ -20,7 +20,7 @@
  *  5. A correction that is itself rejected repeats 1–4 (constraint (e)).
  */
 import { db, invoiceRejectionsTable, journalEntriesTable, journalEntryLinesTable, invoicesTable, type Invoice } from "@workspace/db";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { INVOICE_IN_BOOKS_STATUSES } from "@workspace/shared";
 import { BusinessRuleError, NotFoundError } from "../lib/errors";
 import { invoicesRepository } from "../repositories/invoices.repository";
@@ -76,9 +76,37 @@ export async function rejectionOf(invoiceId: number) {
 }
 
 /** The correction that names an invoice (the newest: an issued one, or a draft), or null. */
-async function correctionOf(invoiceId: number) {
+export async function correctionOf(invoiceId: number) {
   const [row] = await db.select().from(invoicesTable).where(eq(invoicesTable.correctsInvoiceId, invoiceId)).orderBy(desc(invoicesTable.id)).limit(1);
   return row ?? null;
+}
+
+/**
+ * 🔴 A03-G01 (owner, 2026-12-10): an invoice with a note ISSUED against it (a hash, as `notesAgainst` counts one) is
+ * neither recorded as rejected nor corrected by a new invoice. The correction cancels this invoice's entry and carries
+ * the sale again, so the note would then adjust a sale the books no longer hold — a credit note cancelling it a second
+ * time. A DRAFT note does not refuse it: that draft is refused at its own approval (`assertNoteOriginalNotRejected`).
+ */
+async function assertNoIssuedNote(inv: Invoice, kind: "rejection" | "correction", nothing: { en: string; ar: string }): Promise<void> {
+  const notes = await db.select({ invoiceNumber: invoicesTable.invoiceNumber }).from(invoicesTable)
+    .where(and(eq(invoicesTable.originalInvoiceId, inv.id), isNotNull(invoicesTable.invoiceHash))).orderBy(invoicesTable.id);
+  if (notes.length === 0) return;
+  const many = notes.length > 1;
+  const en = `${many ? "notes" : "note"} ${notes.map((n) => n.invoiceNumber).join(", ")} ${many ? "were" : "was"} issued against it`;
+  const ar = `فقد صدر مقابلها ${many ? "الإشعارات" : "الإشعار"} ${notes.map((n) => n.invoiceNumber).join("، ")}`;
+  const why = {
+    en: `A correction cancels this invoice's entry and carries the sale again, so the note would then adjust a sale the books no longer hold (a credit note would cancel it a second time); ` +
+      `how to correct an invoice that already has a note is an open question for the accountant.`,
+    ar: `فالتصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيعدّل الإشعار عندئذ بيعًا لم يعد في الدفاتر (والإشعار الدائن يلغيه مرة ثانية)؛ ` +
+      `وطريقة تصحيح فاتورة صدر مقابلها إشعار سؤال مفتوح لدى المحاسب.`,
+  };
+  throw new BusinessRuleError(409, kind === "rejection"
+    ? { code: "rejected_invoice_has_note", field: "id",
+        error: `${inv.invoiceNumber} cannot be recorded as rejected: ${en}. ${why.en} ${nothing.en}`,
+        errorAr: `لا يمكن تسجيل رفض الفاتورة ${inv.invoiceNumber}: ${ar}. ${why.ar} ${nothing.ar}` }
+    : { code: "correction_of_noted_invoice", field: "correctsInvoiceId",
+        error: `${inv.invoiceNumber} cannot be corrected by a new invoice: ${en}. ${why.en} ${nothing.en}`,
+        errorAr: `لا يمكن تصحيح الفاتورة ${inv.invoiceNumber} بفاتورة جديدة: ${ar}. ${why.ar} ${nothing.ar}` });
 }
 
 export const rejectionOut = (r: NonNullable<Awaited<ReturnType<typeof rejectionOf>>>) => ({
@@ -123,6 +151,9 @@ export const invoiceCorrectionsService = {
         throw new BusinessRuleError(422, { code: "date_invalid", field: "zatcaRejectedAt", error: "zatcaRejectedAt is a date and time (ISO 8601), as ZATCA reported it. Nothing was recorded." });
       }
     }
+    // 🔴 A03-G01: read under the invoice's row lock — the lock a note's issue takes on its original — so a note and a
+    //    rejection of one invoice are serialised, and whichever comes second sees the first and is refused.
+    await invoiceSettlementRepository.lockInvoices([id]);
     const inv = await findInvoice(id);
     if (!isIssuedInvoice(inv)) {
       throw new BusinessRuleError(409, { code: "invoice_not_issued", field: "id", error: `${inv.invoiceNumber} is not an issued tax invoice, so ZATCA has not rejected it. Nothing was recorded.` });
@@ -158,6 +189,7 @@ export const invoiceCorrectionsService = {
           `مرة ثانية؛ والمعالجة الواجبة بعد تخفيض ضريبة الدين المعدوم سؤال مفتوح لدى المحاسب. لم يُسجَّل شيء.`,
       });
     }
+    await assertNoIssuedNote(inv, "rejection", { en: "Nothing was recorded.", ar: "لم يُسجَّل شيء." });
     const [row] = await db.insert(invoiceRejectionsTable).values({
       invoiceId: id, einvoiceDocumentId: doc.id, zatcaResponse, reason, zatcaRejectedAt, recordedBy: userId,
     }).returning();
@@ -183,6 +215,7 @@ export const invoiceCorrectionsService = {
         error: `${inv.invoiceNumber} adjusts advance tax invoices; correcting it is not built (its advance adjustments need their own design). Nothing was created.`,
       });
     }
+    await assertNoIssuedNote(inv, "correction", { en: "Nothing was created.", ar: "لم يُنشأ شيء." });
     const invoiceNumber = await invoicesRepository.allocateInvoiceNumber(inv.date);
     const [doc] = await invoicesRepository.insert({
       invoiceNumber,
@@ -238,6 +271,10 @@ export async function assertCorrectionIssuable(inv: Invoice): Promise<void> {
   if (why) {
     throw new BusinessRuleError(409, { code: "invoice_correction_invalid", field: "correctsInvoiceId", error: `This correction cannot be issued: ${why}. Nothing was issued.` });
   }
+  // 🔴 A03-G01: a correction drafted beside a note the old code let through is not issued. (Since the fix a rejection
+  //    and a note's issue are serialised on the invoice's row lock, each refusing the other, so no note can be issued
+  //    once a rejection is recorded; this is the readable refusal for a state made before.)
+  await assertNoIssuedNote(prev!, "correction", { en: "Nothing was issued.", ar: "لم يُصدر شيء." });
 }
 
 /**

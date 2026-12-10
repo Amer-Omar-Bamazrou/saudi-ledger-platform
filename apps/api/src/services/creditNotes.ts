@@ -18,6 +18,7 @@ import { round2 } from "../lib/money";
 import { CHARGE_SUBSTANCES } from "@workspace/shared";
 import type { OriginalIssuedType } from "./einvoice/noteIssuedType";
 import { badDebtReliefClause, hasBadDebtRelief, type BadDebtReliefFacts } from "./badDebtRelief";
+import { correctionOf, rejectionOf } from "./invoiceCorrections.service";
 
 /**
  * AP-3: `advance_credit_note` is a note (ZATCA 381 with a billing reference
@@ -135,6 +136,40 @@ export function assertNoCreditNoteAfterBadDebtRelief(documentType: NoteType, ori
     errorAr:
       `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${original.invoiceNumber}: ${c.ar}. فالإشعار الدائن يخفّض الإيراد وضريبة المخرجات ` +
       `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.`,
+  });
+}
+
+/**
+ * 🔴 A03-G01 (owner, 2026-12-10) — no credit or debit note against an invoice ZATCA rejected. ZATCA does not treat a
+ * rejected invoice as a valid document; it is corrected by a NEW invoice with its own counter value and hash (E-Invoicing
+ * Detailed Guideline v2, May 2023: the "Rejected" response, and the FAQ on a rejected standard invoice) — here the PR C
+ * correction route (invoiceCorrections.service.ts). Once that invoice is issued this one leaves the books, so a note
+ * against it would adjust a sale they no longer hold. "Rejected" is the RECORDED rejection, the pay path's one
+ * definition (`assertNotRejected`). Run by `assertNoteIsValid` (create, a draft's edit, both approval passes) AND at the
+ * issue on the original read under its row lock, the lock `recordRejection` takes (`invoices.approvable.ts`).
+ */
+export async function assertNoteOriginalNotRejected(documentType: NoteType, original: { id: number; invoiceNumber: string }): Promise<void> {
+  if (!(await rejectionOf(original.id))) return;
+  const correction = await correctionOf(original.id);
+  const n = original.invoiceNumber;
+  throw new BusinessRuleError(409, {
+    code: "note_original_rejected",
+    field: "originalInvoiceId",
+    error:
+      `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA rejected it. A rejected invoice is not a valid tax document; it is corrected ` +
+      `only by a new invoice that replaces it, never by a note, and once that invoice is issued this one leaves the books, so a note against it ` +
+      `would adjust a sale the books no longer hold. ` +
+      (correction
+        ? `Its correcting invoice is ${correction.invoiceNumber}; a note, if one is still needed, is issued against that invoice once it is issued. `
+        : `Create its correcting invoice from invoice ${n}; a note, if one is still needed, is issued against that invoice once it is issued. `) +
+      `Nothing was changed.`,
+    errorAr:
+      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فقد رفضتها الهيئة. والفاتورة المرفوضة ليست مستندًا ضريبيًا صحيحًا، فلا تُصحَّح إلا ` +
+      `بفاتورة جديدة تحلّ محلها، لا بإشعار؛ وعند إصدار تلك الفاتورة تخرج هذه من الدفاتر، فيعدّل الإشعار المقابل لها بيعًا لم يعد في الدفاتر. ` +
+      (correction
+        ? `وفاتورة التصحيح الخاصة بها هي ${correction.invoiceNumber}؛ وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. `
+        : `أنشئ فاتورة التصحيح من الفاتورة ${n}؛ وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. `) +
+      `لم يتغيّر شيء.`,
   });
 }
 
@@ -303,6 +338,9 @@ export async function assertNoteIsValid(input: {
 
   // ── 🔴 AR-5 (owner, 2026-12-07b): no credit note after bad-debt relief or a write-off ──
   assertNoCreditNoteAfterBadDebtRelief(input.documentType, original);
+
+  // ── 🔴 A03-G01 (owner, 2026-12-10): no note against an invoice ZATCA rejected — its correcting invoice replaces it ──
+  await assertNoteOriginalNotRejected(input.documentType, original);
 
   // ── AP-3: the two doors are kept apart by TYPE ─────────────────────────
   // An ordinary credit/debit note against an ADVANCE TAX INVOICE is refused:
