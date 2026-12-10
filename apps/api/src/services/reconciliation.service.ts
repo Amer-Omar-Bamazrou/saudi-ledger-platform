@@ -68,6 +68,35 @@ const ANSWERED_AS: Record<string, { en: string; ar: string }> = {
 };
 
 /**
+ * 🔴 G64 (owner decision 2026-12-10, Part A item 4): a line already settled from Review is refused NAMING its settlement —
+ * the document the line paid, from the line's own record of it, and the entry that paid it: the receipt settled from the
+ * line, or the bill payment the line is reconciled to, as the reconciliation view gives them, read under the line's lock.
+ */
+async function lineAlreadySettled(tx: Tx) {
+  const rows = await bankReconciliationRepository.reconciliationOf(tx.id);
+  const paid = rows.find((r) => r.source_kind === (tx.settlesInvoiceId != null ? "receipt" : "bill_payment"));
+  let doc: { en: string; ar: string };
+  let by: { en: string; ar: string } | null = null;
+  if (tx.settlesInvoiceId != null) {
+    const [inv] = await invoicesRepository.findById(tx.settlesInvoiceId);
+    const n = inv?.invoiceNumber ?? `#${tx.settlesInvoiceId}`;
+    doc = { en: `invoice ${n}`, ar: `الفاتورة ${n}` };
+    if (paid) by = { en: `receipt ${paid.source_ref}, entry ${paid.entry_number}`, ar: `سند القبض ${paid.source_ref}، القيد ${paid.entry_number}` };
+  } else {
+    const [bill] = await billsRepository.findById(tx.settlesBillId!);
+    const n = bill?.billNumber ?? `#${tx.settlesBillId}`;
+    doc = { en: `bill ${n}`, ar: `فاتورة المورد ${n}` };
+    if (paid) by = { en: `bill payment, entry ${paid.entry_number}`, ar: `دفعة فاتورة المورد، القيد ${paid.entry_number}` };
+  }
+  return new BusinessRuleError(409, {
+    code: "line_already_settled",
+    field: "transactionId",
+    error: `Statement line ${tx.id} is already settled: it paid ${doc.en}${by ? ` (${by.en})` : ""}. A statement line settles one document, once. Nothing was recorded.`,
+    errorAr: `سطر كشف الحساب ${tx.id} مسوّى مسبقًا: سُدِّدت به ${doc.ar}${by ? ` (${by.ar})` : ""}. ولا يسدّد سطر الكشف إلا مستندًا واحدًا مرة واحدة. لم يُسجَّل شيء.`,
+  });
+}
+
+/**
  * 🔴 A05-G01 (owner decision 3, 2026-12-10): a statement line the reconciliation view already answers — a link, a
  * match, a settlement, its own posting — is never settled from Review. The pay path posts the line's FULL amount, so
  * the part already answered would be in the bank twice (CLAUDE.md §4: a line another record answers is never
@@ -245,8 +274,10 @@ export const reconciliationService = {
 
     // Settlement is the review-surface act. A row already in the books was
     // accepted as operating income/expense — reclassifying it is a correction
-    // flow, not a settle.
+    // flow, not a settle. A row already SETTLED is refused naming its settlement
+    // (owner decision 2026-12-10): the document it paid and the entry that paid it.
     if (tx.reviewStatus !== "pending_review") {
+      if (tx.kind === "settlement" && (tx.settlesInvoiceId != null || tx.settlesBillId != null)) throw await lineAlreadySettled(tx);
       throw new ConflictError("Only a pending transaction can be settled from review.");
     }
 
