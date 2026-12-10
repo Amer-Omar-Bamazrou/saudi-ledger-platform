@@ -5,6 +5,7 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListPurchaseOrdersBillingState } from './listPurchaseOrdersBillingState';
 import type { ListPurchaseOrdersOutcome } from './listPurchaseOrdersOutcome';
 import type { ListPurchaseOrdersStatus } from './listPurchaseOrdersStatus';
 
@@ -18,7 +19,36 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+/**
+ * The approval status, or `converted`: DERIVED, at least one bill has been recorded against the order.
+ */
 status?: ListPurchaseOrdersStatus;
+/**
+ * @minimum 1
+ */
 vendor_id?: number;
 outcome?: ListPurchaseOrdersOutcome;
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the order number and the supplier's name and Arabic name.
+ * @maxLength 200
+ */
+search?: string;
+/**
+ * Inclusive lower bound on the order date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the order date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
+/**
+ * Each row's `billingState`, DERIVED from its line quantities.
+ */
+billing_state?: ListPurchaseOrdersBillingState;
+/**
+ * Each row's `expired`: `true` lists the orders whose valid-until day is before today (the business day); `false` the ones with no valid-until day or one not yet passed.
+ */
+expired?: boolean;
 };

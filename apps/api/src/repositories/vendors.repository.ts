@@ -5,6 +5,7 @@ import { searchMatches } from "./search";
 import { DEFAULT_PAGE } from "../lib/httpParams";
 import { billIsPayableSql, billLivePaidBySubledgerSql, billOpenNotYetDueSql, billOutstandingSql, billOverdueSql, billSignSql } from "./billPosition";
 import { billNotReversedSql } from "./openingReversal";
+import { purchaseOrderPositionsSql } from "./purchaseOrderPosition";
 
 /**
  * 🔴 PHASE 11 PART 2 — what a vendor was billed and paid, from `billPosition`.
@@ -31,9 +32,10 @@ import { billNotReversedSql } from "./openingReversal";
  *   overdue_amount      — Σ what its bills past due still owe (`billOverdueSql`, the bill list's own rule);
  *   oldest_overdue_days — days since the due date of the oldest of them (null when none is overdue);
  *   next_due_date       — the nearest due date among its open bills not yet due (null when none);
- *   open_po_amount      — Σ over its APPROVED, LIVE purchase orders of what is left to bill: each line's total (VAT
- *                         included, at the order's price) × the share of its quantity not yet billed. The one definition
- *                         of "left to bill" (batch 3's purchase-order list reads it too).
+ *   open_po_amount      — Σ over its purchase orders of `left_to_bill` from `purchaseOrderPositionsSql()`, the one
+ *                         definition of "Left to bill (incl. VAT)" (owner, 2026-12-07): on APPROVED, LIVE orders, each
+ *                         line's total (VAT included, at the order's price) × the share of its quantity not yet billed;
+ *                         0 on any other order. The purchase-order list's rows and totals read the same SQL (19C B1).
  */
 /**
  * The session's company, stated in the SQL (not left to RLS's company arm alone): a supplier is organisation-wide, its
@@ -55,18 +57,11 @@ export function vendorPositionsSql(): SQL {
         FROM bills bl
        WHERE bl.status NOT IN ('draft', 'submitted') AND ${billNotReversedSql("bl")} AND bl.vendor_id IS NOT NULL AND ${inCompany("bl")}
        GROUP BY bl.vendor_id),
-    billed_qty AS (
-      SELECT ci.purchase_order_item_id, SUM(ci.quantity::numeric) AS qty
-        FROM purchase_order_conversion_items ci
-       GROUP BY ci.purchase_order_item_id),
     po AS (
-      SELECT o.vendor_id,
-             COALESCE(SUM(round(i.total::numeric * GREATEST(i.quantity::numeric - COALESCE(q.qty, 0), 0) / NULLIF(i.quantity::numeric, 0), 2)), 0) AS open_po_amount
-        FROM purchase_orders o
-        JOIN purchase_order_items i ON i.purchase_order_id = o.id
-        LEFT JOIN billed_qty q ON q.purchase_order_item_id = i.id
-       WHERE o.status = 'approved' AND o.outcome IS NULL AND o.vendor_id IS NOT NULL AND ${inCompany("o")}
-       GROUP BY o.vendor_id)
+      SELECT p.vendor_id, COALESCE(SUM(p.left_to_bill), 0) AS open_po_amount
+        FROM (${purchaseOrderPositionsSql()}) p
+       WHERE p.vendor_id IS NOT NULL
+       GROUP BY p.vendor_id)
     SELECT vendors.id AS vendor_id,
            COALESCE(b.total_billed, 0) AS total_billed,
            COALESCE(b.total_paid, 0) AS total_paid,

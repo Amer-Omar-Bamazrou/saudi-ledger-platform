@@ -27,6 +27,12 @@ export interface PurchaseOrder {
   subtotal: number;
   vatAmount: number;
   total: number;
+  /** What has been billed, at the ORDER's prices (19C B1): each line's total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line's `priceVariances`. */
+  billedAmount: number;
+  /** "Left to bill (incl. VAT)", the owner's definition of 2026-12-07: on an APPROVED, LIVE order, each line's total (VAT included, at the order's price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier's `openPoAmount` sums. */
+  leftToBill: number;
+  /** The bills recorded against the order (one per conversion). */
+  billCount: number;
   currency: string;
   notes: string | null;
   reviewNote: string | null;

@@ -16,6 +16,7 @@
  */
 import type { purchaseOrdersTable, purchaseOrderItemsTable, vendorsTable } from "@workspace/db";
 import { businessToday } from "@workspace/shared";
+import { QUANTITY_EPSILON, type PurchaseOrderPosition } from "../repositories/purchaseOrderPosition";
 
 type PurchaseOrder = typeof purchaseOrdersTable.$inferSelect;
 type PurchaseOrderItem = typeof purchaseOrderItemsTable.$inferSelect;
@@ -78,6 +79,11 @@ export interface PurchaseOrderOut {
   subtotal: number;
   vatAmount: number;
   total: number;
+  /** 19C B1 — from `purchaseOrderPositionsSql()` (the one definition): billed at the order's prices, VAT included. */
+  billedAmount: number;
+  /** 19C B1 — "Left to bill (incl. VAT)", the owner's definition of 2026-12-07; 0 unless approved and live. */
+  leftToBill: number;
+  billCount: number;
   currency: string;
   notes: string | null;
   reviewNote: string | null;
@@ -89,12 +95,20 @@ export function billingState(items: { quantity: number; billedQuantity: number }
   if (items.length === 0) return "open";
   const ordered = items.reduce((s, i) => s + i.quantity, 0);
   const billed = items.reduce((s, i) => s + i.billedQuantity, 0);
-  if (billed <= 0.0005) return "open";
+  // the one tolerance, shared with the list's SQL twin (`purchaseOrderPositionsSql()`'s `billing_state`)
+  if (billed <= QUANTITY_EPSILON) return "open";
   // 🔴 `>=` not `===`: over-billing (allowed with an explicit override) still
   // means nothing is left un-billed. Reporting an over-billed order as
   // "partially billed" would be plainly wrong.
-  if (billed >= ordered - 0.0005) return "fully_billed";
+  if (billed >= ordered - QUANTITY_EPSILON) return "fully_billed";
   return "partially_billed";
+}
+
+/** An order's position; every order of the session's company has one, so a missing one is a defect, said loudly. */
+export function positionOf(positions: Map<number, PurchaseOrderPosition>, id: number): PurchaseOrderPosition {
+  const p = positions.get(id);
+  if (!p) throw new Error(`purchase order ${id} has no billing position`);
+  return p;
 }
 
 export function buildPurchaseOrderItemOut(
@@ -123,21 +137,23 @@ export function buildPurchaseOrderItemOut(
 export function buildPurchaseOrderOut(
   po: PurchaseOrder,
   vendor: Vendor | null,
-  items?: PurchaseOrderItem[],
+  items: PurchaseOrderItem[] | undefined,
   billedByItem: Map<number, number> = new Map(),
   variancesByItem: Map<number, PriceVariance[]> = new Map(),
   today = businessToday(),
   /**
-   * 🔴 AUD-3 — the LIST's substitute for line data it does not fetch. A caller
-   * with neither items nor totals gets `open`, which is only true of a PO that
-   * genuinely has no lines. See the quotation presenter for the full note.
+   * 🔴 19C B1 — the order's billing figures from `purchaseOrderPositionsSql()`, required of every caller (the list, the
+   * detail, the approval snapshot), so the figures are the same wherever an order appears. Without its lines (the
+   * LIST) the billing state is the position's — the same expression the list's `billing_state` filter reads, so a
+   * filtered row cannot disagree with its filter. (AUD-3: the list once derived the state from nothing and called
+   * every order `open`.) With its lines, the state is derived from them, as before; the two agree (one tolerance,
+   * `QUANTITY_EPSILON`, and `tests/purchase-orders-list.test.ts`).
    */
-  aggregate?: { quantity: number; billedQuantity: number },
+  position: Pick<PurchaseOrderPosition, "billedAmount" | "leftToBill" | "billCount" | "billingState">,
 ): PurchaseOrderOut {
   const itemsOut = items?.map((i) =>
     buildPurchaseOrderItemOut(i, billedByItem.get(i.id) ?? 0, variancesByItem.get(i.id) ?? []),
   );
-  const stateBasis = itemsOut ?? (aggregate ? [aggregate] : []);
   return {
     id: po.id,
     orderNumber: po.orderNumber,
@@ -147,11 +163,14 @@ export function buildPurchaseOrderOut(
     vendorName: vendor?.name ?? null,
     status: po.status,
     outcome: po.outcome,
-    billingState: billingState(stateBasis),
+    billingState: itemsOut ? billingState(itemsOut) : position.billingState,
     expired: !!po.validUntil && po.validUntil < today,
     subtotal: toNum(po.subtotal),
     vatAmount: toNum(po.vatAmount),
     total: toNum(po.total),
+    billedAmount: position.billedAmount,
+    leftToBill: position.leftToBill,
+    billCount: position.billCount,
     currency: po.currency ?? "SAR",
     notes: po.notes,
     reviewNote: po.reviewNote,

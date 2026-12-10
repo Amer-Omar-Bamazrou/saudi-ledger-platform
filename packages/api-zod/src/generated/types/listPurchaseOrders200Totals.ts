@@ -7,6 +7,10 @@
  */
 
 /**
- * Empty today; reserved for set-wide figures.
+ * Over every order in the filtered set, never the page; each is the sum of the rows' field of the same name.
  */
-export type ListPurchaseOrders200Totals = {[key: string]: number};
+export type ListPurchaseOrders200Totals = {
+  total: number;
+  billedAmount: number;
+  leftToBill: number;
+};

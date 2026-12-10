@@ -14,7 +14,7 @@
  * an approver still has to post.
  */
 import { purchaseOrdersRepository } from "../repositories/purchaseOrders.repository";
-import { buildPurchaseOrderOut, type PurchaseOrderOut } from "./purchaseOrders.presenter";
+import { buildPurchaseOrderOut, positionOf, type PurchaseOrderOut } from "./purchaseOrders.presenter";
 import { checkedState, TransitionNotApplied, type Approvable, type ApprovalState } from "./approval";
 import type { purchaseOrdersTable, vendorsTable } from "@workspace/db";
 
@@ -24,7 +24,9 @@ type PurchaseOrderRow = { po: PurchaseOrder; vendor: Vendor | null };
 
 async function snapshot(row: PurchaseOrderRow): Promise<PurchaseOrderOut> {
   const items = await purchaseOrdersRepository.itemsByOrder(row.po.id);
-  return buildPurchaseOrderOut(row.po, row.vendor, items);
+  // 19C B1: the billing figures every surface carries (one definition, `purchaseOrderPositionsSql()`)
+  const positions = await purchaseOrdersRepository.positionsFor([row.po.id]);
+  return buildPurchaseOrderOut(row.po, row.vendor, items, undefined, undefined, undefined, positionOf(positions, row.po.id));
 }
 
 export function purchaseOrderApprovable(): Approvable<PurchaseOrderRow, PurchaseOrderOut> {
