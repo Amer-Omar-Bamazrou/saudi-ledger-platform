@@ -7,17 +7,31 @@
 import { invoicesTable } from "@workspace/db";
 import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { INVOICE_IN_BOOKS_STATUSES } from "@workspace/shared";
-import { invoiceNotReversed } from "./openingReversal";
-import { invoiceNotSuperseded } from "./invoiceSuperseded";
+import { invoiceNotReversed, INVOICE_NOT_REVERSED_TEXT } from "./openingReversal";
+import { invoiceNotSuperseded, INVOICE_NOT_SUPERSEDED_TEXT } from "./invoiceSuperseded";
+
+/** Phase 18 H-4, DR-36: a debit note is a receivable too. Read by both forms below. */
+const RECEIVABLE_DOCUMENT_TYPES = ["invoice", "debit_note"] as const;
 
 /** Drizzle form — an invoice row that is a receivable in the books (outstanding NOT included; the caller adds its own tolerance). */
 export const receivableInBooks = (): SQL =>
   and(
-    inArray(invoicesTable.documentType, ["invoice", "debit_note"]), // Phase 18 H-4, DR-36: a debit note is a receivable too
+    inArray(invoicesTable.documentType, [...RECEIVABLE_DOCUMENT_TYPES]),
     inArray(invoicesTable.status, [...INVOICE_IN_BOOKS_STATUSES]),
     invoiceNotReversed(),
     invoiceNotSuperseded(), // Phase 18: a rejected invoice whose correction is issued owes nothing; the correction does
   ) as SQL;
+
+/**
+ * Plain-string form of `receivableInBooks()`, for scripts that build SQL as text over `invoices` aliased `alias`
+ * (the AR-to-GL tie in `scripts/ledgerInvariants.ts`). The same four conditions, from the same constants and the
+ * same predicate files; `tests/ledger-invariants-ar-receivable-definition.test.ts` holds the two forms to the same
+ * rows over the whole table.
+ */
+export const RECEIVABLE_IN_BOOKS_TEXT = (alias: string) =>
+  `${alias}.document_type IN (${RECEIVABLE_DOCUMENT_TYPES.map((t) => `'${t}'`).join(", ")})` +
+  ` AND ${alias}.status IN (${INVOICE_IN_BOOKS_STATUSES.map((s) => `'${s}'`).join(", ")})` +
+  ` AND ${INVOICE_NOT_REVERSED_TEXT(alias)} AND ${INVOICE_NOT_SUPERSEDED_TEXT(alias)}`;
 
 /**
  * Plain-string form for the ledger invariants: the rows the INVOICE

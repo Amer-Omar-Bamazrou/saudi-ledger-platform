@@ -14,3 +14,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 export const invoiceNotSuperseded = (): SQL =>
   sql`NOT EXISTS (SELECT 1 FROM invoices superseding WHERE superseding.corrects_invoice_id = ${invoicesTable}."id" AND invoice_is_issued(superseding.status, superseding.is_opening))`;
+
+/** Plain-string form, for scripts that build SQL as text over `invoices` aliased `alias` (ledgerInvariants.ts). */
+export const INVOICE_NOT_SUPERSEDED_TEXT = (alias: string) =>
+  `NOT EXISTS (SELECT 1 FROM invoices superseding WHERE superseding.corrects_invoice_id = ${alias}.id AND invoice_is_issued(superseding.status, superseding.is_opening))`;
