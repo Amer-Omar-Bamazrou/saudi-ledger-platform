@@ -77,6 +77,25 @@ export const einvoiceDocumentsRepository = {
     return row ?? null;
   },
 
+  /**
+   * 🔴 A03-G01 (owner, 2026-12-10): the PERSISTED ZATCA result of one invoice's document — its status and the response the
+   * outbox worker stored — read FOR SHARE, so a response being written is waited for and then seen, and one written after
+   * this read waits for the reader's transaction. A note's checks read it under the original's row lock.
+   */
+  async zatcaResultOfInvoice(invoiceId: number) {
+    const [row] = await db
+      .select({
+        status: einvoiceDocumentsTable.status,
+        zatcaStatus: einvoiceDocumentsTable.zatcaStatus,
+        lastError: einvoiceDocumentsTable.lastError,
+      })
+      .from(einvoiceDocumentsTable)
+      .where(eq(einvoiceDocumentsTable.invoiceId, invoiceId))
+      .limit(1)
+      .for("share");
+    return row ?? null;
+  },
+
   /** Transmission state for one company — the tenant-facing ZATCA status view. */
   async listByCompany(companyId: string, limit = 100) {
     return db

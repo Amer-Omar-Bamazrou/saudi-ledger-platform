@@ -34,7 +34,32 @@ const url = process.env.DATABASE_URL;
 const REAL_DB = !!url && !url.includes("placeholder");
 const describeMaybe = REAL_DB ? describe : describe.skip;
 const PW = "G64RegressionPw123!";
-const REFUSAL = "Only a pending transaction can be settled from review.";
+/**
+ * A settled line's refusal names its settlement (owner decision 2026-12-10, Part A item 4): the document the line paid and
+ * the entry that paid it. Built here from the payment rows themselves — the receipt settled from the line, or the bill's
+ * one payment — and asserted exactly, as the old fixed text was.
+ */
+async function settlement(txId: number) {
+  const line = (await pool.query(`SELECT settles_invoice_id, settles_bill_id FROM transactions WHERE id = $1`, [txId])).rows[0];
+  if (line.settles_invoice_id != null) {
+    const r = (await pool.query(
+      `SELECT i.invoice_number AS doc, coalesce(p.reference, 'RCPT-' || p.id) AS ref, e.entry_number AS entry
+         FROM payments p JOIN invoices i ON i.id = $2 JOIN journal_entries e ON e.id = p.journal_entry_id
+        WHERE p.source_transaction_id = $1`, [txId, line.settles_invoice_id])).rows;
+    expect(r.length, "one receipt settled from the line").toBe(1);
+    return { en: `invoice ${r[0].doc} (receipt ${r[0].ref}, entry ${r[0].entry})`, ar: `الفاتورة ${r[0].doc} (سند القبض ${r[0].ref}، القيد ${r[0].entry})` };
+  }
+  const r = (await pool.query(
+    `SELECT b.bill_number AS doc, e.entry_number AS entry
+       FROM bill_payments bp JOIN bills b ON b.id = bp.bill_id JOIN journal_entries e ON e.id = bp.journal_entry_id
+      WHERE bp.bill_id = $1`, [line.settles_bill_id])).rows;
+  expect(r.length, "one payment of the bill").toBe(1);
+  return { en: `bill ${r[0].doc} (bill payment, entry ${r[0].entry})`, ar: `فاتورة المورد ${r[0].doc} (دفعة فاتورة المورد، القيد ${r[0].entry})` };
+}
+const REFUSAL = async (txId: number) =>
+  `Statement line ${txId} is already settled: it paid ${(await settlement(txId)).en}. A statement line settles one document, once. Nothing was recorded.`;
+const REFUSAL_AR = async (txId: number) =>
+  `سطر كشف الحساب ${txId} مسوّى مسبقًا: سُدِّدت به ${(await settlement(txId)).ar}. ولا يسدّد سطر الكشف إلا مستندًا واحدًا مرة واحدة. لم يُسجَّل شيء.`;
 
 describeMaybe("G64 — one statement line settles one document, once", () => {
   const h = g04Harness("g64reg");
@@ -133,7 +158,8 @@ describeMaybe("G64 — one statement line settles one document, once", () => {
     expect((await settle("admin", txId, { invoiceId })).status).toBe(200);
     const second = await settle("accountant", txId, { invoiceId });
     expect(second.status).toBe(409);
-    expect(second.body?.error).toBe(REFUSAL);
+    expect(second.body?.error).toBe(await REFUSAL(txId));
+    expect([second.body?.code, second.body?.errorAr]).toEqual(["line_already_settled", await REFUSAL_AR(txId)]);
     const ev = await invoiceEvidence(txId, invoiceId);
     expect([ev.receiptCount, ev.receiptTotal, ev.invoicePaid, ev.allReceipts]).toEqual([1, 400, 400, 400]);
     expect(await bankCash(bankId) - cash0).toBe(400);
@@ -146,11 +172,12 @@ describeMaybe("G64 — one statement line settles one document, once", () => {
     const cash0 = await bankCash(bankId);
     const rs = await queuedBehind("transactions", txId, [() => settle("admin", txId, { invoiceId }), () => settle("accountant", txId, { invoiceId })]);
     const ev = await invoiceEvidence(txId, invoiceId);
+    const refusalText = await REFUSAL(txId);
     const moved = await bankCash(bankId) - cash0;
     // eslint-disable-next-line no-console
     console.warn("[G64 REG] forced invoice", JSON.stringify({ statuses: rs.map((r) => [r.status, r.body?.error ?? null]), moved, ...ev }));
     expect(outcome(rs)).toEqual([200, 409]);
-    expect(rs.find((r) => r.status === 409)?.body?.error).toBe(REFUSAL);
+    expect(rs.find((r) => r.status === 409)?.body?.error).toBe(refusalText);
     expect([ev.receiptCount, ev.receiptTotal]).toEqual([1, 400]);
     expect(ev.invoicePaid, "the invoice's paid amount equals its receipts").toBe(ev.allReceipts);
     expect(moved, "the bank's GL cash moved by the line's amount, once").toBe(ev.receiptTotal);
@@ -169,7 +196,7 @@ describeMaybe("G64 — one statement line settles one document, once", () => {
     // eslint-disable-next-line no-console
     console.warn("[G64 REG] forced bill", JSON.stringify({ statuses: rs.map((r) => [r.status, r.body?.error ?? null]), moved, payments: payments.length, paidSum, billPaid: bill.paid_amount }));
     expect(outcome(rs)).toEqual([200, 409]);
-    expect(rs.find((r) => r.status === 409)?.body?.error).toBe(REFUSAL);
+    expect(rs.find((r) => r.status === 409)?.body?.error).toBe(await REFUSAL(txId));
     expect([payments.length, paidSum]).toEqual([1, 400]);
     expect(Number(bill.paid_amount), "the bill's paid amount equals its payments").toBe(paidSum);
     expect(moved, "the bank's GL cash moved by the line's amount, once").toBe(-paidSum);

@@ -667,12 +667,12 @@ export const CONTROLS: readonly Control[] = [
   },
   {
     id: "G64",
-    title: "A statement line is locked before it is settled: one line, one settlement",
+    title: "A statement line is locked before it is settled: one line, one settlement; a second settle of a settled line is refused naming the settlement (the document the line paid and the entry that paid it).",
     answers: [],
     type: "preventive",
     activation: ALWAYS,
-    refusalCodes: [],
-    points: [code(`${API}/services/reconciliation.service.ts`, "reconciliationService.settle")],
+    refusalCodes: ["line_already_settled"],
+    points: [code(`${API}/services/reconciliation.service.ts`, "reconciliationService.settle"), code(`${API}/services/reconciliation.service.ts`, "lineAlreadySettled")],
     provingTests: ["g64-statement-line-settle.test.ts", "phase18-s1b-g64-double-settle.test.ts"],
   },
   {
@@ -1296,15 +1296,16 @@ export const CONTROLS: readonly Control[] = [
   },
   {
     id: "A03-G01",
-    title: "No credit or debit note against an invoice with a recorded ZATCA rejection (its correcting invoice corrects it) — refused at create, at a draft's edit and at approval, the original re-read under its row lock — and, the other way round, no rejection recorded and no correcting invoice created or issued for an invoice that already has an issued note; a rejection and a note's issue of one invoice serialise on its row lock and refuse each other.",
+    title: "No credit or debit note against an invoice with a recorded ZATCA rejection (its correcting invoice corrects it) — refused at create, at a draft's edit and at approval, the original re-read under its row lock — and, the other way round, no rejection recorded and no correcting invoice created or issued for an invoice that already has an issued note; a rejection and a note's issue of one invoice serialise on its row lock and refuse each other. With no rejection recorded, a note is also refused while ZATCA's response persisted on the original's e-invoice is a rejection, or that e-invoice is in needs review — read FOR SHARE, at approval under the original's row lock, so a response being written is waited for and seen.",
     answers: [],
     type: "preventive",
     activation: ALWAYS,
-    refusalCodes: ["note_original_rejected", "rejected_invoice_has_note", "correction_of_noted_invoice"],
+    refusalCodes: ["note_original_rejected", "rejected_invoice_has_note", "correction_of_noted_invoice", "note_original_zatca_rejected", "note_original_zatca_needs_review"],
     points: [
       code(`${API}/services/creditNotes.ts`, "assertNoteOriginalNotRejected"),
+      code(`${API}/services/creditNotes.ts`, "assertOriginalEinvoiceResolved"),
       code(`${API}/services/invoiceCorrections.service.ts`, "assertNoIssuedNote"),
     ],
-    provingTests: ["a03-note-against-rejected-invoice.test.ts"],
+    provingTests: ["a03-note-against-rejected-invoice.test.ts", "a03-note-against-unaccepted-einvoice.test.ts"],
   },
 ];

@@ -19,6 +19,7 @@ import { CHARGE_SUBSTANCES } from "@workspace/shared";
 import type { OriginalIssuedType } from "./einvoice/noteIssuedType";
 import { badDebtReliefClause, hasBadDebtRelief, type BadDebtReliefFacts } from "./badDebtRelief";
 import { correctionOf, rejectionOf } from "./invoiceCorrections.service";
+import { einvoiceDocumentsRepository } from "../repositories/einvoiceDocuments.repository";
 
 /**
  * AP-3: `advance_credit_note` is a note (ZATCA 381 with a billing reference
@@ -147,9 +148,15 @@ export function assertNoCreditNoteAfterBadDebtRelief(documentType: NoteType, ori
  * against it would adjust a sale they no longer hold. "Rejected" is the RECORDED rejection, the pay path's one
  * definition (`assertNotRejected`). Run by `assertNoteIsValid` (create, a draft's edit, both approval passes) AND at the
  * issue on the original read under its row lock, the lock `recordRejection` takes (`invoices.approvable.ts`).
+ *
+ * With no rejection recorded, the original's e-invoice is checked next (`assertOriginalEinvoiceResolved`, owner
+ * 2026-12-10): ZATCA's own response may already be a rejection, or its result may be in needs review.
  */
 export async function assertNoteOriginalNotRejected(documentType: NoteType, original: { id: number; invoiceNumber: string }): Promise<void> {
-  if (!(await rejectionOf(original.id))) return;
+  if (!(await rejectionOf(original.id))) {
+    await assertOriginalEinvoiceResolved(documentType, original);
+    return;
+  }
   const correction = await correctionOf(original.id);
   const n = original.invoiceNumber;
   throw new BusinessRuleError(409, {
@@ -170,6 +177,66 @@ export async function assertNoteOriginalNotRejected(documentType: NoteType, orig
         ? `وفاتورة التصحيح الخاصة بها هي ${correction.invoiceNumber}؛ وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. `
         : `أنشئ فاتورة التصحيح من الفاتورة ${n}؛ وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. `) +
       `لم يتغيّر شيء.`,
+  });
+}
+
+/** The persisted states of an e-invoice document whose ZATCA result is not resolved: its terminal rejection, and needs review. */
+const UNRESOLVED_EINVOICE = new Set(["rejected", "needs_review"]);
+
+/**
+ * ZATCA's own word that it did not accept a document, read from what the document STORES — never a displayed or derived
+ * status: the terminal `rejected`, or the response the outbox worker kept — an HTTP 400 (E-Invoicing Detailed Guideline
+ * v2, May 2023, Arabic p.54: 400 = «فشل (مرفوض)»; English p.53) or a clearance / reporting status of NOT_CLEARED /
+ * NOT_REPORTED.
+ */
+function zatcaResponseIsRejection(doc: { status: string; zatcaStatus: string | null; lastError: unknown }): boolean {
+  if (doc.status === "rejected") return true;
+  if (doc.zatcaStatus === "NOT_CLEARED" || doc.zatcaStatus === "NOT_REPORTED") return true;
+  const stored: unknown[] = Array.isArray(doc.lastError) ? doc.lastError : [];
+  return stored.some((e) => {
+    if (e == null || typeof e !== "object") return false;
+    const r = e as { httpStatus?: unknown; body?: { clearanceStatus?: unknown; reportingStatus?: unknown } | null };
+    return r.httpStatus === 400 || r.body?.clearanceStatus === "NOT_CLEARED" || r.body?.reportingStatus === "NOT_REPORTED";
+  });
+}
+
+/**
+ * 🔴 A03-G01, follow-up (owner decision 2026-12-10) — a note is ALSO refused while ZATCA's own response on its original
+ * says it was not accepted (rejected), before anyone records the rejection — SAUDI REGULATORY: a rejected document is not
+ * a valid one (Detailed Guideline v2, Arabic: p.56 «مرفوض»; p.54 the 400 response), and a rejected invoice is corrected by
+ * a new invoice only (FAQ 24, p.64) — and while the original's ZATCA result is in needs review (INTERNAL CONTROL). The
+ * refusal tells the user to resolve the e-invoice first. The document is read FOR SHARE (`zatcaResultOfInvoice`): at
+ * approval under the original's row lock, #450's lock, so a response being written is waited for and seen.
+ */
+async function assertOriginalEinvoiceResolved(documentType: NoteType, original: { id: number; invoiceNumber: string }): Promise<void> {
+  const doc = await einvoiceDocumentsRepository.zatcaResultOfInvoice(original.id);
+  if (!doc || !UNRESOLVED_EINVOICE.has(doc.status)) return;
+  const n = original.invoiceNumber;
+  if (zatcaResponseIsRejection(doc)) {
+    throw new BusinessRuleError(409, {
+      code: "note_original_zatca_rejected",
+      field: "originalInvoiceId",
+      error:
+        `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA's response to its e-invoice says it was not accepted (rejected), so it is not a valid tax document. ` +
+        `Resolve the e-invoice first: a rejected invoice is corrected by a new invoice, never by a note — record the rejection on invoice ${n}, then create its correcting invoice; ` +
+        `a note, if one is still needed, is issued against that invoice once it is issued. Nothing was changed.`,
+      errorAr:
+        `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فردّ الهيئة على فاتورتها الإلكترونية يفيد بأنها لم تُقبل (مرفوضة)، فليست مستندًا ضريبيًا صحيحًا. ` +
+        `عالج الفاتورة الإلكترونية أولًا: فالفاتورة المرفوضة لا تُصحَّح إلا بفاتورة جديدة، لا بإشعار؛ سجّل رفضها من الفاتورة ${n} ثم أنشئ فاتورة التصحيح، ` +
+        `وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. لم يتغيّر شيء.`,
+    });
+  }
+  throw new BusinessRuleError(409, {
+    code: "note_original_zatca_needs_review",
+    field: "originalInvoiceId",
+    error:
+      `A ${LABEL[documentType]} cannot be issued against invoice ${n} yet: its e-invoice is in needs review — its submission to ZATCA did not end in an acceptance, ` +
+      `and its result must be checked before anything is issued against it. Resolve the e-invoice first: check ZATCA's result for invoice ${n}; ` +
+      `if ZATCA rejected it, record the rejection and correct it with a new invoice. Nothing was changed.`,
+    errorAr:
+      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n} الآن: ففاتورتها الإلكترونية بانتظار المراجعة؛ إذ لم ينتهِ إرسالها إلى الهيئة بالقبول، ` +
+      `ويجب التحقق من نتيجتها قبل إصدار أي شيء مقابلها. عالج الفاتورة الإلكترونية أولًا: تحقّق من نتيجة الفاتورة ${n} لدى الهيئة؛ ` +
+      `فإن كانت الهيئة قد رفضتها فسجّل الرفض وصحّحها بفاتورة جديدة. لم يتغيّر شيء.`,
   });
 }
 
