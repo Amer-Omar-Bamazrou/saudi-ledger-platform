@@ -13,4 +13,5 @@ export const ListPurchaseOrdersStatus = {
   draft: 'draft',
   submitted: 'submitted',
   approved: 'approved',
+  converted: 'converted',
 } as const;

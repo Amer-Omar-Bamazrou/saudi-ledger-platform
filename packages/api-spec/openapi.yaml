@@ -632,6 +632,10 @@ paths:
       summary: >
         List purchase orders (M21.3). A PO is an INTENTION TO BUY - it affects
         no ledger, statement or return at any status.
+      description: |
+        19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the
+        same orders. Every bound below is enforced (400): an unknown value, a supplier id below 1, a date that is not a
+        real `YYYY-MM-DD` day, a boolean other than `true` or `false`, a repeated parameter, or a page outside 1–200.
       parameters:
         - in: query
           name: limit
@@ -641,13 +645,35 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
         - in: query
           name: status
-          schema: { type: string, enum: [draft, submitted, approved] }
-        - in: query
-          name: vendor_id
-          schema: { type: integer }
+          description: >
+            The approval status, or `converted`: DERIVED, at least one bill has been recorded against the order.
+          schema: { type: string, enum: [draft, submitted, approved, converted] }
+        - { in: query, name: vendor_id, schema: { type: integer, minimum: 1 } }
         - in: query
           name: outcome
           schema: { type: string, enum: [live, cancelled, closed] }
+        - in: query
+          name: search
+          description: The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the order number and the supplier's name and Arabic name.
+          schema: { type: string, maxLength: 200 }
+        - in: query
+          name: date_from
+          description: Inclusive lower bound on the order date, a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - in: query
+          name: date_to
+          description: Inclusive upper bound on the order date, a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - in: query
+          name: billing_state
+          description: Each row's `billingState`, DERIVED from its line quantities.
+          schema: { type: string, enum: [open, partially_billed, fully_billed] }
+        - in: query
+          name: expired
+          description: >
+            Each row's `expired`: `true` lists the orders whose valid-until day is before today (the business day);
+            `false` the ones with no valid-until day or one not yet passed.
+          schema: { type: boolean }
       responses:
         "200":
           description: One PAGE of purchase orders — the envelope, not a bare array (corrected 2026-09-01; the spec had said array since M21)
@@ -663,8 +689,12 @@ paths:
                   page: { $ref: "#/components/schemas/PageInfo" }
                   totals:
                     type: object
-                    description: Empty today; reserved for set-wide figures.
-                    additionalProperties: { type: number }
+                    description: Over every order in the filtered set, never the page; each is the sum of the rows' field of the same name.
+                    required: [total, billedAmount, leftToBill]
+                    properties:
+                      total: { type: number }
+                      billedAmount: { type: number }
+                      leftToBill: { type: number }
     post:
       operationId: createPurchaseOrder
       tags: [purchase-orders]
@@ -13248,7 +13278,7 @@ components:
 
     PurchaseOrder:
       type: object
-      required: [id, orderNumber, date, validUntil, vendorId, vendorName, status, outcome, billingState, expired, subtotal, vatAmount, total, currency, notes, reviewNote, createdAt]
+      required: [id, orderNumber, date, validUntil, vendorId, vendorName, status, outcome, billingState, expired, subtotal, vatAmount, total, billedAmount, leftToBill, billCount, currency, notes, reviewNote, createdAt]
       properties:
         id: { type: integer }
         orderNumber: { type: string }
@@ -13277,6 +13307,21 @@ components:
         subtotal: { type: number }
         vatAmount: { type: number }
         total: { type: number }
+        billedAmount:
+          type: number
+          description: >
+            What has been billed, at the ORDER's prices (19C B1): each line's total (VAT included) × its billed quantity
+            ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on
+            the bills themselves and each line's `priceVariances`.
+        leftToBill:
+          type: number
+          description: >
+            "Left to bill (incl. VAT)", the owner's definition of 2026-12-07: on an APPROVED, LIVE order, each line's
+            total (VAT included, at the order's price) × the share of its quantity not yet billed; 0 on any other order.
+            The one definition the supplier's `openPoAmount` sums.
+        billCount:
+          type: integer
+          description: The bills recorded against the order (one per conversion).
         currency: { type: string }
         notes: { type: string, nullable: true }
         reviewNote: { type: string, nullable: true }

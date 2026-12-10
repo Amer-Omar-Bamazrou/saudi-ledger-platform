@@ -527,7 +527,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   PnlTrendPoint: { standard: "month revenue expenses net" },
   PossibleDuplicate: { standard: "reason billId billNumber status date total vendorReference captureId capturedAt" },
   PrepaymentInput: { standard: "advanceInvoiceId amount" },
-  PurchaseOrder: { standard: "id orderNumber date validUntil vendorId vendorName status outcome billingState expired subtotal vatAmount total currency notes reviewNote createdAt" },
+  PurchaseOrder: { standard: "id orderNumber date validUntil vendorId vendorName status outcome billingState expired subtotal vatAmount total billedAmount leftToBill billCount currency notes reviewNote createdAt" },
   PurchaseOrderConversion: { standard: "id billedOn billId billNumber billStatus billTotal" },
   "PurchaseOrderConversionResult.conversion": { standard: "id billedOn" },
   PurchaseOrderItem: { standard: "id productId description descriptionAr quantity unitPrice vatRate vatAmount total unitCode billedQuantity unbilledQuantity" },
@@ -828,7 +828,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   "listBills#200.totals": { standard: "outstanding paid overdue" },
   "listInvoices#200.page": { standard: "limit offset total" },
   "listInvoices#200.totals": { standard: "outstanding collected overdue" },
-  "listPurchaseOrders#200": { standard: "totals" },
+  "listPurchaseOrders#200.totals": { standard: "total billedAmount leftToBill" },
   "listQuotations#200": { standard: "totals" },
   "listReconciliationLines#200.page": { standard: "limit offset total" },
 };

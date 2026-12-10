@@ -8,8 +8,19 @@ import {
   billsTable,
   vendorsTable,
 } from "@workspace/db";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { DEFAULT_PAGE } from "../lib/httpParams";
+import { searchPattern } from "@workspace/shared";
+import { searchMatches } from "./search";
+import {
+  purchaseOrderListTotalsSql,
+  toPurchaseOrderListTotals,
+  type PurchaseOrderListTotals,
+  purchaseOrderPositionsSql,
+  toPurchaseOrderPosition,
+  type PurchaseOrderBillingState,
+  type PurchaseOrderPosition,
+} from "./purchaseOrderPosition";
 
 export interface PurchaseOrderListFilter {
   status?: string;
@@ -17,6 +28,17 @@ export interface PurchaseOrderListFilter {
   outcome?: "live" | "cancelled" | "closed";
   /** Derived from the conversion rows, never stored — see `CONVERTED`. */
   converted?: boolean;
+  /** 19C B1: the order number, and the supplier's name and Arabic name (the one search rule). */
+  search?: string;
+  /** 19C B1: inclusive bounds on the order date. */
+  dateFrom?: string;
+  dateTo?: string;
+  /** 19C B1: each row's `billingState`, from `purchaseOrderPositionsSql()` — the same expression the row reads. */
+  billingState?: PurchaseOrderBillingState;
+  /** 19C B1: each row's `expired` — its valid-until day is before `today`. */
+  expired?: boolean;
+  /** The business day `expired` is measured against; the service passes the one the rows' `expired` uses. */
+  today?: string;
   limit?: number;
   offset?: number;
 }
@@ -32,7 +54,18 @@ const CONVERTED = sql`EXISTS (
   WHERE pc.purchase_order_id = ${purchaseOrdersTable.id}
 )`;
 
-/** One predicate for the rows AND the count — so they cannot describe different sets. */
+/**
+ * The presenter's `expired` (`!!validUntil && validUntil < today`), as SQL: an empty valid-until is no day, and the
+ * comparison is bytewise (`COLLATE "C"`), as the presenter's string comparison is.
+ */
+const expiredSql = (today: string) =>
+  sql`(${purchaseOrdersTable.validUntil} IS NOT NULL AND ${purchaseOrdersTable.validUntil} <> '' AND ${purchaseOrdersTable.validUntil} COLLATE "C" < ${today} COLLATE "C")`;
+
+/**
+ * One predicate for the rows, the count AND the totals — so they cannot describe different sets (19C B1, #433's
+ * pattern). A condition that reads another table is an uncorrelated IN, never a join: `list` joins the supplier and
+ * the totals join the positions, and a condition needing either join would make one of them describe another set.
+ */
 function purchaseOrderListConditions(filter: PurchaseOrderListFilter) {
   const conditions = [];
   if (filter.converted) conditions.push(CONVERTED);
@@ -40,6 +73,23 @@ function purchaseOrderListConditions(filter: PurchaseOrderListFilter) {
   if (filter.vendorId) conditions.push(eq(purchaseOrdersTable.vendorId, filter.vendorId));
   if (filter.outcome === "live") conditions.push(sql`${purchaseOrdersTable.outcome} IS NULL`);
   else if (filter.outcome) conditions.push(eq(purchaseOrdersTable.outcome, filter.outcome));
+  if (filter.dateFrom) conditions.push(gte(purchaseOrdersTable.date, filter.dateFrom));
+  if (filter.dateTo) conditions.push(lte(purchaseOrdersTable.date, filter.dateTo));
+  // the supplier's names through an uncorrelated IN over suppliers — the invoices list's customer search, on the
+  // purchase side
+  if (searchPattern(filter.search)) {
+    const vendorIds = db.select({ id: vendorsTable.id }).from(vendorsTable)
+      .where(searchMatches(filter.search, vendorsTable.name, vendorsTable.nameAr));
+    conditions.push(or(searchMatches(filter.search, purchaseOrdersTable.orderNumber), inArray(purchaseOrdersTable.vendorId, vendorIds)));
+  }
+  if (filter.billingState) {
+    conditions.push(sql`${purchaseOrdersTable.id} IN (
+      SELECT pos.purchase_order_id FROM (${purchaseOrderPositionsSql()}) pos WHERE pos.billing_state = ${filter.billingState})`);
+  }
+  if (filter.expired !== undefined) {
+    if (!filter.today) throw new Error("purchaseOrderListConditions: `expired` needs the day it is measured against");
+    conditions.push(filter.expired ? expiredSql(filter.today) : sql`NOT ${expiredSql(filter.today)}`);
+  }
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
 
@@ -62,6 +112,27 @@ export const purchaseOrdersRepository = {
       .from(purchaseOrdersTable)
       .where(purchaseOrderListConditions(filter));
     return Number(row?.total ?? 0);
+  },
+
+  /**
+   * 19C B1 — the set-wide totals: over every order matching the filter, never the page — the list's own conditions
+   * applied to `purchaseOrderListTotalsSql()`, which sums the same positions the rows read.
+   */
+  async listTotals(filter: PurchaseOrderListFilter): Promise<PurchaseOrderListTotals> {
+    const { rows } = await db.execute<Record<string, unknown>>(purchaseOrderListTotalsSql(purchaseOrderListConditions(filter)));
+    return toPurchaseOrderListTotals(rows[0]);
+  },
+
+  /** 19C B1 — the positions of these orders (a page's, or one for the detail and the approval snapshot). */
+  async positionsFor(ids: number[]): Promise<Map<number, PurchaseOrderPosition>> {
+    if (ids.length === 0) return new Map();
+    const { rows } = await db.execute<Record<string, unknown>>(sql`
+      SELECT * FROM (${purchaseOrderPositionsSql()}) pos
+       WHERE pos.purchase_order_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`);
+    return new Map(rows.map((r) => {
+      const p = toPurchaseOrderPosition(r);
+      return [p.purchaseOrderId, p];
+    }));
   },
 
   findWithVendor(id: number) {
@@ -145,45 +216,6 @@ export const purchaseOrdersRepository = {
       .where(eq(purchaseOrderConversionsTable.purchaseOrderId, purchaseOrderId))
       .groupBy(purchaseOrderConversionItemsTable.purchaseOrderItemId);
     return new Map(rows.map((r) => [r.purchaseOrderItemId, Number(r.qty)]));
-  },
-
-  /**
-   * 🔴 AUD-3 (the purchase-order mirror) — billing totals for the LIST.
-   *
-   * `billingState` is derived from quantities and the list fetched none, so
-   * every PO — including fully billed ones — reported "open" with a Bill button
-   * beside it. Same defect, same cause, found by the same question: does the
-   * endpoint load what the field is derived from?
-   */
-  async billingTotals(): Promise<Map<number, { quantity: number; billedQuantity: number }>> {
-    const ordered = await db
-      .select({
-        purchaseOrderId: purchaseOrderItemsTable.purchaseOrderId,
-        qty: sql<string>`SUM(${purchaseOrderItemsTable.quantity})`,
-      })
-      .from(purchaseOrderItemsTable)
-      .groupBy(purchaseOrderItemsTable.purchaseOrderId);
-
-    const billed = await db
-      .select({
-        purchaseOrderId: purchaseOrderConversionsTable.purchaseOrderId,
-        qty: sql<string>`SUM(${purchaseOrderConversionItemsTable.quantity})`,
-      })
-      .from(purchaseOrderConversionItemsTable)
-      .innerJoin(
-        purchaseOrderConversionsTable,
-        eq(purchaseOrderConversionItemsTable.conversionId, purchaseOrderConversionsTable.id),
-      )
-      .groupBy(purchaseOrderConversionsTable.purchaseOrderId);
-
-    const out = new Map<number, { quantity: number; billedQuantity: number }>();
-    for (const r of ordered) out.set(r.purchaseOrderId, { quantity: Number(r.qty), billedQuantity: 0 });
-    for (const r of billed) {
-      const e = out.get(r.purchaseOrderId) ?? { quantity: 0, billedQuantity: 0 };
-      e.billedQuantity = Number(r.qty);
-      out.set(r.purchaseOrderId, e);
-    }
-    return out;
   },
 
   /**

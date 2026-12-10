@@ -42,7 +42,7 @@ import {
   purchaseOrdersRepository,
   type PurchaseOrderListFilter,
 } from "../repositories/purchaseOrders.repository";
-import { buildPurchaseOrderOut, type PriceVariance } from "./purchaseOrders.presenter";
+import { buildPurchaseOrderOut, positionOf, type PriceVariance } from "./purchaseOrders.presenter";
 import { round2 } from "../lib/money";
 import { businessToday } from "@workspace/shared";
 
@@ -126,20 +126,27 @@ async function assertBilledLinesUnchanged(purchaseOrderId: number, incoming: any
 }
 
 export const purchaseOrdersService = {
-  async list(filter: PurchaseOrderListFilter) {
-    const [rows, totals, total] = await Promise.all([
-      purchaseOrdersRepository.list(filter),
-      // AUD-3: the list states a billing status, so it loads what that status
-      // is derived from.
-      purchaseOrdersRepository.billingTotals(),
-      purchaseOrdersRepository.listCount(filter),
+  /**
+   * 🔴 19C B1 — one filtered set: the rows, `page.total` and the set-wide `totals` read one predicate. The day
+   * `expired` is measured against is read ONCE and given to both the filter and the rows, so a request crossing
+   * midnight cannot filter on one day and label on another. AUD-3: the list states a billing status, so it loads what
+   * that status is derived from — now the page's positions only, never every order's.
+   */
+  async list(filter: Omit<PurchaseOrderListFilter, "today">) {
+    const today = businessToday();
+    const set = { ...filter, today };
+    const [rows, total, totals] = await Promise.all([
+      purchaseOrdersRepository.list(set),
+      purchaseOrdersRepository.listCount(set),
+      purchaseOrdersRepository.listTotals(set),
     ]);
+    const positions = await purchaseOrdersRepository.positionsFor(rows.map((r) => r.po.id));
     return {
       items: rows.map((r) =>
-        buildPurchaseOrderOut(r.po, r.vendor, undefined, undefined, undefined, undefined, totals.get(r.po.id)),
+        buildPurchaseOrderOut(r.po, r.vendor, undefined, undefined, undefined, today, positionOf(positions, r.po.id)),
       ),
       page: { limit: filter.limit ?? DEFAULT_PAGE, offset: filter.offset ?? 0, total },
-      totals: {},
+      totals,
     };
   },
 
@@ -171,7 +178,8 @@ export const purchaseOrdersService = {
       variances.set(line.purchaseOrderItemId, list);
     }
 
-    return buildPurchaseOrderOut(row.po, row.vendor, items, billed, variances);
+    const positions = await purchaseOrdersRepository.positionsFor([id]);
+    return buildPurchaseOrderOut(row.po, row.vendor, items, billed, variances, undefined, positionOf(positions, id));
   },
 
   async create(body: Record<string, any>, userId: number | null) {

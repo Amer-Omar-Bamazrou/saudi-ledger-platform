@@ -12,6 +12,6 @@ import type { PurchaseOrder } from './purchaseOrder';
 export type ListPurchaseOrders200 = {
   items: PurchaseOrder[];
   page: PageInfo;
-  /** Empty today; reserved for set-wide figures. */
+  /** Over every order in the filtered set, never the page; each is the sum of the rows' field of the same name. */
   totals: ListPurchaseOrders200Totals;
 };

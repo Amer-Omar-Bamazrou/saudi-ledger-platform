@@ -2432,6 +2432,9 @@ export const getListPurchaseOrdersUrl = (params?: ListPurchaseOrdersParams,) => 
 }
 
 /**
+ * 19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the
+ * same orders. Every bound below is enforced (400): an unknown value, a supplier id below 1, a date that is not a
+ * real `YYYY-MM-DD` day, a boolean other than `true` or `false`, a repeated parameter, or a page outside 1–200.
  * @summary List purchase orders (M21.3). A PO is an INTENTION TO BUY - it affects no ledger, statement or return at any status.
 
  */

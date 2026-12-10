@@ -5041,6 +5041,12 @@ export interface PurchaseOrder {
   subtotal: number;
   vatAmount: number;
   total: number;
+  /** What has been billed, at the ORDER's prices (19C B1): each line's total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line's `priceVariances`. */
+  billedAmount: number;
+  /** "Left to bill (incl. VAT)", the owner's definition of 2026-12-07: on an APPROVED, LIVE order, each line's total (VAT included, at the order's price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier's `openPoAmount` sums. */
+  leftToBill: number;
+  /** The bills recorded against the order (one per conversion). */
+  billCount: number;
   currency: string;
   notes: string | null;
   reviewNote: string | null;
@@ -14923,9 +14929,38 @@ limit?: number;
  * @minimum 0
  */
 offset?: number;
+/**
+ * The approval status, or `converted`: DERIVED, at least one bill has been recorded against the order.
+ */
 status?: ListPurchaseOrdersStatus;
+/**
+ * @minimum 1
+ */
 vendor_id?: number;
 outcome?: ListPurchaseOrdersOutcome;
+/**
+ * The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the order number and the supplier's name and Arabic name.
+ * @maxLength 200
+ */
+search?: string;
+/**
+ * Inclusive lower bound on the order date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the order date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
+/**
+ * Each row's `billingState`, DERIVED from its line quantities.
+ */
+billing_state?: ListPurchaseOrdersBillingState;
+/**
+ * Each row's `expired`: `true` lists the orders whose valid-until day is before today (the business day); `false` the ones with no valid-until day or one not yet passed.
+ */
+expired?: boolean;
 };
 
 export type ListPurchaseOrdersStatus = typeof ListPurchaseOrdersStatus[keyof typeof ListPurchaseOrdersStatus];
@@ -14935,6 +14970,7 @@ export const ListPurchaseOrdersStatus = {
   draft: 'draft',
   submitted: 'submitted',
   approved: 'approved',
+  converted: 'converted',
 } as const;
 
 export type ListPurchaseOrdersOutcome = typeof ListPurchaseOrdersOutcome[keyof typeof ListPurchaseOrdersOutcome];
@@ -14946,15 +14982,28 @@ export const ListPurchaseOrdersOutcome = {
   closed: 'closed',
 } as const;
 
+export type ListPurchaseOrdersBillingState = typeof ListPurchaseOrdersBillingState[keyof typeof ListPurchaseOrdersBillingState];
+
+
+export const ListPurchaseOrdersBillingState = {
+  open: 'open',
+  partially_billed: 'partially_billed',
+  fully_billed: 'fully_billed',
+} as const;
+
 /**
- * Empty today; reserved for set-wide figures.
+ * Over every order in the filtered set, never the page; each is the sum of the rows' field of the same name.
  */
-export type ListPurchaseOrders200Totals = {[key: string]: number};
+export type ListPurchaseOrders200Totals = {
+  total: number;
+  billedAmount: number;
+  leftToBill: number;
+};
 
 export type ListPurchaseOrders200 = {
   items: PurchaseOrder[];
   page: PageInfo;
-  /** Empty today; reserved for set-wide figures. */
+  /** Over every order in the filtered set, never the page; each is the sum of the rows' field of the same name. */
   totals: ListPurchaseOrders200Totals;
 };
 
