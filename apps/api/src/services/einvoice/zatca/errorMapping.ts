@@ -62,6 +62,25 @@ export interface ZatcaOutcome {
 }
 
 /**
+ * ZATCA's own status for the flow, verbatim: `clearanceStatus` on clearance (CLEARED / NOT_CLEARED), `reportingStatus`
+ * on reporting (REPORTED / NOT_REPORTED) — Developer Portal Manual §2.3.10.6 p.61 and §2.3.10.5 p.53, the Integration
+ * Sandbox's own responses. 🔴 ZATCA's responses carry no top-level `status` or `warnings`: that shape is only the
+ * manual's FAQ placeholder (pp.83–84, "TODO Add Invoice Hash"), and reading it left both columns always empty (EINV-F2).
+ */
+function flowStatus(body: Record<string, unknown>, flow: "clearance" | "reporting"): string | null {
+  const v = body[flow === "clearance" ? "clearanceStatus" : "reportingStatus"];
+  return typeof v === "string" ? v : null;
+}
+
+/** ZATCA's validation warnings, verbatim: `validationResults.warningMessages` (the same pages). */
+function warningMessages(body: Record<string, unknown>): unknown[] | null {
+  const results = body["validationResults"];
+  if (results === null || typeof results !== "object") return null;
+  const w = (results as Record<string, unknown>)["warningMessages"];
+  return Array.isArray(w) ? w : null;
+}
+
+/**
  * Interpret a response.
  *
  * @param flow which endpoint was called — decides `cleared` vs `reported`.
@@ -100,8 +119,8 @@ export function mapZatcaResponse(response: ZatcaResponse, flow: "clearance" | "r
     const body = (response.body ?? {}) as Record<string, unknown>;
     return {
       status: flow === "clearance" ? "cleared" : "reported",
-      zatcaStatus: typeof body["status"] === "string" ? (body["status"] as string) : null,
-      warnings: Array.isArray(body["warnings"]) ? (body["warnings"] as unknown[]) : null,
+      zatcaStatus: flowStatus(body, flow),
+      warnings: warningMessages(body),
       errors: null,
       userMessage: null,
       clearedXml: typeof body["clearedInvoice"] === "string" ? (body["clearedInvoice"] as string) : null,
@@ -165,8 +184,8 @@ export function mapZatcaResponse(response: ZatcaResponse, flow: "clearance" | "r
   const body = (response.body ?? {}) as Record<string, unknown>;
   return {
     status: "failed",
-    zatcaStatus: typeof body["status"] === "string" ? (body["status"] as string) : null,
-    warnings: Array.isArray(body["warnings"]) ? (body["warnings"] as unknown[]) : null,
+    zatcaStatus: flowStatus(body, flow),
+    warnings: warningMessages(body),
     errors: Array.isArray(body["errors"])
       ? (body["errors"] as unknown[])
       : [{ httpStatus: response.httpStatus, body: response.body }],

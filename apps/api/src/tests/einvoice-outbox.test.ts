@@ -58,7 +58,9 @@ function providerWith(
   return createZatcaDirectProvider({ client, resolveTransportCredentials });
 }
 
-const ACCEPTED: ZatcaResponse = { httpStatus: 200, body: { status: "REPORTED" }, networkFailure: false, errorMessage: null };
+// ZATCA's reporting answer as the Developer Portal Manual shows it (§2.3.10.5, p.53): no top-level `status` (EINV-F2).
+const PASS = { infoMessages: [], warningMessages: [], errorMessages: [], status: "PASS" };
+const ACCEPTED: ZatcaResponse = { httpStatus: 200, body: { validationResults: PASS, reportingStatus: "REPORTED" }, networkFailure: false, errorMessage: null };
 const REJECTED: ZatcaResponse = { httpStatus: 400, body: { errors: [{ code: "X" }] }, networkFailure: false, errorMessage: null };
 // A transient failure: "Service Unavailable, invoice not received ... Please resend" (Detailed Guideline v2, p. 53).
 // The retry tests use it, not REJECTED: a 400 is never resubmitted (phase18-einvoice-400-no-resubmit.test.ts).
@@ -185,20 +187,23 @@ describeMaybe("M12.6 — outbox transport (mocked at the HTTP boundary)", () => 
 
     const row = await einvoiceOutboxRepository.findById(id);
     expect(row!.status).toBe("reported");
+    const { rows } = await pool.query(`SELECT zatca_status FROM einvoice_documents WHERE id = $1`, [id]);
+    expect(rows[0].zatca_status).toBe("REPORTED");
     // Terminal: a further pass must not pick it up again.
     expect(await einvoiceOutboxRepository.claimDue("w1", 10, orgId)).toHaveLength(0);
   });
 
   it("clearance acceptance yields `cleared`, not `reported`", async () => {
     const id = await queueDocument({ flow: "clearance" });
-    const client = fakeClient(() => ({ ...ACCEPTED, body: { status: "CLEARED", clearedInvoice: "<Cleared/>" } }));
+    const client = fakeClient(() => ({ ...ACCEPTED, body: { validationResults: PASS, clearanceStatus: "CLEARED", clearedInvoice: "<Cleared/>" } }));
     await new EInvoiceWorker({ provider: providerWith(client, creds), organizationId: orgId }).runOnce();
 
     const row = await einvoiceOutboxRepository.findById(id);
     expect(row!.status).toBe("cleared");
-    const { rows } = await pool.query(`SELECT cleared_xml FROM einvoice_documents WHERE id = $1`, [id]);
+    const { rows } = await pool.query(`SELECT cleared_xml, zatca_status FROM einvoice_documents WHERE id = $1`, [id]);
     // ZATCA's stamped XML is the legal document and must be retained.
     expect(rows[0].cleared_xml).toBe("<Cleared/>");
+    expect(rows[0].zatca_status).toBe("CLEARED");
   });
 
   it("a transient non-2xx response (503) is RETRYABLE, never guessed into `rejected`", async () => {

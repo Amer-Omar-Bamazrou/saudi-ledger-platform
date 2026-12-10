@@ -67,7 +67,11 @@ import { advanceInvoicesService } from "../services/advanceInvoices.service";
 import { SELLER, advanceCreditNote, advanceInvoice, finalInvoiceWithPrepayment, standardInvoice } from "../services/einvoice/__fixtures__/sampleInput";
 import { createApproved } from "./helpers/createApproved";
 import type { EInvoiceInput } from "../services/einvoice/types";
-import { tokenToPem } from "../services/einvoice/onboarding/zatcaOnboardingClient";
+import { basicAuth, tokenToPem } from "../services/einvoice/onboarding/zatcaOnboardingClient";
+import { EInvoiceWorker } from "../services/einvoice/outbox/worker";
+import { createZatcaDirectProvider } from "../services/einvoice/zatca/zatcaDirectProvider";
+import type { ZatcaHttpClient } from "../services/einvoice/zatca/zatcaHttpClient";
+import { writeIssuedFixture } from "./helpers/issuedInvoiceFixtures";
 
 const BASE = process.env.ZATCA_SANDBOX_BASE ?? "https://gw-fatoora.zatca.gov.sa/e-invoicing/developer-portal";
 const LIVE_DISABLED = process.env.ZATCA_LIVE_TESTS === "0";
@@ -88,6 +92,8 @@ interface SandboxAnswer {
 
 let certPem = "";
 let auth = "";
+/** The compliance CSID's token and secret: the EINV-F2 check's transport authenticates with them (Basic auth). */
+let csid = { token: "", secret: "" };
 let keyPair: ReturnType<typeof generateZatcaKeyPair>;
 let reachable = false;
 let skipReason = "";
@@ -125,6 +131,7 @@ async function obtainComplianceCsid(sellerVat: string): Promise<void> {
   // the production conversion (one definition; it never leaves a blank line — tests/zatca-pem-wrap.test.ts)
   certPem = tokenToPem(body.binarySecurityToken);
   auth = "Basic " + Buffer.from(`${body.binarySecurityToken}:${body.secret}`).toString("base64");
+  csid = { token: body.binarySecurityToken, secret: body.secret };
 }
 
 /** Sign the given XML (already built — possibly deliberately mutated) and ask the sandbox. */
@@ -612,6 +619,100 @@ describeDb("AP-4 part 2 — the lifecycle from REAL ROWS, field by field and at 
     expect(err?.statusCode ?? err?.status).toBe(409);
     expect(err?.payload?.code ?? err?.body?.code ?? err?.code).toBe("opening_deposit_not_advance_invoiced");
   });
+
+  // ═════════════════════════════════════════════════════════════════
+  // EINV-F2 (owner decision, 2026-12-10) — ZATCA's LIVE answer, stored by the PRODUCT'S worker, equals what ZATCA sent.
+  //
+  // 🔴 THE STAND-INS, named beside the verdict:
+  //   1. The transport posts to `/compliance/invoices`, NOT to `/invoices/clearance/single` /
+  //      `/invoices/reporting/single`: those have never been called in any environment (zatcaDirectProvider.ts;
+  //      m12-status §0), and their first sandbox call is a registered pre-M12.7 item of its own. The two endpoints'
+  //      responses carry the same documented fields (Developer Portal Manual p.61 clearance, p.53 reporting).
+  //   2. The e-invoice document row is PLANTED (writeIssuedFixture) with the real invoice's id, UUID, hash and signed
+  //      bytes: this company holds no onboarded credential, so issuance did not enqueue it.
+  // Everything else is the product's: real rows → the issuance's XML → signed → the outbox row → EInvoiceWorker →
+  // the real zatcaDirectProvider → mapZatcaResponse → the outbox repository's write.
+  // The known-present case: the real-row 388-2 with its PayableAmount planted wrong (BR-CO-16 — answered 202 /
+  // WARNING / CLEARED on 2026-09-21, advance-payments pack §16), so the warnings' equality is shown on a NON-empty
+  // list, not only on an empty one.
+  // ═════════════════════════════════════════════════════════════════
+  const zatcaAnswers: Record<string, { httpStatus: number; body: any }> = {};
+  /** Stand-in 1: the product's own request, sent to /compliance/invoices; ZATCA's answer kept verbatim. */
+  const complianceTransport: ZatcaHttpClient = {
+    async send(req) {
+      try {
+        const res = await fetch(`${BASE}/compliance/invoices`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json", "Accept-Version": "V2", "Accept-Language": "en", Authorization: basicAuth(req.credentials.certificateBase64, req.credentials.secret) },
+          body: JSON.stringify({ invoiceHash: req.invoiceHash, uuid: req.uuid, invoice: req.invoiceBase64 }),
+        });
+        const body = await res.json().catch(() => null);
+        zatcaAnswers[req.uuid] = { httpStatus: res.status, body };
+        return { httpStatus: res.status, body, networkFailure: false, errorMessage: null };
+      } catch (err) {
+        return { httpStatus: null, body: null, networkFailure: true, errorMessage: String(err) };
+      }
+    },
+  };
+
+  it("🔴 LIVE (EINV-F2): ZATCA's answer, taken through the product's worker, is stored as ZATCA sent it — a standard document CLEARED, a simplified one REPORTED, and the warnings", async (ctx) => {
+    if (!reachable) ctx.skip();
+    // a standard invoice (the VAT-registered buyer) and a simplified one (a buyer with no VAT number — subtypeFor)
+    const walkIn = (await pool.query(`INSERT INTO customers (organization_id, name) VALUES ($1,'Walk-in customer') RETURNING id`, [orgId])).rows[0].id as number;
+    const issue = (number: string, customer: number) =>
+      inTenant(() => createApproved<{ id: number }>(invoicesService, { invoiceNumber: number, date: LATER_DATE, dueDate: LATER_DATE, customerId: customer, items: [{ description: "Consulting hours", quantity: 2, unitPrice: 1_000, vatRate: 15, taxCategoryCode: "S", unitCode: "PCE" }] }, userId));
+    const standard = (await issue("AP4-F2-STD", customerId)).id;
+    const simplified = (await issue("AP4-F2-SIMP", walkIn)).id;
+    const cases = [
+      { label: "standard (real rows)", id: standard, subtype: "standard", flow: "clearance", field: "clearanceStatus", status: "cleared", expected: "CLEARED", plant: null },
+      { label: "simplified (real rows)", id: simplified, subtype: "simplified", flow: "reporting", field: "reportingStatus", status: "reported", expected: "REPORTED", plant: null },
+      {
+        label: "388-2 (real rows), PayableAmount planted wrong (BR-CO-16)", id: final2, subtype: "standard", flow: "clearance", field: "clearanceStatus", status: "cleared", expected: "CLEARED",
+        plant: (x: string) => x.replace(/<cbc:PayableAmount currencyID="SAR">[0-9.]+<\/cbc:PayableAmount>/, '<cbc:PayableAmount currencyID="SAR">99999.00</cbc:PayableAmount>'),
+      },
+    ] as const;
+    const uuidOf: Record<string, string> = {};
+    for (const c of cases) {
+      const input = await loadFromLedger(c.id);
+      expect(input.subtype, c.label).toBe(c.subtype);
+      const built = buildInvoiceXml(input);
+      const xml = c.plant ? c.plant(built) : built;
+      if (c.plant) expect(xml, "the planted mutation must actually change the document").not.toBe(built);
+      const signed = assembleSignedInvoice({
+        xml, certificatePem: certPem, privateKey: keyPair.privateKey, publicKey: keyPair.publicKey,
+        qr: { sellerName: input.seller.legalName, vatNumber: input.seller.vatNumber ?? SELLER_VAT, issuedAt: input.issuedAt, totalWithVat: input.taxInclusiveTotal, vatTotal: input.taxTotal },
+      });
+      // stand-in 2: the outbox row, as issuance writes it for an onboarded company
+      await writeIssuedFixture(
+        `INSERT INTO einvoice_documents (organization_id, company_id, invoice_id, flow, status, invoice_hash, signed_xml, zatca_uuid) VALUES ($1,$2,$3,$4,'pending',$5,$6,$7)`,
+        [orgId, companyId, c.id, c.flow, signed.invoiceHash, signed.signedXml, input.uuid],
+      );
+      uuidOf[c.label] = input.uuid;
+    }
+
+    const handled = await new EInvoiceWorker({
+      provider: createZatcaDirectProvider({ client: complianceTransport, resolveTransportCredentials: async () => ({ certificateBase64: csid.token, secret: csid.secret }) }),
+      organizationId: orgId,
+    }).runOnce();
+    expect(handled, "the worker took the three queued documents").toBe(cases.length);
+
+    for (const c of cases) {
+      const z = zatcaAnswers[uuidOf[c.label]!];
+      expect(z?.body, `${c.label}: ZATCA answered`).toBeTruthy();
+      // what ZATCA sent IS the case asked for, so the equality below is never null = null
+      expect([z!.body[c.field], Array.isArray(z!.body.validationResults?.warningMessages)], `${c.label}: ZATCA's own answer`).toEqual([c.expected, true]);
+      const d = (await pool.query(`SELECT status, zatca_status, zatca_warnings FROM einvoice_documents WHERE invoice_id = $1`, [c.id])).rows[0];
+      expect({ status: d.status, zatcaStatus: d.zatca_status, warnings: d.zatca_warnings }, `${c.label}: stored as ZATCA sent it`).toEqual({
+        status: c.status,
+        zatcaStatus: z!.body[c.field],
+        warnings: z!.body.validationResults.warningMessages,
+      });
+    }
+    // the known-present case: ZATCA's warnings were non-empty and named the planted rule; the clean two had none
+    const warned = zatcaAnswers[uuidOf[cases[2].label]!]!.body.validationResults.warningMessages as { code: string }[];
+    expect(warned.map((m) => m.code), "the planted 388-2 must come back with BR-CO-16 among its warnings").toContain("BR-CO-16");
+    for (const c of cases.slice(0, 2)) expect(zatcaAnswers[uuidOf[c.label]!]!.body.validationResults.warningMessages, c.label).toEqual([]);
+  }, 240_000);
 
   // ═════════════════════════════════════════════════════════════════════════
   // PART 3 — the SHIPPED SDK on the same real-row documents: the divergence
