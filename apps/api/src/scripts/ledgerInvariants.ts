@@ -1,7 +1,11 @@
 /**
  * THE LEDGER INVARIANT SWEEP — read-only, every organization (2026-09-17).
  *
- *   DATABASE_URL=... npx tsx src/scripts/ledgerInvariants.ts [--json out.json]
+ *   DATABASE_URL=... npx tsx src/scripts/ledgerInvariants.ts [--json out.json] [--min name=N ...]
+ *
+ * It prints the counts of what is in the books (journal entries, invoices, bills, payments, bill payments) and, for
+ * each `--min name=N`, fails when the count is below N (ledgerInvariantMinimums.ts): an invariant over no rows holds
+ * vacuously, so a floor makes a pass on an empty ledger impossible. CI runs it so after the browser suite.
  *
  * Checks the D-4 invariant set across the whole database and exits 2 on any
  * UNEXPLAINED divergence. "Explained" is decided by STATED RULES, never by
@@ -31,11 +35,12 @@
  */
 import { writeFileSync } from "node:fs";
 import { pool } from "@workspace/db";
-import { INVOICE_NOT_REVERSED_TEXT, BILL_NOT_REVERSED_TEXT, PAYMENT_NOT_REVERSED_TEXT } from "../repositories/openingReversal";
-import { INVOICE_ISSUED_OR_OPENING_TEXT } from "../repositories/receivableInBooks";
+import { BILL_NOT_REVERSED_TEXT, PAYMENT_NOT_REVERSED_TEXT } from "../repositories/openingReversal";
+import { INVOICE_ISSUED_OR_OPENING_TEXT, RECEIVABLE_IN_BOOKS_TEXT } from "../repositories/receivableInBooks";
 import { BILL_AP_CONTRIBUTION_TEXT } from "../repositories/billPosition";
 import { SUPPLIER_PAYMENT_REVERSED_TEXT } from "../repositories/paymentReversal";
 import { SUPPLIER_ON_ACCOUNT_ASSET, SUPPLIER_ON_ACCOUNT_CODES } from "../services/accounting/supplierCreditPolicy";
+import { COUNT_NAMES, COUNT_SQL, parseMinimums, shortfalls, type Counts } from "./ledgerInvariantMinimums";
 
 /**
  * Phase 11 Part 2: the classification → asset account map as SQL, generated
@@ -52,7 +57,9 @@ const n = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 
 async function main() {
   const jsonOut = process.argv.indexOf("--json") >= 0 ? process.argv[process.argv.indexOf("--json") + 1] : null;
-  const report: Record<string, unknown> = {};
+  const minimums = parseMinimums(process.argv.slice(2)); // refuses a floor it cannot honour, before anything is read
+  // Every entry is a list of rows: the tests that read this report (`--json`) filter each entry by `org`.
+  const report: Record<string, Row[]> = {};
   let failures = 0;
   const fail = (name: string, rows: Row[]) => {
     report[name] = rows;
@@ -62,6 +69,14 @@ async function main() {
       for (const r of rows.slice(0, 20)) console.log("   ", JSON.stringify(r));
     } else console.log(`✓ ${name}`);
   };
+
+  // ── What is in the books, and the floors (owner, 2026-12-09) ─────────
+  const counts = {} as Counts;
+  const countSql = COUNT_SQL(INVOICE_ISSUED_OR_OPENING_TEXT);
+  for (const name of COUNT_NAMES) counts[name] = Number((await q(countSql[name]))[0]?.n ?? 0);
+  report["ledger counts (in the books)"] = COUNT_NAMES.map((name) => ({ name, count: counts[name], minimum: minimums[name] ?? null }));
+  console.log(`ℹ ledger counts (in the books): ${COUNT_NAMES.map((c) => `${c} ${counts[c]}${minimums[c] !== undefined ? ` (min ${minimums[c]})` : ""}`).join(" · ")}`);
+  fail("ledger_minimum_counts — a count below its --min floor (an invariant over too few rows proves nothing)", shortfalls(counts, minimums));
 
   // ── Universal invariants (no exceptions) ──────────────────────────────
   fail("journal_balance — entries whose debits ≠ credits", await q(`
@@ -182,9 +197,12 @@ async function main() {
     SELECT organization_id::text, 'refund', refund_id, count(*)::int FROM statement_matches m WHERE refund_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM statement_match_reversals r WHERE r.match_id = m.id) GROUP BY 1,2,3 HAVING count(*) > 1`));
 
   // ── AR by customer, under the two stated rules ────────────────────────
+  // 2026-12-10 (owner decision 2; Stage 1b A03-G03): the receivables here are the product's own,
+  // RECEIVABLE_IN_BOOKS_TEXT = receivableInBooks(): invoices AND debit notes, in the books, not reversed, not
+  // superseded by an issued correction. The sweep used to keep its own set (invoices only, superseded in).
   const ruleJ = await q(`
     SELECT i.organization_id::text AS org, count(*)::int AS invoices, sum(i.total::numeric - coalesce(i.paid_amount,0) - i.credited_amount - i.written_off_amount)::text AS outstanding
-      FROM invoices i WHERE i.document_type = 'invoice' AND i.invoice_hash IS NOT NULL
+      FROM invoices i WHERE ${RECEIVABLE_IN_BOOKS_TEXT("i")} AND i.invoice_hash IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.company_id = i.company_id AND e.entry_number = 'GL-' || i.invoice_number)
      GROUP BY 1`);
   report["RULE-J invoices without an issue journal (outside the GL; excluded from AR reconciliation)"] = ruleJ;
@@ -197,12 +215,12 @@ async function main() {
   report["RULE-P party-less control-account lines (pre-N3; excluded from by-party reconciliation)"] = ruleP;
   console.log(`ℹ RULE-P party-less AR/AP lines: ${ruleP.length === 0 ? "none" : JSON.stringify(ruleP)}`);
 
-  // Covered set: invoices WITH an issue journal whose AR issue line carries the customer —
-  // plus (RULE-O) LIVE opening items, covered through the opening journal's AR party line.
-  fail("ar_gl_vs_subledger_by_customer — over invoices with a party-carrying issue journal (RULE-J, RULE-P excluded; RULE-O: live opening items in, reversed out)", await q(`
+  // Covered set: receivables (the product's definition, above) WITH an issue journal whose AR issue line carries the
+  // customer — plus (RULE-O) LIVE opening items, covered through the opening journal's AR party line.
+  fail("ar_gl_vs_subledger_by_customer — over receivables (the product's definition: invoices and debit notes, a superseded rejection out) with a party-carrying issue journal (RULE-J, RULE-P excluded; RULE-O: live opening items in, reversed out)", await q(`
     WITH covered AS (
       SELECT i.* FROM invoices i
-       WHERE i.document_type = 'invoice' AND i.customer_id IS NOT NULL AND ${INVOICE_NOT_REVERSED_TEXT("i")}
+       WHERE ${RECEIVABLE_IN_BOOKS_TEXT("i")} AND i.customer_id IS NOT NULL
          AND ( (i.invoice_hash IS NOT NULL
                 AND EXISTS (SELECT 1 FROM journal_entries e JOIN journal_entry_lines l ON l.journal_entry_id = e.id JOIN categories c ON c.id = l.account_id
                              WHERE e.company_id = i.company_id AND e.entry_number = 'GL-' || i.invoice_number AND c.system_code = 'AR' AND l.customer_id = i.customer_id))
