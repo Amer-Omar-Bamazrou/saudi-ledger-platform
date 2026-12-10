@@ -35,8 +35,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { pool } from "@workspace/db";
-import { INVOICE_NOT_REVERSED_TEXT, BILL_NOT_REVERSED_TEXT, PAYMENT_NOT_REVERSED_TEXT } from "../repositories/openingReversal";
-import { INVOICE_ISSUED_OR_OPENING_TEXT } from "../repositories/receivableInBooks";
+import { BILL_NOT_REVERSED_TEXT, PAYMENT_NOT_REVERSED_TEXT } from "../repositories/openingReversal";
+import { INVOICE_ISSUED_OR_OPENING_TEXT, RECEIVABLE_IN_BOOKS_TEXT } from "../repositories/receivableInBooks";
 import { BILL_AP_CONTRIBUTION_TEXT } from "../repositories/billPosition";
 import { SUPPLIER_PAYMENT_REVERSED_TEXT } from "../repositories/paymentReversal";
 import { SUPPLIER_ON_ACCOUNT_ASSET, SUPPLIER_ON_ACCOUNT_CODES } from "../services/accounting/supplierCreditPolicy";
@@ -197,9 +197,12 @@ async function main() {
     SELECT organization_id::text, 'refund', refund_id, count(*)::int FROM statement_matches m WHERE refund_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM statement_match_reversals r WHERE r.match_id = m.id) GROUP BY 1,2,3 HAVING count(*) > 1`));
 
   // ── AR by customer, under the two stated rules ────────────────────────
+  // 2026-12-10 (owner decision 2; Stage 1b A03-G03): the receivables here are the product's own,
+  // RECEIVABLE_IN_BOOKS_TEXT = receivableInBooks(): invoices AND debit notes, in the books, not reversed, not
+  // superseded by an issued correction. The sweep used to keep its own set (invoices only, superseded in).
   const ruleJ = await q(`
     SELECT i.organization_id::text AS org, count(*)::int AS invoices, sum(i.total::numeric - coalesce(i.paid_amount,0) - i.credited_amount - i.written_off_amount)::text AS outstanding
-      FROM invoices i WHERE i.document_type = 'invoice' AND i.invoice_hash IS NOT NULL
+      FROM invoices i WHERE ${RECEIVABLE_IN_BOOKS_TEXT("i")} AND i.invoice_hash IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM journal_entries e WHERE e.company_id = i.company_id AND e.entry_number = 'GL-' || i.invoice_number)
      GROUP BY 1`);
   report["RULE-J invoices without an issue journal (outside the GL; excluded from AR reconciliation)"] = ruleJ;
@@ -212,12 +215,12 @@ async function main() {
   report["RULE-P party-less control-account lines (pre-N3; excluded from by-party reconciliation)"] = ruleP;
   console.log(`ℹ RULE-P party-less AR/AP lines: ${ruleP.length === 0 ? "none" : JSON.stringify(ruleP)}`);
 
-  // Covered set: invoices WITH an issue journal whose AR issue line carries the customer —
-  // plus (RULE-O) LIVE opening items, covered through the opening journal's AR party line.
-  fail("ar_gl_vs_subledger_by_customer — over invoices with a party-carrying issue journal (RULE-J, RULE-P excluded; RULE-O: live opening items in, reversed out)", await q(`
+  // Covered set: receivables (the product's definition, above) WITH an issue journal whose AR issue line carries the
+  // customer — plus (RULE-O) LIVE opening items, covered through the opening journal's AR party line.
+  fail("ar_gl_vs_subledger_by_customer — over receivables (the product's definition: invoices and debit notes, a superseded rejection out) with a party-carrying issue journal (RULE-J, RULE-P excluded; RULE-O: live opening items in, reversed out)", await q(`
     WITH covered AS (
       SELECT i.* FROM invoices i
-       WHERE i.document_type = 'invoice' AND i.customer_id IS NOT NULL AND ${INVOICE_NOT_REVERSED_TEXT("i")}
+       WHERE ${RECEIVABLE_IN_BOOKS_TEXT("i")} AND i.customer_id IS NOT NULL
          AND ( (i.invoice_hash IS NOT NULL
                 AND EXISTS (SELECT 1 FROM journal_entries e JOIN journal_entry_lines l ON l.journal_entry_id = e.id JOIN categories c ON c.id = l.account_id
                              WHERE e.company_id = i.company_id AND e.entry_number = 'GL-' || i.invoice_number AND c.system_code = 'AR' AND l.customer_id = i.customer_id))
