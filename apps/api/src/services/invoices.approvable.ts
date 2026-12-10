@@ -28,7 +28,7 @@ import { checkPeriodOpen } from "./accounting/periodLock";
 import { generateZatcaQr, computeInvoiceHash, LEGACY_GENESIS_HASH } from "./accounting/zatca";
 import { invoicesRepository, isUnissued, type UnissuedStatus } from "../repositories/invoices.repository";
 import { bankAccountsRepository } from "../repositories/bankAccounts.repository";
-import { assertNoCreditNoteAfterBadDebtRelief, assertNoteIsValid, assertNoteTypeForZatca, isNoteType, type NoteType } from "./creditNotes";
+import { assertNoCreditNoteAfterBadDebtRelief, assertNoteIsValid, assertNoteOriginalNotRejected, assertNoteTypeForZatca, isNoteType, type NoteType } from "./creditNotes";
 import { originalIssuedType } from "./einvoice/noteIssuedType";
 import { paymentsRepository, invoiceSettlementRepository } from "../repositories/payments.repository";
 import { CUSTOMER_CREDIT_ACCOUNT, CUSTOMER_CREDIT_ACCOUNT_NAME, depositLiabilityAccount } from "./accounting/customerCreditPolicy";
@@ -339,6 +339,14 @@ async function issueInvoice(row: InvoiceRow, from: UnissuedStatus): Promise<Invo
       lines: issuingItems,
       excludeNoteId: inv.id,
     });
+  }
+  // 🔴 A03-G01: a note against an invoice ZATCA rejected is refused — re-read here on the original UNDER its row lock, the
+  //    lock `recordRejection` takes, so a rejection that commits while this note is being approved is seen and the issue
+  //    rolls back whole (no ICV, no entry); and a rejection that comes second sees this note. Taken after the company
+  //    sequence lock, the order the credit branch below already uses.
+  if (isNoteType(inv.documentType) && inv.originalInvoiceId != null) {
+    const [original] = await invoiceSettlementRepository.lockInvoices([inv.originalInvoiceId]);
+    if (original) await assertNoteOriginalNotRejected(inv.documentType, original);
   }
 
   const previousHash =
