@@ -45,7 +45,8 @@ import { round2, moneyInput } from "../lib/money";
 import { assertDateString } from "../lib/writeGuards";
 import { businessToday, isReceivableInBooks } from "@workspace/shared";
 import { assertNotRejected } from "./invoiceCorrections.service";
-import { paymentsRepository, invoiceSettlementRepository } from "../repositories/payments.repository";
+import { paymentsRepository, invoiceSettlementRepository, type PaymentListFilter } from "../repositories/payments.repository";
+import { allocationStateOf, type AllocationState, type PaymentPosition } from "../repositories/paymentPosition";
 import { customersRepository } from "../repositories/customers.repository";
 import { customerStatementRepository } from "../repositories/customerStatement.repository";
 import { invoicesRepository } from "../repositories/invoices.repository";
@@ -100,6 +101,18 @@ export type ReceiveInput = {
   classificationNote?: string | null;
 };
 
+export type PaymentListOut = {
+  items: PaymentOut[];
+  page: { limit: number; offset: number; total: number };
+  totals: { amount: number; allocatedAmount: number; refundedAmount: number; unappliedAmount: number };
+};
+
+export type RefundListOut = {
+  items: RefundOut[];
+  page: { limit: number; offset: number; total: number };
+  totals: { amount: number };
+};
+
 export type PaymentOut = {
   id: number;
   direction: string;
@@ -118,6 +131,7 @@ export type PaymentOut = {
   refundedAmount: number;
   /** amount − allocated − refunded: the customer's deposit still held from this receipt. */
   unappliedAmount: number;
+  allocationState: AllocationState;
   allocations: AllocationOut[];
   /** AP-1: the CURRENT classification (the newest record), or null when nobody has said what the deposit is. */
   classification: ClassificationOut | null;
@@ -239,7 +253,7 @@ async function depositAccountOf(p: Payment, current?: PaymentClassification | nu
   return { ...depositLiabilityAccount(kind), classification: kind };
 }
 
-async function view(p: Payment, classification?: PaymentClassification | null): Promise<PaymentOut> {
+async function view(p: Payment, classification?: PaymentClassification | null, position?: PaymentPosition): Promise<PaymentOut> {
   const rows = await paymentsRepository.allocationsOfPayment(p.id);
   const allocated = round2(rows.filter((r) => r.reversal == null).reduce((s, r) => s + num(r.alloc.amount), 0));
   const refunded = round2(await paymentsRepository.refundedFrom({ paymentId: p.id }));
@@ -271,6 +285,9 @@ async function view(p: Payment, classification?: PaymentClassification | null): 
     allocatedAmount: allocated,
     refundedAmount: refunded,
     unappliedAmount: unapplied,
+    // 19C B1: a list row carries the state its list's filter read (`paymentPositionsSql()`); a receipt read alone
+    // applies the same rule to the same three figures (`allocationStateOf`, the SQL's twin — a test holds them equal).
+    allocationState: position?.allocationState ?? allocationStateOf(allocated, refunded, unapplied),
     allocations: rows.map((r) => toAllocationOut(r.alloc, r.reversal)),
     classification: current ? toClassificationOut(current) : null,
     liabilityAccountCode: unapplied > 0.005 ? depositLiabilityAccount((current?.classification as DepositClassificationKind | undefined) ?? null).systemCode : null,
@@ -704,12 +721,20 @@ export const paymentsService = {
     return view(p);
   },
 
-  async list(filter: { customerId?: number; limit?: number; offset?: number }): Promise<PaymentOut[]> {
-    const rows = await paymentsRepository.listPayments({ customerId: filter.customerId, limit: Math.min(200, Math.max(1, filter.limit ?? 50)), offset: Math.max(0, filter.offset ?? 0) });
-    const classifications = await paymentsRepository.latestClassifications(rows.map((p) => p.id));
-    const out: PaymentOut[] = [];
-    for (const p of rows) out.push(await view(p, classifications.get(p.id) ?? null));
-    return out;
+  /**
+   * 🔴 19C B1 — ONE PAGE of receipts plus the filtered set's count and totals: the page, `page.total` and `totals`
+   * read the same SQL (`paymentPositionsSql()`) under the same conditions, so they describe one set.
+   */
+  async list(filter: Omit<PaymentListFilter, "limit" | "offset"> & { limit?: number; offset?: number }): Promise<PaymentListOut> {
+    const limit = Math.min(200, Math.max(1, filter.limit ?? 50));
+    const offset = Math.max(0, filter.offset ?? 0);
+    const set = { customerId: filter.customerId, dateFrom: filter.dateFrom, dateTo: filter.dateTo, allocationState: filter.allocationState, classification: filter.classification };
+    const rows = await paymentsRepository.listPaymentPage({ ...set, limit, offset });
+    const summary = await paymentsRepository.paymentListSummary(set);
+    const classifications = await paymentsRepository.latestClassifications(rows.map((r) => r.payment.id));
+    const items: PaymentOut[] = [];
+    for (const r of rows) items.push(await view(r.payment, classifications.get(r.payment.id) ?? null, r.position));
+    return { items, page: { limit, offset, total: summary.total }, totals: summary.totals };
   },
 
   /**
@@ -981,9 +1006,13 @@ export const paymentsService = {
     return toRefundOut(f);
   },
 
-  async listRefunds(filter: { customerId?: number; limit?: number; offset?: number }): Promise<RefundOut[]> {
-    const rows = await paymentsRepository.listRefunds({ customerId: filter.customerId, limit: Math.min(200, Math.max(1, filter.limit ?? 50)), offset: Math.max(0, filter.offset ?? 0) });
-    return rows.map(toRefundOut);
+  /** 19C B1 — ONE PAGE of refunds, paged on its own, plus the filtered set's count and total. */
+  async listRefunds(filter: { customerId?: number; limit?: number; offset?: number }): Promise<RefundListOut> {
+    const limit = Math.min(200, Math.max(1, filter.limit ?? 50));
+    const offset = Math.max(0, filter.offset ?? 0);
+    const rows = await paymentsRepository.listRefunds({ customerId: filter.customerId, limit, offset });
+    const summary = await paymentsRepository.refundListSummary({ customerId: filter.customerId });
+    return { items: rows.map(toRefundOut), page: { limit, offset, total: summary.total }, totals: summary.totals };
   },
 
   /**

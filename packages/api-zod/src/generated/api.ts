@@ -11642,8 +11642,14 @@ export const DeleteInvoiceResponse = zod.void()
 
 
 /**
- * @summary D-4 — customer payments, newest first
+ * 19C B1: the envelope (corrected from a bare array). Every filter is a condition of the ONE filtered set, so the
+ * rows, `page.total` and `totals` describe the same receipts. Every bound below is enforced (400): an unknown value,
+ * a customer id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated parameter, or a page outside 1–200.
+ * @summary D-4 — customer payments, newest first: ONE PAGE, with totals for the whole filtered set
  */
+
+export const listPaymentsQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listPaymentsQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listPaymentsQueryLimitDefault = 50;
 export const listPaymentsQueryLimitMax = 200;
 
@@ -11653,13 +11659,19 @@ export const listPaymentsQueryOffsetMin = 0;
 
 
 export const ListPaymentsQueryParams = zod.object({
-  "customer_id": zod.coerce.number().optional(),
+  "customer_id": zod.coerce.number().min(1).optional(),
+  "date_from": zod.coerce.string().regex(listPaymentsQueryDateFromRegExp).optional().describe('Inclusive lower bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.'),
+  "date_to": zod.coerce.string().regex(listPaymentsQueryDateToRegExp).optional().describe('Inclusive upper bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.'),
+  "allocation_state": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).optional().describe('Each row\'s `allocationState`.'),
+  "classification": zod.enum(['advance', 'erroneous', 'security_deposit', 'unknown', 'migrated']).optional().describe('What the receipt\'s deposit is, as the row shows it: `migrated` for a migrated opening deposit (its VAT position is the migration\'s record); otherwise a receipt with a customer whose current classification is `advance`, `erroneous` or `security_deposit`, or `unknown` when nobody has said yet. A receipt with no customer, and one with nothing held on account and no classification recorded (it is not a deposit), match none of them.\n'),
   "limit": zod.coerce.number().min(1).max(listPaymentsQueryLimitMax).default(listPaymentsQueryLimitDefault),
   "offset": zod.coerce.number().min(listPaymentsQueryOffsetMin).default(listPaymentsQueryOffsetDefault)
 })
 
-export const ListPaymentsResponseItem = zod.object({
+export const ListPaymentsResponse = zod.object({
+  "items": zod.array(zod.object({
   "id": zod.number(),
+  "allocationState": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).describe('19C B1 — where the receipt\'s money is, from the one definition the list\'s `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).\n'),
   "liabilityAccountCode": zod.union([zod.literal('CUSTOMER_DEPOSITS'),zod.literal('SECURITY_DEPOSITS_HELD'),zod.literal('UNIDENTIFIED_RECEIPTS'),zod.literal(null)]).nullable().describe('2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.'),
   "direction": zod.enum(['in', 'out']),
   "customerId": zod.number().nullable(),
@@ -11725,8 +11737,19 @@ export const ListPaymentsResponseItem = zod.object({
 }).describe('AP-3 — a credit note (any status) against an advance tax invoice: the provenance chain receipt → 386 → note → refund.'))
 }).describe('AP-2 — an advance tax invoice (any status) issued from a receipt, as the receipt card lists it, with its credit notes (AP-3) beneath.')),
   "createdAt": zod.string()
+})),
+  "page": zod.object({
+  "limit": zod.number(),
+  "offset": zod.number(),
+  "total": zod.number().describe('Rows matching the filter, not rows on this page.')
+}),
+  "totals": zod.object({
+  "amount": zod.number(),
+  "allocatedAmount": zod.number(),
+  "refundedAmount": zod.number(),
+  "unappliedAmount": zod.number()
+}).describe('Over every receipt in the filtered set, never the page; each is the sum of the rows\' field of the same name.')
 })
-export const ListPaymentsResponse = zod.array(ListPaymentsResponseItem)
 
 
 /**
@@ -11766,6 +11789,7 @@ export const ReceivePaymentBody = zod.object({
 
 export const ReceivePaymentResponse = zod.object({
   "id": zod.number(),
+  "allocationState": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).describe('19C B1 — where the receipt\'s money is, from the one definition the list\'s `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).\n'),
   "liabilityAccountCode": zod.union([zod.literal('CUSTOMER_DEPOSITS'),zod.literal('SECURITY_DEPOSITS_HELD'),zod.literal('UNIDENTIFIED_RECEIPTS'),zod.literal(null)]).nullable().describe('2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.'),
   "direction": zod.enum(['in', 'out']),
   "customerId": zod.number().nullable(),
@@ -11835,8 +11859,10 @@ export const ReceivePaymentResponse = zod.object({
 
 
 /**
- * @summary Phase C — customer refunds, newest first
+ * 19C B1: the envelope (corrected from a bare array), paged on its own. Every bound below is enforced (400).
+ * @summary Phase C — customer refunds, newest first: ONE PAGE, with totals for the whole filtered set
  */
+
 export const listRefundsQueryLimitDefault = 50;
 export const listRefundsQueryLimitMax = 200;
 
@@ -11846,12 +11872,13 @@ export const listRefundsQueryOffsetMin = 0;
 
 
 export const ListRefundsQueryParams = zod.object({
-  "customer_id": zod.coerce.number().optional(),
+  "customer_id": zod.coerce.number().min(1).optional(),
   "limit": zod.coerce.number().min(1).max(listRefundsQueryLimitMax).default(listRefundsQueryLimitDefault),
   "offset": zod.coerce.number().min(listRefundsQueryOffsetMin).default(listRefundsQueryOffsetDefault)
 })
 
-export const ListRefundsResponseItem = zod.object({
+export const ListRefundsResponse = zod.object({
+  "items": zod.array(zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
   "bankAccountId": zod.number(),
@@ -11865,8 +11892,16 @@ export const ListRefundsResponseItem = zod.object({
   "journalEntryId": zod.number(),
   "idempotencyKey": zod.string().nullable(),
   "createdAt": zod.string()
+})),
+  "page": zod.object({
+  "limit": zod.number(),
+  "offset": zod.number(),
+  "total": zod.number().describe('Rows matching the filter, not rows on this page.')
+}),
+  "totals": zod.object({
+  "amount": zod.number()
+}).describe('Over every refund in the filtered set, never the page.')
 })
-export const ListRefundsResponse = zod.array(ListRefundsResponseItem)
 
 
 /**
@@ -12286,6 +12321,7 @@ export const ClassifyPaymentBody = zod.object({
 
 export const ClassifyPaymentResponse = zod.object({
   "id": zod.number(),
+  "allocationState": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).describe('19C B1 — where the receipt\'s money is, from the one definition the list\'s `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).\n'),
   "liabilityAccountCode": zod.union([zod.literal('CUSTOMER_DEPOSITS'),zod.literal('SECURITY_DEPOSITS_HELD'),zod.literal('UNIDENTIFIED_RECEIPTS'),zod.literal(null)]).nullable().describe('2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.'),
   "direction": zod.enum(['in', 'out']),
   "customerId": zod.number().nullable(),
@@ -12515,6 +12551,7 @@ export const GetPaymentParams = zod.object({
 
 export const GetPaymentResponse = zod.object({
   "id": zod.number(),
+  "allocationState": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).describe('19C B1 — where the receipt\'s money is, from the one definition the list\'s `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).\n'),
   "liabilityAccountCode": zod.union([zod.literal('CUSTOMER_DEPOSITS'),zod.literal('SECURITY_DEPOSITS_HELD'),zod.literal('UNIDENTIFIED_RECEIPTS'),zod.literal(null)]).nullable().describe('2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.'),
   "direction": zod.enum(['in', 'out']),
   "customerId": zod.number().nullable(),
@@ -12607,6 +12644,7 @@ export const AllocatePaymentBody = zod.object({
 
 export const AllocatePaymentResponse = zod.object({
   "id": zod.number(),
+  "allocationState": zod.enum(['fully_allocated', 'partly_allocated', 'on_account', 'refunded']).describe('19C B1 — where the receipt\'s money is, from the one definition the list\'s `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).\n'),
   "liabilityAccountCode": zod.union([zod.literal('CUSTOMER_DEPOSITS'),zod.literal('SECURITY_DEPOSITS_HELD'),zod.literal('UNIDENTIFIED_RECEIPTS'),zod.literal(null)]).nullable().describe('2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.'),
   "direction": zod.enum(['in', 'out']),
   "customerId": zod.number().nullable(),

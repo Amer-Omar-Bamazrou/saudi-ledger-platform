@@ -44,7 +44,7 @@ import { isReceivableDocumentType } from "@workspace/shared";
  * and refunded.
  */
 
-import type { CustomerDetail as CustomerDetailView, CustomerPayment, CustomerRefund, Invoice, Quotation } from "@workspace/api-client-react";
+import type { CustomerDetail as CustomerDetailView, CustomerPayment, Invoice, ListPayments200, ListRefunds200, Quotation } from "@workspace/api-client-react";
 
 const money = (n: number) => fmtNum(n ?? 0);
 
@@ -215,19 +215,22 @@ export default function CustomerDetail() {
     enabled: Number.isFinite(id),
   });
 
-  const { data: payments = [], isLoading: paymentsLoading, error: paymentsError } = useQuery<CustomerPayment[]>({
+  // 19C B1: the envelope. 🔴 The key is shared with the bad-debt recovery dialog — both store the SAME response shape.
+  const { data: paymentData, isLoading: paymentsLoading, error: paymentsError } = useQuery<ListPayments200>({
     queryKey: ["payments", "customer", id],
-    queryFn: () => apiFetch(`/payments?customer_id=${id}&limit=200`),
+    queryFn: () => apiFetch(`/payments?customer_id=${id}&limit=${DETAIL_FETCH_LIMIT}`),
     enabled: Number.isFinite(id),
     // 19C item 3: the Payments section names which part of this page failed (the rest loaded)
     meta: { refusalShownBy: "customer-payments-error" },
   });
 
-  const { data: refunds = [] } = useQuery<CustomerRefund[]>({
+  const { data: refundData } = useQuery<ListRefunds200>({
     queryKey: ["refunds", "customer", id],
-    queryFn: () => apiFetch(`/payments/refunds?customer_id=${id}&limit=200`),
+    queryFn: () => apiFetch(`/payments/refunds?customer_id=${id}&limit=${DETAIL_FETCH_LIMIT}`),
     enabled: Number.isFinite(id),
   });
+  const payments = paymentData?.items ?? [];
+  const refunds = refundData?.items ?? [];
 
   const { data: quotationData } = useQuery<FetchedDocs<Quotation>>({
     queryKey: ["customer-quotations", id],
@@ -362,11 +365,19 @@ export default function CustomerDetail() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2"><Banknote className="w-4 h-4" />{t("Payments", "المدفوعات")} ({payments.length})</CardTitle>
+          <CardTitle className="text-base flex items-center gap-2"><Banknote className="w-4 h-4" />{t("Payments", "المدفوعات")} ({paymentData?.page.total ?? 0})</CardTitle>
           <p className="text-xs text-muted-foreground">{t("Each payment is a receipt of money; open one to see the allocations that link it to invoices, and what is still on account.", "كل دفعة هي إيصال استلام مال؛ افتح إحداها لترى التخصيصات التي تربطها بالفواتير وما لا يزال على الحساب.")}</p>
         </CardHeader>
         <CardContent>
           <PermissionHint />
+          {paymentData && paymentData.page.total > payments.length && (
+            <p className="text-xs text-muted-foreground" data-testid="customer-payments-truncated">
+              {t(
+                `Showing the latest ${payments.length} of ${paymentData.page.total} receipts. The Payments page lists them all.`,
+                `يُعرض هنا أحدث ${payments.length} من الإيصالات من أصل ${paymentData.page.total}، وتعرضها كلها صفحة المدفوعات.`,
+              )}
+            </p>
+          )}
           {paymentsLoading ? (
             <p className="text-sm text-muted-foreground py-4">{t("Loading…", "جارٍ التحميل…")}</p>
           ) : paymentsError ? (
@@ -431,7 +442,7 @@ export default function CustomerDetail() {
       {refunds.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2"><Undo2 className="w-4 h-4" />{t("Refunds", "المبالغ المردودة")} ({refunds.length})</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2"><Undo2 className="w-4 h-4" />{t("Refunds", "المبالغ المردودة")} ({refundData?.page.total ?? 0})</CardTitle>
             <p className="text-xs text-muted-foreground">{t("Money paid back to the customer. Each refund settled a deposit or a credit-note balance; the source stays listed above.", "أموال أُعيدت إلى العميل. سوّى كل ردّ عربونًا أو رصيد إشعار دائن؛ ويبقى المصدر مدرجًا أعلاه.")}</p>
           </CardHeader>
           <CardContent>

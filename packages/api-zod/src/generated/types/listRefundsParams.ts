@@ -7,6 +7,9 @@
  */
 
 export type ListRefundsParams = {
+/**
+ * @minimum 1
+ */
 customer_id?: number;
 /**
  * @minimum 1

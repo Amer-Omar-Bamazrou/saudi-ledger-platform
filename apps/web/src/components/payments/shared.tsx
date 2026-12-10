@@ -108,14 +108,19 @@ export function PermissionHint() {
   );
 }
 
-/** How much of a receipt is where: settled, refunded, still held on account. */
+/**
+ * How much of a receipt is where: settled, refunded, still held on account. 19C B1: the SERVER's `allocationState` —
+ * the one definition the payment list's `allocation_state` filter also reads (this badge used to derive it here).
+ */
 export function PaymentStateBadge({ p }: { p: CustomerPayment }) {
   const { t } = useLanguage();
   if (p.direction === "out") return <Badge variant="outline" className="text-xs">{t("Refund", "ردّ")}</Badge>;
-  if (p.unappliedAmount > 0.005 && p.allocatedAmount > 0.005) return <Badge className="text-xs bg-attention-surface/20 text-attention">{t("Partly allocated", "مخصص جزئيًا")}</Badge>;
-  if (p.unappliedAmount > 0.005) return <Badge className="text-xs bg-info-surface/20 text-info">{t("On account (deposit)", "على الحساب (عربون)")}</Badge>;
-  if (p.refundedAmount > 0.005 && p.allocatedAmount <= 0.005) return <Badge variant="outline" className="text-xs">{t("Refunded", "مردود")}</Badge>;
-  return <Badge className="text-xs bg-positive-surface/20 text-positive">{t("Fully allocated", "مخصص بالكامل")}</Badge>;
+  switch (p.allocationState) {
+    case "partly_allocated": return <Badge className="text-xs bg-attention-surface/20 text-attention">{t("Partly allocated", "مخصص جزئيًا")}</Badge>;
+    case "on_account": return <Badge className="text-xs bg-info-surface/20 text-info">{t("On account (deposit)", "على الحساب (عربون)")}</Badge>;
+    case "refunded": return <Badge variant="outline" className="text-xs">{t("Refunded", "مردود")}</Badge>;
+    case "fully_allocated": return <Badge className="text-xs bg-positive-surface/20 text-positive">{t("Fully allocated", "مخصص بالكامل")}</Badge>;
+  }
 }
 
 /** A fresh idempotency key per dialog open — a double-click resolves to ONE record. */

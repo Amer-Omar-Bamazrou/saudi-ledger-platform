@@ -595,7 +595,7 @@ describeMaybe("Batch 1C — Phase 3: commit, R1–R10, OBE, reversal, atomicity"
         billNumbers: bills.items.map((b) => b.billNumber).sort(), billCount: bills.page.total,
         vendorBalance: vendors.items.reduce((s, v) => s + v.balance, 0),
         overdueAr: overdueAr.map((f) => String(f.facts.invoiceNumber)).sort(), overdueAp: overdueAp.map((f) => String(f.facts.billNumber)).sort(),
-        paymentIds: payments.map((p) => p.id).sort((a, b) => a - b),
+        paymentIds: payments.items.map((p) => p.id).sort((a, b) => a - b),
       };
     };
     const before = await readers();

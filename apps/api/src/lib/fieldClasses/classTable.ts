@@ -279,7 +279,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   CustomerLedgerCustomer: { standard: "customerId customerName customerNameAr taxNumber totalInvoiced totalPaid balance" },
   CustomerLedgerInvoice: { standard: "id invoiceNumber date dueDate documentType status total paidAmount creditedAmount outstanding vatAmount subtotal" },
   CustomerLedgerReport: { standard: "totalBalance totalReceivable totalCreditBalance totalDepositBalance totalNetPosition" },
-  CustomerPayment: { standard: "id liabilityAccountCode direction customerId bankAccountId amount paidAt method reference source idempotencyKey journalEntryId sourceTransactionId allocatedAmount refundedAmount unappliedAmount advanceInvoicedAmount advanceAdjustedAmount advanceOpenAmount uninvoicedAmount createdAt" },
+  CustomerPayment: { standard: "id liabilityAccountCode direction customerId bankAccountId amount paidAt method reference source idempotencyKey journalEntryId sourceTransactionId allocatedAmount refundedAmount unappliedAmount allocationState advanceInvoicedAmount advanceAdjustedAmount advanceOpenAmount uninvoicedAmount createdAt" },
   CustomerPosition: { standard: "receivable creditBalance depositBalance netPosition" },
   CustomerOverdue: { standard: "overdue" },
   VendorPayables: { standard: "overdueAmount oldestOverdueDays nextDueDate openPoAmount" },
@@ -828,9 +828,11 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   "listBills#200.totals": { standard: "outstanding paid overdue" },
   "listInvoices#200.page": { standard: "limit offset total" },
   "listInvoices#200.totals": { standard: "outstanding collected overdue" },
+  "listPayments#200.totals": { standard: "amount allocatedAmount refundedAmount unappliedAmount" },
   "listPurchaseOrders#200": { standard: "totals" },
   "listQuotations#200": { standard: "totals" },
   "listReconciliationLines#200.page": { standard: "limit offset total" },
+  "listRefunds#200.totals": { standard: "amount" },
 };
 
 /**

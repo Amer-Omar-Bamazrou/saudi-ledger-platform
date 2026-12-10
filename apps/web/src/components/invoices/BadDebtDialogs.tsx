@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { businessToday } from "@workspace/shared";
-import type { CreateBadDebtRecoveryInput, CustomerPayment, Invoice, WriteOffBadDebtInput } from "@workspace/api-client-react";
+import type { CreateBadDebtRecoveryInput, Invoice, ListPayments200, WriteOffBadDebtInput } from "@workspace/api-client-react";
 
 const LEGAL_THRESHOLD = 100_000;
 
@@ -119,11 +119,13 @@ export function BadDebtRecoveryDialog({ invoice, open, onClose }: { invoice: Inv
   const [amount, setAmount] = useState("");
   const [vatRate, setVatRate] = useState("");
   const migrated = invoice.badDebtRelief?.source === "migrated";
-  const { data: payments = [] } = useQuery<CustomerPayment[]>({
+  // 19C B1: the envelope. 🔴 The key is shared with the customer page — both store the SAME response shape.
+  const { data: paymentData } = useQuery<ListPayments200>({
     queryKey: ["payments", "customer", invoice.customerId],
     queryFn: () => apiFetch(`/payments?customer_id=${invoice.customerId}&limit=200`),
     enabled: open && invoice.customerId != null,
   });
+  const payments = paymentData?.items ?? [];
   // a receipt with money on account (recorded relief) — or one allocated to this item (migrated relief)
   const candidates = payments.filter((p) => p.direction === "in" && (migrated ? p.allocations.some((a) => a.invoiceId === invoice.id && a.reversedBy == null) : p.unappliedAmount > 0.005));
   const chosen = candidates.find((p) => String(p.id) === paymentId);
