@@ -321,7 +321,7 @@ export const FIELD_CLASS_TABLE: Record<string, NodeClasses> = {
   EvidenceFlag: { standard: "code severity message amounts" },
   Expense: { standard: "expenseAccountName paidFromBankName paymentStatus evidenceDocument" },
   ExpensePayment: { standard: "id amount paidAt bankAccountId journalEntryId backfilled" },
-  "ExpensesPage.totals": { standard: "postedAmount postedVat unposted" },
+  "ExpensesPage.totals": { standard: "postedAmount postedVat unposted heldVat" },
   FileWhtReturnInput: { standard: "filedOn zatcaReference notes" },
   FiledVatPeriod: { standard: "zatcaReference periodFrom periodTo filedOn" },
   FinancialSummary: { standard: "totalIncome totalExpenses netPosition totalVatCollected totalVatPaid netVat transactionCount uncategorizedCount" },

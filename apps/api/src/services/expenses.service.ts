@@ -16,14 +16,11 @@
  * payment model yet, so an expense is always paid by the company, from a
  * named bank.
  */
-import { billsRepository } from "../repositories/bills.repository";
+import { billsRepository, type ExpenseListConditions } from "../repositories/bills.repository";
 import { capturedDocumentsRepository } from "../repositories/capturedDocuments.repository";
 import { buildBillOut } from "./bills.presenter";
 
-export interface ExpenseListFilter {
-  /** `unposted` (draft/submitted) · `posted` · undefined = all. */
-  status?: string;
-  q?: string;
+export interface ExpenseListFilter extends ExpenseListConditions {
   limit: number;
   offset: number;
 }
@@ -56,7 +53,7 @@ export const expensesService = {
         };
       }),
       page: { limit: filter.limit, offset: filter.offset, total: meta.total },
-      totals: { postedAmount: meta.postedAmount, postedVat: meta.postedVat, unposted: meta.unposted },
+      totals: { postedAmount: meta.postedAmount, postedVat: meta.postedVat, unposted: meta.unposted, heldVat: meta.heldVat },
     };
   },
 };

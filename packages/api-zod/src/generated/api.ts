@@ -17056,8 +17056,15 @@ export const ConfirmBillVatFiguresResponse = zod.object({
 
 /**
  * An EXPENSE is a supplier bill recorded as already paid, from a named bank on a stated date (POST /bills with recordedAsExpense). Its approval posts it and pays it through the bill-payment path in one transaction, so no payable is left outstanding. This view READS those bills with their payments and evidence — there is no second source of truth.
+ * 19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the same expenses. Every bound below is enforced (400): an unknown value, an id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated parameter, a search longer than 200 characters, or a page outside 1–200.
  * @summary Purchases paid when they were recorded (Phase 13C)
  */
+export const listExpensesQueryQMax = 200;
+
+
+
+export const listExpensesQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listExpensesQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listExpensesQueryLimitDefault = 50;
 export const listExpensesQueryLimitMax = 200;
 
@@ -17068,7 +17075,12 @@ export const listExpensesQueryOffsetMin = 0;
 
 export const ListExpensesQueryParams = zod.object({
   "status": zod.enum(['unposted', 'posted']).optional(),
-  "q": zod.coerce.string().optional(),
+  "q": zod.coerce.string().max(listExpensesQueryQMax).optional().describe('Free-text search over the bill number, the supplier\'s reference and the supplier\'s name and Arabic name: the\none search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_`\nliteral).\n'),
+  "vendor_id": zod.coerce.number().min(1).optional(),
+  "expense_account_id": zod.coerce.number().min(1).optional().describe('The account the expense is charged to (each row\'s `expenseAccountId`).'),
+  "input_vat_state": zod.enum(['claimed', 'awaiting_evidence', 'not_deductible']).optional().describe('Each row\'s `inputVat.state` — where a POSTED expense\'s input VAT sits. A draft has no state yet and matches none of them.\n'),
+  "date_from": zod.coerce.string().regex(listExpensesQueryDateFromRegExp).optional().describe('Inclusive lower bound on the expense date, a real day `YYYY-MM-DD`.'),
+  "date_to": zod.coerce.string().regex(listExpensesQueryDateToRegExp).optional().describe('Inclusive upper bound on the expense date, a real day `YYYY-MM-DD`.'),
   "limit": zod.coerce.number().min(1).max(listExpensesQueryLimitMax).default(listExpensesQueryLimitDefault),
   "offset": zod.coerce.number().min(listExpensesQueryOffsetMin).default(listExpensesQueryOffsetDefault)
 })
@@ -17207,7 +17219,8 @@ export const ListExpensesResponse = zod.object({
   "totals": zod.object({
   "postedAmount": zod.number(),
   "postedVat": zod.number(),
-  "unposted": zod.number().describe('A COUNT of expenses not yet posted.')
+  "unposted": zod.number().describe('A COUNT of expenses not yet posted.'),
+  "heldVat": zod.number().describe('19C B1 — the VAT the filtered expenses hold back from Input VAT, by the held-VAT list\'s own rule: a posted expense\'s held amount (`inputVat.pending`), and a draft\'s VAT while its evidence is awaited (or not yet evaluated).\n')
 })
 })
 
