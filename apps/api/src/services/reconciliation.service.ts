@@ -59,6 +59,39 @@ interface OpenDocument {
 
 const EPS = 0.005;
 
+/** How each source of the reconciliation view answers a line, in both languages (A05-G01's refusal). */
+const ANSWERED_AS: Record<string, { en: string; ar: string }> = {
+  link: { en: "linked to entry", ar: "مربوط بالقيد" },
+  ar_match: { en: "matched to entry", ar: "مطابق للقيد" },
+  ar_settlement: { en: "settled by entry", ar: "مسدَّد بالقيد" },
+  posted: { en: "posted as entry", ar: "مُرحَّل في القيد" },
+};
+
+/**
+ * 🔴 A05-G01 (owner decision 3, 2026-12-10): a statement line the reconciliation view already answers — a link, a
+ * match, a settlement, its own posting — is never settled from Review. The pay path posts the line's FULL amount, so
+ * the part already answered would be in the bank twice (CLAUDE.md §4: a line another record answers is never
+ * accepted). The refusal names what answers the line; the database refuses the same state (migration 0181).
+ */
+function lineAlreadyReconciled(tx: Tx, rows: Array<{ source: string; amount: string; entry_number: string }>) {
+  const amount = Number(tx.amount).toFixed(2);
+  const listEn = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.en ?? r.source} ${r.entry_number}`).join("; ");
+  const listAr = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.ar ?? r.source} ${r.entry_number}`).join("؛ ");
+  return new BusinessRuleError(409, {
+    code: "line_reconciled",
+    error:
+      `Statement line ${tx.id} is already reconciled: ${listEn}. Settling it would record its full amount (${amount}) again. ` +
+      `If that reconciliation is wrong, undo it in the Reconciliation Workbench first. To record the rest of the line, ` +
+      `record the payment from the invoice or bill, then link it to this line in the Reconciliation Workbench.`,
+    errorAr:
+      `سطر كشف الحساب ${tx.id} مسوّى مسبقًا: ${listAr}. وتسويته من هنا تسجّل مبلغه كاملًا (${amount}) مرة ثانية. ` +
+      `إن كانت تلك التسوية خاطئة فألغِها أولًا من منضدة التسوية البنكية. ولتسجيل باقي السطر سجّل الدفعة من الفاتورة أو ` +
+      `فاتورة المورد، ثم اربطها بهذا السطر في منضدة التسوية البنكية.`,
+    field: "transactionId",
+    reconciledBy: rows.map((r) => ({ source: r.source, amount: Number(r.amount), entryNumber: r.entry_number })),
+  });
+}
+
 /**
  * Does `documentNumber` appear in the description as a whole token?
  *
@@ -209,6 +242,11 @@ export const reconciliationService = {
     if (tx.reviewStatus !== "pending_review") {
       throw new ConflictError("Only a pending transaction can be settled from review.");
     }
+
+    // 🔴 A05-G01: a pending line can still be partly answered (a link, a partial match). Read under the line lock
+    // above, before anything is posted; refused on both sides (invoice, bill), naming what answers it.
+    const answeredBy = await bankReconciliationRepository.reconciliationOf(tx.id);
+    if (answeredBy.length > 0) throw lineAlreadyReconciled(tx, answeredBy);
 
     const amount = moneyInput(tx.amount);
     // 🔴 D-3: a settlement's bank is the ROW'S bank — the one deterministic

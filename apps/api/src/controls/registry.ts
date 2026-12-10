@@ -1280,4 +1280,18 @@ export const CONTROLS: readonly Control[] = [
     ],
     provingTests: ["ar5-credit-note-after-bad-debt-relief.test.ts"],
   },
+  {
+    id: "A05-G01",
+    title: "A statement line the reconciliation view already answers in part (a link, a partial match) is not settled from Review against an invoice or a bill — refused in words naming what answers it, with nothing posted — and beneath every writer the database keeps what a line is answered for (its links and the payments settled from it) within the line's amount, on insert and update.",
+    answers: [],
+    type: "preventive",
+    activation: ALWAYS,
+    refusalCodes: ["line_reconciled"],
+    points: [
+      trigger("payments", "payments_settled_line_within_amount"),
+      trigger("bank_statement_links", "bank_statement_links_update_within_amount"),
+      code(`${API}/services/reconciliation.service.ts`, "lineAlreadyReconciled"),
+    ],
+    provingTests: ["a05-settle-refuses-reconciled-line.test.ts"],
+  },
 ];
