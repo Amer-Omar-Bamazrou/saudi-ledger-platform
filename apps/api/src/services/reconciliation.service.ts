@@ -73,20 +73,26 @@ const ANSWERED_AS: Record<string, { en: string; ar: string }> = {
  * the part already answered would be in the bank twice (CLAUDE.md §4: a line another record answers is never
  * accepted). The refusal names what answers the line; the database refuses the same state (migration 0181).
  */
+/** Where each kind of reconciliation a pending line can carry is undone: a link in the Workbench, a match on Bank Matching. */
+const UNDONE_ON: Record<string, { en: string; ar: string }> = {
+  link: { en: "If that link is wrong, undo it in the Reconciliation Workbench first.", ar: "إن كان ذلك الربط خاطئًا فألغِه أولًا من منضدة التسوية البنكية." },
+  ar_match: { en: "If that match is wrong, undo it on the Bank Matching page first.", ar: "إن كانت تلك المطابقة خاطئة فألغِها أولًا من صفحة مطابقة كشوف البنك." },
+};
 function lineAlreadyReconciled(tx: Tx, rows: Array<{ source: string; amount: string; entry_number: string }>) {
   const amount = Number(tx.amount).toFixed(2);
   const listEn = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.en ?? r.source} ${r.entry_number}`).join("; ");
   const listAr = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.ar ?? r.source} ${r.entry_number}`).join("؛ ");
+  const undo = [...new Set(rows.map((r) => r.source))].map((s) => UNDONE_ON[s]).filter((u): u is { en: string; ar: string } => u != null);
   return new BusinessRuleError(409, {
     code: "line_reconciled",
     error:
       `Statement line ${tx.id} is already reconciled: ${listEn}. Settling it would record its full amount (${amount}) again. ` +
-      `If that reconciliation is wrong, undo it in the Reconciliation Workbench first. To record the rest of the line, ` +
-      `record the payment from the invoice or bill, then link it to this line in the Reconciliation Workbench.`,
+      undo.map((u) => `${u.en} `).join("") +
+      `To record the rest of the line, record the payment from the invoice or bill, then link it to this line in the Reconciliation Workbench.`,
     errorAr:
       `سطر كشف الحساب ${tx.id} مسوّى مسبقًا: ${listAr}. وتسويته من هنا تسجّل مبلغه كاملًا (${amount}) مرة ثانية. ` +
-      `إن كانت تلك التسوية خاطئة فألغِها أولًا من منضدة التسوية البنكية. ولتسجيل باقي السطر سجّل الدفعة من الفاتورة أو ` +
-      `فاتورة المورد، ثم اربطها بهذا السطر في منضدة التسوية البنكية.`,
+      undo.map((u) => `${u.ar} `).join("") +
+      `ولتسجيل باقي السطر سجّل الدفعة من الفاتورة أو فاتورة المورد، ثم اربطها بهذا السطر في منضدة التسوية البنكية.`,
     field: "transactionId",
     reconciledBy: rows.map((r) => ({ source: r.source, amount: Number(r.amount), entryNumber: r.entry_number })),
   });
