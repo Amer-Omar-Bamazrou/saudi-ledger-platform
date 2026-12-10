@@ -13,6 +13,9 @@ import { DEFAULT_PAGE } from "../lib/httpParams";
 import { searchPattern } from "@workspace/shared";
 import { searchMatches } from "./search";
 import {
+  purchaseOrderListTotalsSql,
+  toPurchaseOrderListTotals,
+  type PurchaseOrderListTotals,
   purchaseOrderPositionsSql,
   toPurchaseOrderPosition,
   type PurchaseOrderBillingState,
@@ -112,20 +115,12 @@ export const purchaseOrdersRepository = {
   },
 
   /**
-   * 19C B1 — the set-wide totals: over every order matching the filter, never the page. Each is the sum of the rows'
-   * field of the same name, from the same position SQL the rows read.
+   * 19C B1 — the set-wide totals: over every order matching the filter, never the page — the list's own conditions
+   * applied to `purchaseOrderListTotalsSql()`, which sums the same positions the rows read.
    */
-  async listTotals(filter: PurchaseOrderListFilter): Promise<{ total: number; billedAmount: number; leftToBill: number }> {
-    const where = purchaseOrderListConditions(filter);
-    const { rows } = await db.execute<{ total: string; billed_amount: string; left_to_bill: string }>(sql`
-      SELECT COALESCE(SUM(purchase_orders.total::numeric), 0) AS total,
-             COALESCE(SUM(pos.billed_amount), 0) AS billed_amount,
-             COALESCE(SUM(pos.left_to_bill), 0) AS left_to_bill
-        FROM purchase_orders
-        JOIN (${purchaseOrderPositionsSql()}) pos ON pos.purchase_order_id = purchase_orders.id
-       ${where ? sql`WHERE ${where}` : sql``}`);
-    const r = rows[0];
-    return { total: Number(r?.total ?? 0), billedAmount: Number(r?.billed_amount ?? 0), leftToBill: Number(r?.left_to_bill ?? 0) };
+  async listTotals(filter: PurchaseOrderListFilter): Promise<PurchaseOrderListTotals> {
+    const { rows } = await db.execute<Record<string, unknown>>(purchaseOrderListTotalsSql(purchaseOrderListConditions(filter)));
+    return toPurchaseOrderListTotals(rows[0]);
   },
 
   /** 19C B1 — the positions of these orders (a page's, or one for the detail and the approval snapshot). */

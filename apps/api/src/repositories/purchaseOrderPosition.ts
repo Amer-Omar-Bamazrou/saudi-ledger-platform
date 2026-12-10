@@ -74,6 +74,27 @@ export function purchaseOrderPositionsSql(): SQL {
      WHERE ${inCompany("o")}`;
 }
 
+/**
+ * 19C B1 — the PO list's set-wide totals, over the orders `where` admits (the list's own conditions, never the page):
+ * each is the sum of the rows' field of the same name — the order's own `total`, and the two position figures above.
+ * Kept beside the positions: like them, it reads purchase-order rows only (no invoice, bill or payment row).
+ */
+export function purchaseOrderListTotalsSql(where: SQL | undefined): SQL {
+  return sql`
+    SELECT COALESCE(SUM(purchase_orders.total::numeric), 0) AS total,
+           COALESCE(SUM(pos.billed_amount), 0) AS billed_amount,
+           COALESCE(SUM(pos.left_to_bill), 0) AS left_to_bill
+      FROM purchase_orders
+      JOIN (${purchaseOrderPositionsSql()}) pos ON pos.purchase_order_id = purchase_orders.id
+     ${where ? sql`WHERE ${where}` : sql``}`;
+}
+
+export type PurchaseOrderListTotals = { total: number; billedAmount: number; leftToBill: number };
+
+export function toPurchaseOrderListTotals(r: Record<string, unknown> | undefined): PurchaseOrderListTotals {
+  return { total: Number(r?.total ?? 0), billedAmount: Number(r?.billed_amount ?? 0), leftToBill: Number(r?.left_to_bill ?? 0) };
+}
+
 export type PurchaseOrderBillingState = "open" | "partially_billed" | "fully_billed";
 
 export type PurchaseOrderPosition = {
