@@ -31,7 +31,7 @@ import { billsRepository } from "../repositories/bills.repository";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { transactionsRepository } from "../repositories/transactions.repository";
 import type { transactionsTable } from "@workspace/db";
-import { fromHalalas, round2, toHalalas, moneyInput } from "../lib/money";
+import { fromHalalas, round2, toHalalas, moneyInput, money2 } from "../lib/money";
 import { payBill } from "./bills.payment";
 import { baseForCash, decideWithholding } from "./accounting/wht";
 import { paymentsRepository } from "../repositories/payments.repository";
@@ -79,9 +79,10 @@ const UNDONE_ON: Record<string, { en: string; ar: string }> = {
   ar_match: { en: "If that match is wrong, undo it on the Bank Matching page first.", ar: "إن كانت تلك المطابقة خاطئة فألغِها أولًا من صفحة مطابقة كشوف البنك." },
 };
 function lineAlreadyReconciled(tx: Tx, rows: Array<{ source: string; amount: string; entry_number: string }>) {
-  const amount = Number(tx.amount).toFixed(2);
-  const listEn = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.en ?? r.source} ${r.entry_number}`).join("; ");
-  const listAr = rows.map((r) => `${Number(r.amount).toFixed(2)} ${ANSWERED_AS[r.source]?.ar ?? r.source} ${r.entry_number}`).join("؛ ");
+  // Formatted through the money seam (CLAUDE.md §4); the line's size, without its sign, as the view states amounts.
+  const amount = money2(Math.abs(Number(tx.amount)));
+  const listEn = rows.map((r) => `${money2(Number(r.amount))} ${ANSWERED_AS[r.source]?.en ?? r.source} ${r.entry_number}`).join("; ");
+  const listAr = rows.map((r) => `${money2(Number(r.amount))} ${ANSWERED_AS[r.source]?.ar ?? r.source} ${r.entry_number}`).join("؛ ");
   const undo = [...new Set(rows.map((r) => r.source))].map((s) => UNDONE_ON[s]).filter((u): u is { en: string; ar: string } => u != null);
   return new BusinessRuleError(409, {
     code: "line_reconciled",
