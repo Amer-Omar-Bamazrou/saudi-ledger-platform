@@ -572,6 +572,7 @@ export * from './listPaymentPlansParams';
 export * from './listPaymentsParams';
 export * from './listPurchaseOrders200';
 export * from './listPurchaseOrders200Totals';
+export * from './listPurchaseOrdersBillingState';
 export * from './listPurchaseOrdersOutcome';
 export * from './listPurchaseOrdersParams';
 export * from './listPurchaseOrdersStatus';

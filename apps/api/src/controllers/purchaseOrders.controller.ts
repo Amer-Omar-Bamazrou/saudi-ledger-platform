@@ -1,26 +1,39 @@
 import type { Request, Response } from "express";
 import { purchaseOrdersService } from "../services/purchaseOrders.service";
 import { purchaseOrderConversionService } from "../services/purchaseOrderConversion.service";
+import { ListPurchaseOrdersQueryParams } from "@workspace/api-zod";
 import { can } from "../lib/rbac";
-import { BadRequestError } from "../lib/errors";
+import { parseListQuery } from "../lib/listQuery";
 /** Validated, not merely coerced — see lib/httpParams. */
-import { pageParams, requireIdParam as requireId } from "../lib/httpParams";
+import { requireIdParam as requireId } from "../lib/httpParams";
 
 export const purchaseOrdersController = {
+  /**
+   * 🔴 19C B1: the query is parsed with the GENERATED schema (`parseListQuery`), so every bound the spec declares is
+   * the one enforced — the status and outcome enums, a supplier id of at least 1, the search's length, the billing
+   * state, the date pattern, a page of 1–200 — plus whole numbers, real days, and `expired` read as written. Anything
+   * else is a 400 in both languages, never a silent "no filter" (an unknown `status` used to filter on nothing).
+   */
   async list(req: Request, res: Response) {
-    const { status, vendor_id, outcome } = req.query as Record<string, string>;
-    if (outcome && !["live", "cancelled", "closed"].includes(outcome)) {
-      throw new BadRequestError("outcome must be one of: live, cancelled, closed");
-    }
+    const q = parseListQuery(ListPurchaseOrdersQueryParams, req.query, {
+      list: "purchase-order list", listAr: "قائمة أوامر الشراء",
+      integers: ["vendor_id", "limit", "offset"], dates: ["date_from", "date_to"], booleans: ["expired"],
+    });
     /** `status=converted` is derived from the conversion rows — see the repository. */
-    const converted = status === "converted";
+    const converted = q.status === "converted";
     res.json(
       await purchaseOrdersService.list({
-        status: converted ? undefined : status || undefined,
+        status: converted ? undefined : q.status,
         converted: converted || undefined,
-        vendorId: vendor_id ? Number(vendor_id) : undefined,
-        outcome: (outcome as "live" | "cancelled" | "closed") || undefined,
-        ...pageParams(req.query as Record<string, unknown>),
+        vendorId: q.vendor_id,
+        outcome: q.outcome,
+        search: q.search,
+        dateFrom: q.date_from,
+        dateTo: q.date_to,
+        billingState: q.billing_state,
+        expired: q.expired,
+        limit: q.limit,
+        offset: q.offset,
       }),
     );
   },

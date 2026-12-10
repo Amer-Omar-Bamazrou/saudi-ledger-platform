@@ -1051,6 +1051,9 @@ export const ListQuotationConversionsResponse = zod.array(ListQuotationConversio
 
 
 /**
+ * 19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the
+ * same orders. Every bound below is enforced (400): an unknown value, a supplier id below 1, a date that is not a
+ * real `YYYY-MM-DD` day, a boolean other than `true` or `false`, a repeated parameter, or a page outside 1–200.
  * @summary List purchase orders (M21.3). A PO is an INTENTION TO BUY - it affects no ledger, statement or return at any status.
 
  */
@@ -1061,13 +1064,23 @@ export const listPurchaseOrdersQueryOffsetDefault = 0;
 export const listPurchaseOrdersQueryOffsetMin = 0;
 
 
+export const listPurchaseOrdersQuerySearchMax = 200;
+
+export const listPurchaseOrdersQueryDateFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listPurchaseOrdersQueryDateToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
 
 export const ListPurchaseOrdersQueryParams = zod.object({
   "limit": zod.coerce.number().min(1).max(listPurchaseOrdersQueryLimitMax).default(listPurchaseOrdersQueryLimitDefault),
   "offset": zod.coerce.number().min(listPurchaseOrdersQueryOffsetMin).default(listPurchaseOrdersQueryOffsetDefault),
-  "status": zod.enum(['draft', 'submitted', 'approved']).optional(),
-  "vendor_id": zod.coerce.number().optional(),
-  "outcome": zod.enum(['live', 'cancelled', 'closed']).optional()
+  "status": zod.enum(['draft', 'submitted', 'approved', 'converted']).optional().describe('The approval status, or `converted`: DERIVED, at least one bill has been recorded against the order.\n'),
+  "vendor_id": zod.coerce.number().min(1).optional(),
+  "outcome": zod.enum(['live', 'cancelled', 'closed']).optional(),
+  "search": zod.coerce.string().max(listPurchaseOrdersQuerySearchMax).optional().describe('The one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded), over the order number and the supplier\'s name and Arabic name.'),
+  "date_from": zod.coerce.string().regex(listPurchaseOrdersQueryDateFromRegExp).optional().describe('Inclusive lower bound on the order date, a real day `YYYY-MM-DD`.'),
+  "date_to": zod.coerce.string().regex(listPurchaseOrdersQueryDateToRegExp).optional().describe('Inclusive upper bound on the order date, a real day `YYYY-MM-DD`.'),
+  "billing_state": zod.enum(['open', 'partially_billed', 'fully_billed']).optional().describe('Each row\'s `billingState`, DERIVED from its line quantities.'),
+  "expired": zod.coerce.boolean().optional().describe('Each row\'s `expired`: `true` lists the orders whose valid-until day is before today (the business day); `false` the ones with no valid-until day or one not yet passed.\n')
 })
 
 export const ListPurchaseOrdersResponse = zod.object({
@@ -1085,6 +1098,9 @@ export const ListPurchaseOrdersResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1116,7 +1132,11 @@ export const ListPurchaseOrdersResponse = zod.object({
   "offset": zod.number(),
   "total": zod.number().describe('Rows matching the filter, not rows on this page.')
 }),
-  "totals": zod.record(zod.string(), zod.number()).describe('Empty today; reserved for set-wide figures.')
+  "totals": zod.object({
+  "total": zod.number(),
+  "billedAmount": zod.number(),
+  "leftToBill": zod.number()
+}).describe('Over every order in the filtered set, never the page; each is the sum of the rows\' field of the same name.')
 })
 
 
@@ -1166,6 +1186,9 @@ export const CreatePurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1215,6 +1238,9 @@ export const GetPurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1293,6 +1319,9 @@ export const UpdatePurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1353,6 +1382,9 @@ export const SubmitPurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1403,6 +1435,9 @@ export const ApprovePurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1457,6 +1492,9 @@ export const SendBackPurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1517,6 +1555,9 @@ export const CancelPurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1567,6 +1608,9 @@ export const ClosePurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
@@ -1617,6 +1661,9 @@ export const ReopenPurchaseOrderResponse = zod.object({
   "subtotal": zod.number(),
   "vatAmount": zod.number(),
   "total": zod.number(),
+  "billedAmount": zod.number().describe('What has been billed, at the ORDER\'s prices (19C B1): each line\'s total (VAT included) × its billed quantity ÷ its ordered quantity, over the bills recorded against the order. What the supplier actually charged is on the bills themselves and each line\'s `priceVariances`.\n'),
+  "leftToBill": zod.number().describe('\"Left to bill (incl. VAT)\", the owner\'s definition of 2026-12-07: on an APPROVED, LIVE order, each line\'s total (VAT included, at the order\'s price) × the share of its quantity not yet billed; 0 on any other order. The one definition the supplier\'s `openPoAmount` sums.\n'),
+  "billCount": zod.number().describe('The bills recorded against the order (one per conversion).'),
   "currency": zod.string(),
   "notes": zod.string().nullable(),
   "reviewNote": zod.string().nullable(),
