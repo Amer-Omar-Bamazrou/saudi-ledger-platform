@@ -31,7 +31,7 @@ import { billsRepository } from "../repositories/bills.repository";
 import { invoicesRepository } from "../repositories/invoices.repository";
 import { transactionsRepository } from "../repositories/transactions.repository";
 import type { transactionsTable } from "@workspace/db";
-import { fromHalalas, round2, toHalalas, moneyInput } from "../lib/money";
+import { fromHalalas, round2, toHalalas, moneyInput, money2 } from "../lib/money";
 import { payBill } from "./bills.payment";
 import { baseForCash, decideWithholding } from "./accounting/wht";
 import { paymentsRepository } from "../repositories/payments.repository";
@@ -58,6 +58,46 @@ interface OpenDocument {
 }
 
 const EPS = 0.005;
+
+/** How each source of the reconciliation view answers a line, in both languages (A05-G01's refusal). */
+const ANSWERED_AS: Record<string, { en: string; ar: string }> = {
+  link: { en: "linked to entry", ar: "مربوط بالقيد" },
+  ar_match: { en: "matched to entry", ar: "مطابق للقيد" },
+  ar_settlement: { en: "settled by entry", ar: "مسدَّد بالقيد" },
+  posted: { en: "posted as entry", ar: "مُرحَّل في القيد" },
+};
+
+/**
+ * 🔴 A05-G01 (owner decision 3, 2026-12-10): a statement line the reconciliation view already answers — a link, a
+ * match, a settlement, its own posting — is never settled from Review. The pay path posts the line's FULL amount, so
+ * the part already answered would be in the bank twice (CLAUDE.md §4: a line another record answers is never
+ * accepted). The refusal names what answers the line; the database refuses the same state (migration 0181).
+ */
+/** Where each kind of reconciliation a pending line can carry is undone: a link in the Workbench, a match on Bank Matching. */
+const UNDONE_ON: Record<string, { en: string; ar: string }> = {
+  link: { en: "If that link is wrong, undo it in the Reconciliation Workbench first.", ar: "إن كان ذلك الربط خاطئًا فألغِه أولًا من منضدة التسوية البنكية." },
+  ar_match: { en: "If that match is wrong, undo it on the Bank Matching page first.", ar: "إن كانت تلك المطابقة خاطئة فألغِها أولًا من صفحة مطابقة كشوف البنك." },
+};
+function lineAlreadyReconciled(tx: Tx, rows: Array<{ source: string; amount: string; entry_number: string }>) {
+  // Formatted through the money seam (CLAUDE.md §4); the line's size, without its sign, as the view states amounts.
+  const amount = money2(Math.abs(Number(tx.amount)));
+  const listEn = rows.map((r) => `${money2(Number(r.amount))} ${ANSWERED_AS[r.source]?.en ?? r.source} ${r.entry_number}`).join("; ");
+  const listAr = rows.map((r) => `${money2(Number(r.amount))} ${ANSWERED_AS[r.source]?.ar ?? r.source} ${r.entry_number}`).join("؛ ");
+  const undo = [...new Set(rows.map((r) => r.source))].map((s) => UNDONE_ON[s]).filter((u): u is { en: string; ar: string } => u != null);
+  return new BusinessRuleError(409, {
+    code: "line_reconciled",
+    error:
+      `Statement line ${tx.id} is already reconciled: ${listEn}. Settling it would record its full amount (${amount}) again. ` +
+      undo.map((u) => `${u.en} `).join("") +
+      `To record the rest of the line, record the payment from the invoice or bill, then link it to this line in the Reconciliation Workbench.`,
+    errorAr:
+      `سطر كشف الحساب ${tx.id} مسوّى مسبقًا: ${listAr}. وتسويته من هنا تسجّل مبلغه كاملًا (${amount}) مرة ثانية. ` +
+      undo.map((u) => `${u.ar} `).join("") +
+      `ولتسجيل باقي السطر سجّل الدفعة من الفاتورة أو فاتورة المورد، ثم اربطها بهذا السطر في منضدة التسوية البنكية.`,
+    field: "transactionId",
+    reconciledBy: rows.map((r) => ({ source: r.source, amount: Number(r.amount), entryNumber: r.entry_number })),
+  });
+}
 
 /**
  * Does `documentNumber` appear in the description as a whole token?
@@ -209,6 +249,11 @@ export const reconciliationService = {
     if (tx.reviewStatus !== "pending_review") {
       throw new ConflictError("Only a pending transaction can be settled from review.");
     }
+
+    // 🔴 A05-G01: a pending line can still be partly answered (a link, a partial match). Read under the line lock
+    // above, before anything is posted; refused on both sides (invoice, bill), naming what answers it.
+    const answeredBy = await bankReconciliationRepository.reconciliationOf(tx.id);
+    if (answeredBy.length > 0) throw lineAlreadyReconciled(tx, answeredBy);
 
     const amount = moneyInput(tx.amount);
     // 🔴 D-3: a settlement's bank is the ROW'S bank — the one deterministic

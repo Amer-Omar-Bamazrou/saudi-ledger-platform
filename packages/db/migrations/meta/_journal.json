@@ -1268,6 +1268,13 @@
       "when": 1796741220688,
       "tag": "0180_19c_ar4_note_buyer_from_original",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1796903570210,
+      "tag": "0181_19c_a05_bank_line_answered_within_amount",
+      "breakpoints": true
     }
   ]
 }
