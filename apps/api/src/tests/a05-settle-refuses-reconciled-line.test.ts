@@ -156,11 +156,17 @@ describeMaybe("A05-G01 — a statement line already reconciled cannot be settled
     const gl = await bankGl();
     await inTenant(() => reconciliationService.settle(free.id, { invoiceId: inv7 }, userId));
     expect({ gl: await bankGl(), inv7: await invoiceRow(inv7), answered: await answered(free.id) }).toEqual({ gl: gl + 500, inv7: { paid: "500.00", status: "sent" }, answered: 500 });
-    // …and once settled, the line has left Review: a second settle is refused by the existing review refusal (G64),
-    // unchanged by this fix, and posts nothing.
+    // …and once settled, the line has left Review: a second settle is refused by G64's refusal — which names the
+    // settlement (owner decision 2026-12-10, Part A item 4): the invoice and the receipt's entry — and posts nothing.
     const entriesSettled = await entryCount();
     const again = await refusal(inTenant(() => reconciliationService.settle(free.id, { invoiceId: inv7 }, userId)));
-    expect([again.status, again.error]).toEqual([409, "Only a pending transaction can be settled from review."]);
+    const paid = (await pool.query(
+      `SELECT i.invoice_number AS doc, coalesce(p.reference, 'RCPT-' || p.id) AS ref, e.entry_number AS entry
+         FROM payments p JOIN invoices i ON i.id = $2 JOIN journal_entries e ON e.id = p.journal_entry_id
+        WHERE p.source_transaction_id = $1`, [free.id, inv7])).rows;
+    expect(paid.length, "one receipt settled from the line").toBe(1);
+    expect([again.status, again.error]).toEqual([409,
+      `Statement line ${free.id} is already settled: it paid invoice ${paid[0].doc} (receipt ${paid[0].ref}, entry ${paid[0].entry}). A statement line settles one document, once. Nothing was recorded.`]);
     expect(await entryCount()).toBe(entriesSettled);
   }, 90_000);
 
