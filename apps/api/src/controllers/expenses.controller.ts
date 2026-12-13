@@ -12,7 +12,7 @@ export const expensesController = {
     res.json(
       await expensesService.list({
         status: q.status, q: q.q || undefined, vendorId: q.vendor_id, expenseAccountId: q.expense_account_id,
-        inputVatState: q.input_vat_state, dateFrom: q.date_from, dateTo: q.date_to, limit: q.limit, offset: q.offset,
+        inputVatStateIs: q.input_vat_state, dateFrom: q.date_from, dateTo: q.date_to, limit: q.limit, offset: q.offset,
       }),
     );
   },

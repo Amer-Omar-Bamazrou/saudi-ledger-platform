@@ -13,7 +13,9 @@ export interface ExpenseListConditions {
   q?: string;
   vendorId?: number;
   expenseAccountId?: number;
-  inputVatState?: "claimed" | "awaiting_evidence" | "not_deductible";
+  /** A FILTER on the stored state. Not named `inputVatState`: that key is how a write to the cache column reads (the
+   *  one-writer sweep, `phase13b3-vat-event-writer.test.ts`). */
+  inputVatStateIs?: "claimed" | "awaiting_evidence" | "not_deductible";
   dateFrom?: string;
   dateTo?: string;
 }
@@ -434,7 +436,7 @@ export const billsRepository = {
     if (filter.vendorId != null) conds.push(eq(billsTable.vendorId, filter.vendorId));
     if (filter.expenseAccountId != null) conds.push(eq(billsTable.expenseAccountId, filter.expenseAccountId));
     // each row's `inputVat.state`: a draft has none yet, so it matches no state
-    if (filter.inputVatState) conds.push(eq(billsTable.inputVatState, filter.inputVatState));
+    if (filter.inputVatStateIs) conds.push(eq(billsTable.inputVatState, filter.inputVatStateIs));
     if (filter.dateFrom) conds.push(gte(billsTable.date, filter.dateFrom));
     if (filter.dateTo) conds.push(lte(billsTable.date, filter.dateTo));
     const match = searchMatches(filter.q, billsTable.billNumber, billsTable.vendorReference, vendorsTable.name, vendorsTable.nameAr);
