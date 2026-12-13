@@ -26276,6 +26276,7 @@ export const getListExpensesUrl = (params?: ListExpensesParams,) => {
 
 /**
  * An EXPENSE is a supplier bill recorded as already paid, from a named bank on a stated date (POST /bills with recordedAsExpense). Its approval posts it and pays it through the bill-payment path in one transaction, so no payable is left outstanding. This view READS those bills with their payments and evidence — there is no second source of truth.
+ * 19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the same expenses. Every bound below is enforced (400): an unknown value, an id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated parameter, a search longer than 200 characters, or a page outside 1–200.
  * @summary Purchases paid when they were recorded (Phase 13C)
  */
 export const listExpenses = async (params?: ListExpensesParams, options?: RequestInit): Promise<ExpensesPage> => {

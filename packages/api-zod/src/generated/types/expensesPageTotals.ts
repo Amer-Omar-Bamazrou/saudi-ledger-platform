@@ -11,4 +11,6 @@ export type ExpensesPageTotals = {
   postedVat: number;
   /** A COUNT of expenses not yet posted. */
   unposted: number;
+  /** 19C B1 — the VAT the filtered expenses hold back from Input VAT, by the held-VAT list's own rule: a posted expense's held amount (`inputVat.pending`), and a draft's VAT while its evidence is awaited (or not yet evaluated). */
+  heldVat: number;
 };

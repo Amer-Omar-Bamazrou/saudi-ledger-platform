@@ -6,6 +6,20 @@ import { billIsPayableSql, billOutstandingSql, billOverdueSql } from "./billPosi
 import { capturedDocumentsRepository } from "./capturedDocuments.repository";
 import { searchMatches } from "./search";
 
+/** 19C B1 — the Expenses list's filter (rows, page.total and totals read the same conditions). */
+export interface ExpenseListConditions {
+  /** `unposted` (draft/submitted) · `posted` · undefined = all. */
+  status?: string;
+  q?: string;
+  vendorId?: number;
+  expenseAccountId?: number;
+  /** A FILTER on the stored state. Not named `inputVatState`: that key is how a write to the cache column reads (the
+   *  one-writer sweep, `phase13b3-vat-event-writer.test.ts`). */
+  inputVatStateIs?: "claimed" | "awaiting_evidence" | "not_deductible";
+  dateFrom?: string;
+  dateTo?: string;
+}
+
 /**
  * 🔴 PHASE 11 PART 2 — what a bill still owes comes from `billPosition`, the
  * one definition: a credit note owes nothing, and money applied through the AP
@@ -337,6 +351,18 @@ export const billsRepository = {
               OR (${c("vat_evidence_status")} = 'not_evaluated' AND ${c("vat_amount")} > 0)))))`;
   },
 
+  /**
+   * 🔴 19C B1 — ONE definition of the VAT a bill holds back from Input VAT: a posted bill's held amount
+   * (`input_vat_pending`), a draft's VAT while its evidence is awaited or not yet evaluated (`heldSql`); 0 otherwise.
+   * Summed by the held-VAT list's totals and by the Expenses list's `heldVat`.
+   */
+  heldVatAmountSql(alias: string) {
+    const c = (col: string) => sql.raw(`${alias}.${col}`);
+    return sql`(CASE WHEN ${this.heldSql(alias)}
+      THEN (CASE WHEN ${c("status")} NOT IN ('draft','submitted') THEN ${c("input_vat_pending")} ELSE ${c("vat_amount")} END)
+      ELSE 0 END)`;
+  },
+
   heldConditions(filter: { reason?: string; q?: string }) {
     const conds = [this.heldSql('"bills"')];
     if (filter.reason) {
@@ -371,7 +397,7 @@ export const billsRepository = {
     const [row] = await db
       .select({
         total: sql<number>`count(*)::int`,
-        heldVat: sql<number>`coalesce(sum(CASE WHEN ${posted} THEN ${billsTable.inputVatPending} ELSE ${billsTable.vatAmount} END), 0)::float8`,
+        heldVat: sql<number>`coalesce(sum(${this.heldVatAmountSql('"bills"')}), 0)::float8`,
         postedHeld: sql<number>`count(*) FILTER (WHERE ${posted})::int`,
         awaiting: sql<number>`count(*) FILTER (WHERE NOT (${posted}) AND ${billsTable.vatEvidenceStatus} = 'awaiting_evidence')::int`,
         notEvaluated: sql<number>`count(*) FILTER (WHERE NOT (${posted}) AND ${billsTable.vatEvidenceStatus} = 'not_evaluated')::int`,
@@ -399,19 +425,26 @@ export const billsRepository = {
    * second table and no second source of truth: this reads the bills, what
    * they still owe (`billPosition`), and their payments.
    */
-  expenseConditions(filter: { status?: string; q?: string }) {
+  /** 19C B1: every filter is a condition of the ONE set the rows, `page.total` and the totals read. */
+  expenseConditions(filter: ExpenseListConditions) {
     const conds = [
       sql`${billsTable.companyId}::text = current_setting('app.current_company_id', true)`,
       eq(billsTable.recordedAsExpense, true),
     ];
     if (filter.status === "unposted") conds.push(sql`${billsTable.status} IN ('draft','submitted')`);
     else if (filter.status === "posted") conds.push(sql`${billsTable.status} NOT IN ('draft','submitted')`);
+    if (filter.vendorId != null) conds.push(eq(billsTable.vendorId, filter.vendorId));
+    if (filter.expenseAccountId != null) conds.push(eq(billsTable.expenseAccountId, filter.expenseAccountId));
+    // each row's `inputVat.state`: a draft has none yet, so it matches no state
+    if (filter.inputVatStateIs) conds.push(eq(billsTable.inputVatState, filter.inputVatStateIs));
+    if (filter.dateFrom) conds.push(gte(billsTable.date, filter.dateFrom));
+    if (filter.dateTo) conds.push(lte(billsTable.date, filter.dateTo));
     const match = searchMatches(filter.q, billsTable.billNumber, billsTable.vendorReference, vendorsTable.name, vendorsTable.nameAr);
     if (match) conds.push(match);
     return and(...conds);
   },
 
-  expenses(filter: { status?: string; q?: string; limit: number; offset: number }) {
+  expenses(filter: ExpenseListConditions & { limit: number; offset: number }) {
     return db
       .select({
         bill: billsTable, vendor: vendorsTable, outstanding: sql<string>`${OUTSTANDING}`,
@@ -427,13 +460,15 @@ export const billsRepository = {
       .offset(filter.offset);
   },
 
-  async expensesMeta(filter: { status?: string; q?: string }) {
+  async expensesMeta(filter: ExpenseListConditions) {
     const [row] = await db
       .select({
         total: sql<number>`count(*)::int`,
         amount: sql<number>`coalesce(sum(${billsTable.total}) FILTER (WHERE ${billsTable.status} NOT IN ('draft','submitted')), 0)::float8`,
         vat: sql<number>`coalesce(sum(${billsTable.vatAmount}) FILTER (WHERE ${billsTable.status} NOT IN ('draft','submitted')), 0)::float8`,
         unposted: sql<number>`count(*) FILTER (WHERE ${billsTable.status} IN ('draft','submitted'))::int`,
+        // 19C B1: the held-VAT list's own definition, over the filtered expenses
+        heldVat: sql<number>`coalesce(sum(${this.heldVatAmountSql('"bills"')}), 0)::float8`,
       })
       .from(billsTable)
       .leftJoin(vendorsTable, eq(billsTable.vendorId, vendorsTable.id))
@@ -443,6 +478,7 @@ export const billsRepository = {
       postedAmount: Math.round(Number(row?.amount ?? 0) * 100) / 100,
       postedVat: Math.round(Number(row?.vat ?? 0) * 100) / 100,
       unposted: Number(row?.unposted ?? 0),
+      heldVat: Math.round(Number(row?.heldVat ?? 0) * 100) / 100,
     };
   },
 
