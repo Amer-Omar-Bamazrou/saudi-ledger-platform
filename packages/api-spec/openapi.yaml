@@ -5647,19 +5647,57 @@ paths:
     get:
       operationId: listPayments
       tags: [payments]
-      summary: "D-4 — customer payments, newest first"
+      summary: "D-4 — customer payments, newest first: ONE PAGE, with totals for the whole filtered set"
+      description: |
+        19C B1: the envelope (corrected from a bare array). Every filter is a condition of the ONE filtered set, so the
+        rows, `page.total` and `totals` describe the same receipts. Every bound below is enforced (400): an unknown value,
+        a customer id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated parameter, or a page outside 1–200.
       parameters:
-        - { in: query, name: customer_id, required: false, schema: { type: integer } }
+        - { in: query, name: customer_id, required: false, schema: { type: integer, minimum: 1 } }
+        - in: query
+          name: date_from
+          description: Inclusive lower bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - in: query
+          name: date_to
+          description: Inclusive upper bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - in: query
+          name: allocation_state
+          description: Each row's `allocationState`.
+          schema: { type: string, enum: [fully_allocated, partly_allocated, on_account, refunded] }
+        - in: query
+          name: classification
+          description: >
+            What the receipt's deposit is, as the row shows it: `migrated` for a migrated opening deposit (its VAT position
+            is the migration's record); otherwise a receipt with a customer whose current classification is `advance`,
+            `erroneous` or `security_deposit`, or `unknown` when nobody has said yet. A receipt with no customer, and
+            one with nothing held on account and no classification recorded (it is not a deposit), match none of them.
+          schema: { type: string, enum: [advance, erroneous, security_deposit, unknown, migrated] }
         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         "200":
-          description: Payments with their allocations and unapplied remainders
+          description: One page of payments with their allocations and unapplied remainders, plus set-wide totals
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/CustomerPayment" }
+                type: object
+                required: [items, page, totals]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CustomerPayment" }
+                  page: { $ref: "#/components/schemas/PageInfo" }
+                  totals:
+                    type: object
+                    description: Over every receipt in the filtered set, never the page; each is the sum of the rows' field of the same name.
+                    required: [amount, allocatedAmount, refundedAmount, unappliedAmount]
+                    properties:
+                      amount: { type: number }
+                      allocatedAmount: { type: number }
+                      refundedAmount: { type: number }
+                      unappliedAmount: { type: number }
     post:
       operationId: receivePayment
       tags: [payments]
@@ -5694,19 +5732,32 @@ paths:
     get:
       operationId: listRefunds
       tags: [payments]
-      summary: "Phase C — customer refunds, newest first"
+      summary: "Phase C — customer refunds, newest first: ONE PAGE, with totals for the whole filtered set"
+      description: |
+        19C B1: the envelope (corrected from a bare array), paged on its own. Every bound below is enforced (400).
       parameters:
-        - { in: query, name: customer_id, required: false, schema: { type: integer } }
+        - { in: query, name: customer_id, required: false, schema: { type: integer, minimum: 1 } }
         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
         - { in: query, name: offset, required: false, schema: { type: integer, minimum: 0, default: 0 } }
       responses:
         "200":
-          description: Refunds
+          description: One page of refunds, plus set-wide totals
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/CustomerRefund" }
+                type: object
+                required: [items, page, totals]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CustomerRefund" }
+                  page: { $ref: "#/components/schemas/PageInfo" }
+                  totals:
+                    type: object
+                    description: Over every refund in the filtered set, never the page.
+                    required: [amount]
+                    properties:
+                      amount: { type: number }
     post:
       operationId: refundCustomer
       tags: [payments]
@@ -15761,9 +15812,16 @@ components:
 
     CustomerPayment:
       type: object
-      required: [id, direction, customerId, bankAccountId, amount, paidAt, method, reference, source, idempotencyKey, journalEntryId, sourceTransactionId, allocatedAmount, refundedAmount, unappliedAmount, allocations, classification, liabilityAccountCode, advanceInvoicedAmount, advanceAdjustedAmount, advanceOpenAmount, uninvoicedAmount, advanceInvoices, createdAt]
+      required: [id, direction, customerId, bankAccountId, amount, paidAt, method, reference, source, idempotencyKey, journalEntryId, sourceTransactionId, allocatedAmount, refundedAmount, unappliedAmount, allocationState, allocations, classification, liabilityAccountCode, advanceInvoicedAmount, advanceAdjustedAmount, advanceOpenAmount, uninvoicedAmount, advanceInvoices, createdAt]
       properties:
         id: { type: integer }
+        allocationState:
+          type: string
+          enum: [fully_allocated, partly_allocated, on_account, refunded]
+          description: >
+            19C B1 — where the receipt's money is, from the one definition the list's `allocation_state` filter reads:
+            `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded`
+            (nothing held or allocated, some refunded), `fully_allocated` (nothing held).
         liabilityAccountCode:
           type: ["string", "null"]
           enum: [CUSTOMER_DEPOSITS, SECURITY_DEPOSITS_HELD, UNIDENTIFIED_RECEIPTS, null]

@@ -26,10 +26,25 @@ import { PaymentDetail } from "@/components/payments/PaymentDetail";
 import { ReceiveDialog } from "@/components/payments/ReceiveDialog";
 import { BankName, ClassificationBadge, PaymentStateBadge, PermissionHint, receiptNumber, refundNumber, useCanPostPayments } from "@/components/payments/shared";
 
-import type { Customer, CustomerPayment, CustomerRefund, ListInvoices200 } from "@workspace/api-client-react";
+import type { Customer, CustomerPayment, ListInvoices200, ListPayments200, ListRefunds200 } from "@workspace/api-client-react";
 import { FailedReadSlot } from "@/components/FailedReadSlot";
 
 const PAGE = 50;
+
+/** One list's pager: shown once the set is longer than a page; the set's size is the server's `page.total`. */
+function Pager({ page, total, setPage }: { page: number; total: number; setPage: (f: (p: number) => number) => void }) {
+  const { t } = useLanguage();
+  if (total <= PAGE && page === 0) return null;
+  return (
+    <div className="flex items-center justify-between mt-4 text-xs text-muted-foreground">
+      <span>{t(`Page ${page + 1} · ${PAGE} per page`, `صفحة ${page + 1} · ${PAGE} في الصفحة`)}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>{t("Previous", "السابق")}</Button>
+        <Button variant="outline" size="sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage((p) => p + 1)}>{t("Next", "التالي")}</Button>
+      </div>
+    </div>
+  );
+}
 
 /** The detail dialog resolves the customer's invoice numbers for its allocation rows. */
 function PaymentDialog({ payment, customerName, onClose }: { payment: CustomerPayment; customerName: string; onClose: () => void }) {
@@ -55,6 +70,8 @@ export default function Payments() {
   const canPost = useCanPostPayments();
   const [customerId, setCustomerId] = useState<string>("all");
   const [page, setPage] = useState(0);
+  // 19C B1: the refunds page on their own (they used to follow the Receipts tab's page number).
+  const [refundPage, setRefundPage] = useState(0);
   const [selected, setSelected] = useState<CustomerPayment | null>(null);
   const [receiving, setReceiving] = useState(false);
 
@@ -66,14 +83,16 @@ export default function Payments() {
   };
 
   const filter = customerId !== "all" ? `customer_id=${customerId}&` : "";
-  const { data: payments = [], isLoading, error } = useQuery<CustomerPayment[]>({
+  const { data: paymentData, isLoading, error } = useQuery<ListPayments200>({
     queryKey: ["payments", "list", customerId, page],
     queryFn: () => apiFetch(`/payments?${filter}limit=${PAGE}&offset=${page * PAGE}`),
   });
-  const { data: refunds = [] } = useQuery<CustomerRefund[]>({
-    queryKey: ["refunds", "list", customerId, page],
-    queryFn: () => apiFetch(`/payments/refunds?${filter}limit=${PAGE}&offset=${page * PAGE}`),
+  const { data: refundData } = useQuery<ListRefunds200>({
+    queryKey: ["refunds", "list", customerId, refundPage],
+    queryFn: () => apiFetch(`/payments/refunds?${filter}limit=${PAGE}&offset=${refundPage * PAGE}`),
   });
+  const payments = paymentData?.items ?? [];
+  const refunds = refundData?.items ?? [];
 
   // Keep the dialog on the fresh row after a write (the list is refetched).
   const current = selected ? payments.find((p) => p.id === selected.id) ?? selected : null;
@@ -93,7 +112,7 @@ export default function Payments() {
 
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-sm text-muted-foreground">{t("Customer", "العميل")}</span>
-        <Select value={customerId} onValueChange={(v) => { setCustomerId(v); setPage(0); }}>
+        <Select value={customerId} onValueChange={(v) => { setCustomerId(v); setPage(0); setRefundPage(0); }}>
           <SelectTrigger className="h-9 w-64 text-sm" data-testid="payments-customer-filter"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("All customers", "كل العملاء")}</SelectItem>
@@ -104,8 +123,8 @@ export default function Payments() {
 
       <Tabs defaultValue="receipts">
         <TabsList>
-          <TabsTrigger value="receipts" data-testid="tab-receipts"><Banknote className="w-4 h-4 me-1" />{t("Receipts", "الإيصالات")} ({payments.length})</TabsTrigger>
-          <TabsTrigger value="refunds" data-testid="tab-refunds"><Undo2 className="w-4 h-4 me-1" />{t("Refunds", "المبالغ المردودة")} ({refunds.length})</TabsTrigger>
+          <TabsTrigger value="receipts" data-testid="tab-receipts"><Banknote className="w-4 h-4 me-1" />{t("Receipts", "الإيصالات")} ({paymentData?.page.total ?? 0})</TabsTrigger>
+          <TabsTrigger value="refunds" data-testid="tab-refunds"><Undo2 className="w-4 h-4 me-1" />{t("Refunds", "المبالغ المردودة")} ({refundData?.page.total ?? 0})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="receipts">
@@ -158,15 +177,7 @@ export default function Payments() {
                   </table>
                 </div>
               )}
-              {(page > 0 || payments.length === PAGE) && (
-                <div className="flex items-center justify-between mt-4 text-xs text-muted-foreground">
-                  <span>{t(`Page ${page + 1} · ${PAGE} per page`, `صفحة ${page + 1} · ${PAGE} في الصفحة`)}</span>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>{t("Previous", "السابق")}</Button>
-                    <Button variant="outline" size="sm" disabled={payments.length < PAGE} onClick={() => setPage((p) => p + 1)}>{t("Next", "التالي")}</Button>
-                  </div>
-                </div>
-              )}
+              <Pager page={page} total={paymentData?.page.total ?? 0} setPage={setPage} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -211,6 +222,7 @@ export default function Payments() {
                   </table>
                 </div>
               )}
+              <Pager page={refundPage} total={refundData?.page.total ?? 0} setPage={setRefundPage} />
             </CardContent>
           </Card>
         </TabsContent>

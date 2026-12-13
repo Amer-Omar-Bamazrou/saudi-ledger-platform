@@ -265,6 +265,7 @@ import type {
   ListJournalEntriesParams,
   ListOrgSecurityEventsParams,
   ListPaymentPlansParams,
+  ListPayments200,
   ListPaymentsParams,
   ListPurchaseOrders200,
   ListPurchaseOrdersParams,
@@ -274,6 +275,7 @@ import type {
   ListRecognitionSchedulesParams,
   ListReconciliationLines200,
   ListReconciliationLinesParams,
+  ListRefunds200,
   ListRefundsParams,
   ListSupplierCreditNotes200,
   ListSupplierCreditNotesParams,
@@ -19934,11 +19936,14 @@ export const getListPaymentsUrl = (params?: ListPaymentsParams,) => {
 }
 
 /**
- * @summary D-4 — customer payments, newest first
+ * 19C B1: the envelope (corrected from a bare array). Every filter is a condition of the ONE filtered set, so the
+ * rows, `page.total` and `totals` describe the same receipts. Every bound below is enforced (400): an unknown value,
+ * a customer id below 1, a date that is not a real `YYYY-MM-DD` day, a repeated parameter, or a page outside 1–200.
+ * @summary D-4 — customer payments, newest first: ONE PAGE, with totals for the whole filtered set
  */
-export const listPayments = async (params?: ListPaymentsParams, options?: RequestInit): Promise<CustomerPayment[]> => {
+export const listPayments = async (params?: ListPaymentsParams, options?: RequestInit): Promise<ListPayments200> => {
 
-  return customFetch<CustomerPayment[]>(getListPaymentsUrl(params),
+  return customFetch<ListPayments200>(getListPaymentsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -19981,7 +19986,7 @@ export type ListPaymentsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary D-4 — customer payments, newest first
+ * @summary D-4 — customer payments, newest first: ONE PAGE, with totals for the whole filtered set
  */
 
 export function useListPayments<TData = Awaited<ReturnType<typeof listPayments>>, TError = ErrorType<unknown>>(
@@ -20090,11 +20095,12 @@ export const getListRefundsUrl = (params?: ListRefundsParams,) => {
 }
 
 /**
- * @summary Phase C — customer refunds, newest first
+ * 19C B1: the envelope (corrected from a bare array), paged on its own. Every bound below is enforced (400).
+ * @summary Phase C — customer refunds, newest first: ONE PAGE, with totals for the whole filtered set
  */
-export const listRefunds = async (params?: ListRefundsParams, options?: RequestInit): Promise<CustomerRefund[]> => {
+export const listRefunds = async (params?: ListRefundsParams, options?: RequestInit): Promise<ListRefunds200> => {
 
-  return customFetch<CustomerRefund[]>(getListRefundsUrl(params),
+  return customFetch<ListRefunds200>(getListRefundsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -20137,7 +20143,7 @@ export type ListRefundsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Phase C — customer refunds, newest first
+ * @summary Phase C — customer refunds, newest first: ONE PAGE, with totals for the whole filtered set
  */
 
 export function useListRefunds<TData = Awaited<ReturnType<typeof listRefunds>>, TError = ErrorType<unknown>>(

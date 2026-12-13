@@ -7717,6 +7717,19 @@ export interface CustomerRefund {
 }
 
 /**
+ * 19C B1 — where the receipt's money is, from the one definition the list's `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held).
+ */
+export type CustomerPaymentAllocationState = typeof CustomerPaymentAllocationState[keyof typeof CustomerPaymentAllocationState];
+
+
+export const CustomerPaymentAllocationState = {
+  fully_allocated: 'fully_allocated',
+  partly_allocated: 'partly_allocated',
+  on_account: 'on_account',
+  refunded: 'refunded',
+} as const;
+
+/**
  * 2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.
  * @nullable
  */
@@ -7793,6 +7806,8 @@ export interface PaymentClassification {
 
 export interface CustomerPayment {
   id: number;
+  /** 19C B1 — where the receipt's money is, from the one definition the list's `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held). */
+  allocationState: CustomerPaymentAllocationState;
   /**
      * 2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.
      * @nullable
@@ -16207,6 +16222,81 @@ export type ListInvoices200 = {
 };
 
 export type ListPaymentsParams = {
+/**
+ * @minimum 1
+ */
+customer_id?: number;
+/**
+ * Inclusive lower bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
+/**
+ * Each row's `allocationState`.
+ */
+allocation_state?: ListPaymentsAllocationState;
+/**
+ * What the receipt's deposit is, as the row shows it: `migrated` for a migrated opening deposit (its VAT position is the migration's record); otherwise a receipt with a customer whose current classification is `advance`, `erroneous` or `security_deposit`, or `unknown` when nobody has said yet. A receipt with no customer, and one with nothing held on account and no classification recorded (it is not a deposit), match none of them.
+ */
+classification?: ListPaymentsClassification;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListPaymentsAllocationState = typeof ListPaymentsAllocationState[keyof typeof ListPaymentsAllocationState];
+
+
+export const ListPaymentsAllocationState = {
+  fully_allocated: 'fully_allocated',
+  partly_allocated: 'partly_allocated',
+  on_account: 'on_account',
+  refunded: 'refunded',
+} as const;
+
+export type ListPaymentsClassification = typeof ListPaymentsClassification[keyof typeof ListPaymentsClassification];
+
+
+export const ListPaymentsClassification = {
+  advance: 'advance',
+  erroneous: 'erroneous',
+  security_deposit: 'security_deposit',
+  unknown: 'unknown',
+  migrated: 'migrated',
+} as const;
+
+/**
+ * Over every receipt in the filtered set, never the page; each is the sum of the rows' field of the same name.
+ */
+export type ListPayments200Totals = {
+  amount: number;
+  allocatedAmount: number;
+  refundedAmount: number;
+  unappliedAmount: number;
+};
+
+export type ListPayments200 = {
+  items: CustomerPayment[];
+  page: PageInfo;
+  /** Over every receipt in the filtered set, never the page; each is the sum of the rows' field of the same name. */
+  totals: ListPayments200Totals;
+};
+
+export type ListRefundsParams = {
+/**
+ * @minimum 1
+ */
 customer_id?: number;
 /**
  * @minimum 1
@@ -16219,17 +16309,18 @@ limit?: number;
 offset?: number;
 };
 
-export type ListRefundsParams = {
-customer_id?: number;
 /**
- * @minimum 1
- * @maximum 200
+ * Over every refund in the filtered set, never the page.
  */
-limit?: number;
-/**
- * @minimum 0
- */
-offset?: number;
+export type ListRefunds200Totals = {
+  amount: number;
+};
+
+export type ListRefunds200 = {
+  items: CustomerRefund[];
+  page: PageInfo;
+  /** Over every refund in the filtered set, never the page. */
+  totals: ListRefunds200Totals;
 };
 
 export type ClassifyStatementRowsParams = {

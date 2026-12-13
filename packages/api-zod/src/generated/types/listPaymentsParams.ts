@@ -5,9 +5,32 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListPaymentsAllocationState } from './listPaymentsAllocationState';
+import type { ListPaymentsClassification } from './listPaymentsClassification';
 
 export type ListPaymentsParams = {
+/**
+ * @minimum 1
+ */
 customer_id?: number;
+/**
+ * Inclusive lower bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the receipt date (`paidAt`), a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
+/**
+ * Each row's `allocationState`.
+ */
+allocation_state?: ListPaymentsAllocationState;
+/**
+ * What the receipt's deposit is, as the row shows it: `migrated` for a migrated opening deposit (its VAT position is the migration's record); otherwise a receipt with a customer whose current classification is `advance`, `erroneous` or `security_deposit`, or `unknown` when nobody has said yet. A receipt with no customer, and one with nothing held on account and no classification recorded (it is not a deposit), match none of them.
+ */
+classification?: ListPaymentsClassification;
 /**
  * @minimum 1
  * @maximum 200

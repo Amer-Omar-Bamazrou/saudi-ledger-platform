@@ -74,7 +74,7 @@ async function recordReceipt(page: Page, amount: number, lang: "en" | "ar", clas
   await dialog.getByTestId("receive-submit").click();
   await expect(toast(page, lang === "ar" ? "تم تسجيل الإيصال" : "Receipt recorded")).toBeVisible();
   await expect(dialog).toBeHidden();
-  const list: Array<{ id: number; reference: string | null }> = await (await api.get(`/api/payments?customer_id=${ids.customerId}&limit=200`)).json();
+  const list: Array<{ id: number; reference: string | null }> = (await (await api.get(`/api/payments?customer_id=${ids.customerId}&limit=200`)).json()).items;
   const p = list.find((x) => x.reference === reference);
   if (!p) throw new Error("e2e: the recorded receipt was not listed");
   return p.id;

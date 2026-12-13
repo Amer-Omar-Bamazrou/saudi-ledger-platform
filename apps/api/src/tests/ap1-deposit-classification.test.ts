@@ -167,7 +167,7 @@ describeMaybe("AP-1 — deposit classification and the VAT-review list (real row
       seen.push(classification);
       // read back through get and list — one definition
       expect((await inTenant(() => paymentsService.get(p.id))).classification?.classification).toBe(classification);
-      expect((await inTenant(() => paymentsService.list({ customerId: custA }))).find((x) => x.id === p.id)?.classification?.classification).toBe(classification);
+      expect((await inTenant(() => paymentsService.list({ customerId: custA }))).items.find((x) => x.id === p.id)?.classification?.classification).toBe(classification);
     }
     const rows = await classRows(p.id);
     expect(rows.map((r) => r.classification)).toEqual(seen);

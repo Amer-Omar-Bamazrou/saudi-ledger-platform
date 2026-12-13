@@ -12,9 +12,49 @@
  * `backfilled = false`.
  */
 import { db, invoicePaymentsTable, billPaymentsTable, paymentsTable, paymentAllocationsTable, paymentAllocationReversalsTable, customerRefundsTable, invoicesTable, migrationDepositReversalsTable, paymentClassificationsTable } from "@workspace/db";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { paymentNotReversed, paymentNotReversedSql } from "./openingReversal";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { paymentNotReversedSql } from "./openingReversal";
 import { companyScoped } from "./companyScope";
+import { paymentPositionsSql, toPaymentPosition, type AllocationState, type ClassificationState, type PaymentPosition } from "./paymentPosition";
+
+/** 19C B1 — the payment list's filter: every field is a condition of the ONE set the rows, page.total and totals read. */
+export interface PaymentListFilter {
+  customerId?: number;
+  /** inclusive bounds on the receipt date */
+  dateFrom?: string;
+  dateTo?: string;
+  /** each row's `allocationState` — `paymentPositionsSql()`, the expression the row reads */
+  allocationState?: AllocationState;
+  /** what the deposit is, as the row shows it — `paymentPositionsSql()`'s `classification_state` */
+  classification?: ClassificationState;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * The conditions on the receipt's own columns. (Policy C — a reversed opening deposit is never a row nor a number — is
+ * part of `paymentPositionsSql()` itself, which every read of the list goes through.)
+ */
+function paymentListConditions(filter: Pick<PaymentListFilter, "customerId" | "dateFrom" | "dateTo">): SQL {
+  const conditions: SQL[] = [sql`true`];
+  if (filter.customerId != null) conditions.push(eq(paymentsTable.customerId, filter.customerId));
+  if (filter.dateFrom) conditions.push(gte(paymentsTable.paidAt, filter.dateFrom));
+  if (filter.dateTo) conditions.push(lte(paymentsTable.paidAt, filter.dateTo));
+  return and(...conditions)!;
+}
+
+/** The conditions on the receipt's position (the derived columns of `paymentPositionsSql()`, aliased `p`). */
+function paymentPositionConditions(filter: Pick<PaymentListFilter, "allocationState" | "classification">): SQL {
+  const conditions: SQL[] = [sql`true`];
+  if (filter.allocationState) conditions.push(sql`p.allocation_state = ${filter.allocationState}`);
+  if (filter.classification) conditions.push(sql`p.classification_state = ${filter.classification}`);
+  return sql.join(conditions, sql` AND `);
+}
+
+/** 19C B1 — the refund list's filter (one predicate for its rows, page.total and totals). */
+function refundListConditions(filter: { customerId?: number }): SQL | undefined {
+  return filter.customerId != null ? eq(customerRefundsTable.customerId, filter.customerId) : undefined;
+}
 
 export const paymentsRepository = {
   // N3: both return the inserted row — its id is what suffixes the payment's
@@ -143,15 +183,36 @@ export const paymentsRepository = {
     return db.select().from(migrationDepositReversalsTable).where(eq(migrationDepositReversalsTable.paymentId, paymentId)).limit(1);
   },
 
-  listPayments(filter: { customerId?: number; limit: number; offset: number }) {
-    return db
-      .select()
-      .from(paymentsTable)
-      // Policy C: a reversed opening deposit is history, readable by id, never a row in the live list (openingReversal.ts).
-      .where(and(paymentNotReversed(), filter.customerId != null ? eq(paymentsTable.customerId, filter.customerId) : undefined))
-      .orderBy(desc(paymentsTable.paidAt), desc(paymentsTable.id))
-      .limit(filter.limit)
-      .offset(filter.offset);
+  /**
+   * 🔴 19C B1 — ONE PAGE of receipts, newest first, each with its position: the set is `paymentPositionsSql()` over the
+   * list's conditions, narrowed by the derived filters, sorted in SQL before the page is cut.
+   */
+  async listPaymentPage(filter: PaymentListFilter): Promise<{ payment: typeof paymentsTable.$inferSelect; position: PaymentPosition }[]> {
+    const { rows } = await db.execute<Record<string, unknown>>(sql`
+      SELECT p.* FROM (${paymentPositionsSql(paymentListConditions(filter))}) p
+       WHERE ${paymentPositionConditions(filter)}
+       ORDER BY p.paid_at DESC, p.payment_id DESC
+       LIMIT ${filter.limit} OFFSET ${filter.offset}`);
+    const positions = rows.map(toPaymentPosition);
+    if (positions.length === 0) return [];
+    const found = await db.select().from(paymentsTable).where(inArray(paymentsTable.id, positions.map((p) => p.paymentId)));
+    const byId = new Map(found.map((p) => [p.id, p]));
+    return positions.flatMap((position) => (byId.has(position.paymentId) ? [{ payment: byId.get(position.paymentId)!, position }] : []));
+  },
+
+  /** 19C B1 — the filtered set's count and totals (never the page's): the same SQL and conditions as the page. */
+  async paymentListSummary(filter: Omit<PaymentListFilter, "limit" | "offset">) {
+    const { rows } = await db.execute<Record<string, string>>(sql`
+      SELECT COUNT(*)::int AS total,
+             COALESCE(SUM(p.amount), 0) AS amount, COALESCE(SUM(p.allocated), 0) AS allocated,
+             COALESCE(SUM(p.refunded), 0) AS refunded, COALESCE(SUM(p.unapplied), 0) AS unapplied
+        FROM (${paymentPositionsSql(paymentListConditions(filter))}) p
+       WHERE ${paymentPositionConditions(filter)}`);
+    const r = rows[0]!;
+    return {
+      total: Number(r.total),
+      totals: { amount: Number(r.amount), allocatedAmount: Number(r.allocated), refundedAmount: Number(r.refunded), unappliedAmount: Number(r.unapplied) },
+    };
   },
 
   // Phase A: an allocation is ACTIVE until a reversal row names it. Readers
@@ -267,10 +328,19 @@ export const paymentsRepository = {
     return db
       .select()
       .from(customerRefundsTable)
-      .where(filter.customerId != null ? eq(customerRefundsTable.customerId, filter.customerId) : undefined)
+      .where(refundListConditions(filter))
       .orderBy(desc(customerRefundsTable.refundedAt), desc(customerRefundsTable.id))
       .limit(filter.limit)
       .offset(filter.offset);
+  },
+
+  /** 19C B1 — the refunds' count and total over the filtered set (the rows' own predicate). */
+  async refundListSummary(filter: { customerId?: number }) {
+    const [row] = await db
+      .select({ total: sql<number>`count(*)::int`, amount: sql<string>`coalesce(sum(${customerRefundsTable.amount}), 0)` })
+      .from(customerRefundsTable)
+      .where(refundListConditions(filter));
+    return { total: Number(row?.total ?? 0), totals: { amount: Number(row?.amount ?? 0) } };
   },
 
   /** Σ refunded out of one receipt's deposit, or out of one credit note's balance. */

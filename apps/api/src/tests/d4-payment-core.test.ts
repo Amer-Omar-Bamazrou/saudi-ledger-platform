@@ -435,8 +435,8 @@ describeMaybe("D-4 — customer payments, allocations, deposits, credit applicat
     await expect(inTenant(() => paymentsService.receive({ customerId: custA, amount: 1, paidAt: DATE, bankAccountId: bankOther }, userId))).rejects.toMatchObject({ statusCode: 422, payload: { code: "reference_not_found" } });
     await expect(inTenant(() => paymentsService.receive({ customerId: custOther, amount: 1, paidAt: DATE, bankAccountId: bank }, userId))).rejects.toMatchObject({ statusCode: 422, payload: { code: "reference_not_found" } });
     // presence + movement: each side shows its own figure
-    expect((await inTenant(() => paymentsService.list({}))).some((x) => x.id === p.id)).toBe(true);
-    expect((await inOther(() => paymentsService.list({}))).map((x) => x.id)).toEqual([other.id]);
+    expect((await inTenant(() => paymentsService.list({}))).items.some((x) => x.id === p.id)).toBe(true);
+    expect((await inOther(() => paymentsService.list({}))).items.map((x) => x.id)).toEqual([other.id]);
     expect(await gl("CUSTOMER_DEPOSITS", custOther, otherOrgId)).toBe(-500);
     // company arm: company 2 of the SAME org sees neither the payment nor the invoice
     await expect(inCompany2(() => paymentsService.get(p.id))).rejects.toMatchObject({ statusCode: 404 });

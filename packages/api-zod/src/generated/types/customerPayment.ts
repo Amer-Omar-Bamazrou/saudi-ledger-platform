@@ -5,6 +5,7 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerPaymentAllocationState } from './customerPaymentAllocationState';
 import type { CustomerPaymentDirection } from './customerPaymentDirection';
 import type { CustomerPaymentLiabilityAccountCode } from './customerPaymentLiabilityAccountCode';
 import type { CustomerPaymentSource } from './customerPaymentSource';
@@ -14,6 +15,8 @@ import type { ReceiptAdvanceInvoice } from './receiptAdvanceInvoice';
 
 export interface CustomerPayment {
   id: number;
+  /** 19C B1 — where the receipt's money is, from the one definition the list's `allocation_state` filter reads: `partly_allocated` (some allocated, some still held), `on_account` (none allocated, some held), `refunded` (nothing held or allocated, some refunded), `fully_allocated` (nothing held). */
+  allocationState: CustomerPaymentAllocationState;
   /**
      * 2026-09-22: the liability the on-account balance sits on, by the current classification (customerCreditPolicy.ts); null once nothing is on account.
      * @nullable

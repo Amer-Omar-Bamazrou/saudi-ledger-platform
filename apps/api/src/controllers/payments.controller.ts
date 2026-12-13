@@ -1,11 +1,12 @@
 import type { Request, Response } from "express";
 import { isCalendarDate } from "@workspace/shared";
-import { ReceivePaymentBody, AllocatePaymentBody, ApplyCreditNoteBody, UnallocateBody, RefundCustomerBody, ClassifyPaymentBody, CreateAdvanceInvoiceBody } from "@workspace/api-zod";
+import { ReceivePaymentBody, AllocatePaymentBody, ApplyCreditNoteBody, UnallocateBody, RefundCustomerBody, ClassifyPaymentBody, CreateAdvanceInvoiceBody, ListPaymentsQueryParams, ListRefundsQueryParams } from "@workspace/api-zod";
 import { paymentsService } from "../services/payments.service";
 import { advanceInvoicesService } from "../services/advanceInvoices.service";
 import { depositReviewService, endOfMonth } from "../services/depositReview.service";
 import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
+import { parseListQuery } from "../lib/listQuery";
 
 /** Bodies are validated against the GENERATED schemas — the spec's constraint is the server's. */
 function parseOr400<T>(result: { success: true; data: T } | { success: false; error: { issues: { path: (string | number)[]; message: string }[] } }): T {
@@ -13,18 +14,18 @@ function parseOr400<T>(result: { success: true; data: T } | { success: false; er
   throw new BadRequestError(result.error.issues.map((i) => `${i.path.join(".") || "body"}: ${i.message}`).join("; "));
 }
 
-function clamp(raw: string | undefined, dflt: number, max: number): number {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return dflt;
-  return Math.min(max, Math.floor(n));
-}
-
 export const paymentsController = {
+  /** 19C B1: the query is parsed with the GENERATED schema — every bound the spec states is enforced (400). */
   async list(req: Request, res: Response) {
-    const { customer_id, limit, offset } = req.query as Record<string, string>;
-    const customerId = customer_id ? Number(customer_id) : undefined;
-    if (customer_id && (!Number.isInteger(customerId) || customerId! <= 0)) throw new BadRequestError("customer_id must be a positive integer");
-    res.json(await paymentsService.list({ customerId, limit: clamp(limit, 50, 200), offset: offset ? clamp(offset, 0, 1_000_000) : 0 }));
+    const q = parseListQuery(ListPaymentsQueryParams, req.query, {
+      list: "payment list", listAr: "قائمة المقبوضات", integers: ["customer_id", "limit", "offset"], dates: ["date_from", "date_to"],
+    });
+    res.json(
+      await paymentsService.list({
+        customerId: q.customer_id, dateFrom: q.date_from, dateTo: q.date_to,
+        allocationState: q.allocation_state, classification: q.classification, limit: q.limit, offset: q.offset,
+      }),
+    );
   },
 
   async get(req: Request, res: Response) {
@@ -100,9 +101,7 @@ export const paymentsController = {
   },
 
   async listRefunds(req: Request, res: Response) {
-    const { customer_id, limit, offset } = req.query as Record<string, string>;
-    const customerId = customer_id ? Number(customer_id) : undefined;
-    if (customer_id && (!Number.isInteger(customerId) || customerId! <= 0)) throw new BadRequestError("customer_id must be a positive integer");
-    res.json(await paymentsService.listRefunds({ customerId, limit: clamp(limit, 50, 200), offset: offset ? clamp(offset, 0, 1_000_000) : 0 }));
+    const q = parseListQuery(ListRefundsQueryParams, req.query, { list: "refund list", listAr: "قائمة المبالغ المردودة", integers: ["customer_id", "limit", "offset"] });
+    res.json(await paymentsService.listRefunds({ customerId: q.customer_id, limit: q.limit, offset: q.offset }));
   },
 };
