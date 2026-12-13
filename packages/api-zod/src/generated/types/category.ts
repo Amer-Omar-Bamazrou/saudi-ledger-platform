@@ -27,7 +27,7 @@ export interface Category {
      */
   liquidityClass?: CategoryLiquidityClass;
   /**
-     * D-3: the header this account sits under. Only bank GL leaves carry one today (their parent is "Cash and Bank"); every other account is null. Not a general chart hierarchy.
+     * The header this account sits under, or null. Set in two places only: a bank GL leaf sits under "Cash and Bank" (D-3), and an account created by a data migration sits under its parent in the source chart, or under the existing account its chart row names. Not a general chart hierarchy: no roll-up and no user-managed parents.
      * @nullable
      */
   parentId?: number | null;

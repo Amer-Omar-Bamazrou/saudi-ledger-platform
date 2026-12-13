@@ -15,11 +15,14 @@ import { requireIdParam } from "../lib/httpParams";
 import { BadRequestError } from "../lib/errors";
 
 export const customersController = {
-  /** 19B S2b (v4 D9 (a)): a picker's rows — id, name, Arabic name and VAT number only. */
+  /**
+   * 19B S2b (v4 D9 (a)): a picker's rows — id, name, Arabic name and VAT number only. 🔴 19C B1 (B4): parsed with
+   * `parseListQuery`, so `is_active=false` is the inactive customers (the generated coercion read it as true).
+   */
   async picker(req: Request, res: Response) {
-    const q = ListCustomerPickerQueryParams.safeParse(req.query);
-    if (!q.success) throw new BadRequestError(q.error.message);
-    const { is_active, ...rest } = q.data;
+    const { is_active, ...rest } = parseListQuery(ListCustomerPickerQueryParams, req.query, {
+      list: "customer picker", listAr: "قائمة اختيار العملاء", integers: ["limit", "offset"], booleans: ["is_active"],
+    });
     res.json(await customersService.picker({ ...rest, isActive: is_active }));
   },
   /** 19B S2b: the reader role's read level and write ability for each customer field (never a value). */

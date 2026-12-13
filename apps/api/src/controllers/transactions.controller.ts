@@ -10,14 +10,19 @@ import {
   SettleTransactionBody,
 } from "@workspace/api-zod";
 import { BadRequestError } from "../lib/errors";
+import { parseListQuery } from "../lib/listQuery";
 import { transactionsService } from "../services/transactions.service";
 import { isIntegerId } from "../lib/inputGuards";
 
 export const transactionsController = {
+  /**
+   * 🔴 19C B1 (B4): parsed with `parseListQuery`, so `is_manually_overridden=false` is the rows nobody overrode (the
+   * generated coercion read "false" as true), and a page or category id must be a whole number.
+   */
   async list(req: Request, res: Response) {
-    const params = ListTransactionsQueryParams.safeParse(req.query);
-    if (!params.success) throw new BadRequestError(params.error.message);
-    const p = params.data;
+    const p = parseListQuery(ListTransactionsQueryParams, req.query, {
+      list: "transaction list", listAr: "قائمة المعاملات", integers: ["category_id", "limit", "offset"], booleans: ["is_manually_overridden"],
+    });
     res.json(
       await transactionsService.list({
         categoryId: p.category_id,
