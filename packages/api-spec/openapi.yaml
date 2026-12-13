@@ -7713,9 +7713,38 @@ paths:
         transaction, so no payable is left outstanding. This view READS those
         bills with their payments and evidence — there is no second source of
         truth.
+
+        19C B1: every filter is a condition of the ONE filtered set, so the rows, `page.total` and `totals` describe the
+        same expenses. Every bound below is enforced (400): an unknown value, an id below 1, a date that is not a real
+        `YYYY-MM-DD` day, a repeated parameter, a search longer than 200 characters, or a page outside 1–200.
       parameters:
         - { in: query, name: status, schema: { type: string, enum: [unposted, posted] } }
-        - { in: query, name: q, schema: { type: string } }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200 }
+          description: |
+            Free-text search over the bill number, the supplier's reference and the supplier's name and Arabic name: the
+            one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_`
+            literal).
+        - { in: query, name: vendor_id, schema: { type: integer, minimum: 1 } }
+        - in: query
+          name: expense_account_id
+          description: The account the expense is charged to (each row's `expenseAccountId`).
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: input_vat_state
+          description: >
+            Each row's `inputVat.state` — where a POSTED expense's input VAT sits. A draft has no state yet and matches
+            none of them.
+          schema: { type: string, enum: [claimed, awaiting_evidence, not_deductible] }
+        - in: query
+          name: date_from
+          description: Inclusive lower bound on the expense date, a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        - in: query
+          name: date_to
+          description: Inclusive upper bound on the expense date, a real day `YYYY-MM-DD`.
+          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
@@ -11717,9 +11746,12 @@ components:
         parentId:
           type: ["integer", "null"]
           description: >
-            D-3: the header this account sits under. Only bank GL leaves carry
-            one today (their parent is "Cash and Bank"); every other account
-            is null. Not a general chart hierarchy.
+            The header this account sits under, or null. Set in two places
+            only: a bank GL leaf sits under "Cash and Bank" (D-3), and an
+            account created by a data migration sits under its parent in the
+            source chart, or under the existing account its chart row names.
+            Not a general chart hierarchy: no roll-up and no user-managed
+            parents.
         bankAccountId:
           type: ["integer", "null"]
           description: >
@@ -14131,11 +14163,17 @@ components:
         page: { $ref: "#/components/schemas/PageInfo" }
         totals:
           type: object
-          required: [postedAmount, postedVat, unposted]
+          required: [postedAmount, postedVat, unposted, heldVat]
           properties:
             postedAmount: { type: number }
             postedVat: { type: number }
             unposted: { type: integer, description: A COUNT of expenses not yet posted. }
+            heldVat:
+              type: number
+              description: >
+                19C B1 — the VAT the filtered expenses hold back from Input VAT, by the held-VAT list's own rule: a posted
+                expense's held amount (`inputVat.pending`), and a draft's VAT while its evidence is awaited (or not yet
+                evaluated).
 
     CaptureUpload:
       # `format: binary` deliberately omitted: the generated zod package is

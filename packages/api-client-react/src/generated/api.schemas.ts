@@ -2779,7 +2779,7 @@ export interface Category {
      */
   liquidityClass?: CategoryLiquidityClass;
   /**
-     * D-3: the header this account sits under. Only bank GL leaves carry one today (their parent is "Cash and Bank"); every other account is null. Not a general chart hierarchy.
+     * The header this account sits under, or null. Set in two places only: a bank GL leaf sits under "Cash and Bank" (D-3), and an account created by a data migration sits under its parent in the source chart, or under the existing account its chart row names. Not a general chart hierarchy: no roll-up and no user-managed parents.
      * @nullable
      */
   parentId?: number | null;
@@ -5862,6 +5862,8 @@ export type ExpensesPageTotals = {
   postedVat: number;
   /** A COUNT of expenses not yet posted. */
   unposted: number;
+  /** 19C B1 — the VAT the filtered expenses hold back from Input VAT, by the held-VAT list's own rule: a posted expense's held amount (`inputVat.pending`), and a draft's VAT while its evidence is awaited (or not yet evaluated). */
+  heldVat: number;
 };
 
 export interface ExpensesPage {
@@ -16474,7 +16476,36 @@ offset?: number;
 
 export type ListExpensesParams = {
 status?: ListExpensesStatus;
+/**
+ * Free-text search over the bill number, the supplier's reference and the supplier's name and Arabic name: the
+ * one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_`
+ * literal).
+ * @maxLength 200
+ */
 q?: string;
+/**
+ * @minimum 1
+ */
+vendor_id?: number;
+/**
+ * The account the expense is charged to (each row's `expenseAccountId`).
+ * @minimum 1
+ */
+expense_account_id?: number;
+/**
+ * Each row's `inputVat.state` — where a POSTED expense's input VAT sits. A draft has no state yet and matches none of them.
+ */
+input_vat_state?: ListExpensesInputVatState;
+/**
+ * Inclusive lower bound on the expense date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the expense date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
 /**
  * @minimum 1
  * @maximum 200
@@ -16492,6 +16523,15 @@ export type ListExpensesStatus = typeof ListExpensesStatus[keyof typeof ListExpe
 export const ListExpensesStatus = {
   unposted: 'unposted',
   posted: 'posted',
+} as const;
+
+export type ListExpensesInputVatState = typeof ListExpensesInputVatState[keyof typeof ListExpensesInputVatState];
+
+
+export const ListExpensesInputVatState = {
+  claimed: 'claimed',
+  awaiting_evidence: 'awaiting_evidence',
+  not_deductible: 'not_deductible',
 } as const;
 
 export type ListSupplierPaymentsParams = {

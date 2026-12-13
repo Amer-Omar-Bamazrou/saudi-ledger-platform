@@ -105,10 +105,14 @@ export const categoriesTable = pgTable(
      */
     liquidityClass: varchar("liquidity_class", { length: 20 }),
     /**
-     * 🔴 D-3 / G3 (2026-09-16) — THE MINIMUM HIERARCHY: a bank cash leaf under
-     * the "Cash and cash equivalents" header. `parent_id` exists for exactly
-     * that relationship today; it is NOT a general chart-of-accounts tree
-     * (no depth, no roll-up API, no user-managed parents — recorded as an
+     * 🔴 D-3 / G3 (2026-09-16) — THE MINIMUM HIERARCHY: the header an account
+     * sits under. Two writers set it, and nothing else does:
+     * - a bank cash leaf, under the "Cash and cash equivalents" header (D-3);
+     * - the migration commit (Batch 1C), for an account it creates from a
+     *   source chart: under its source parent, or under the existing account
+     *   its chart row names. A migrated chart can nest more than one level.
+     * It is NOT a general chart-of-accounts tree: no roll-up API, no
+     * user-managed parents, no report grouping by parent (recorded as an
      * architectural limitation in docs/product/design-per-bank-cash.md).
      * Immutable on system rows (trigger `protect_system_categories`).
      */

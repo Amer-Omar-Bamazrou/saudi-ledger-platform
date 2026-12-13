@@ -23,7 +23,7 @@ Cash and Bank  (CASH, system code)        ← a HEADER since 0073: is_posting = 
 | Protection | trigger `protect_system_categories` (redefined in 0073) | App role: a leaf cannot be deleted while its bank exists (it goes only with the bank's cascade), `bank_account_id` is immutable once set, `parent_id`/`is_posting` immutable on system rows, plus the M13 rules. Owner bypass kept (migrations, teardown), as in 0025. |
 | Bank deletion | `bankAccountsService.remove` | A bank whose leaf carries ledger lines → **409** ("mark it inactive"). Without lines → the bank deletes and the leaf cascades away. |
 | The header accepts no line | seam: `NonPostingAccountError` (422 `account_not_posting`) on both the systemCode and accountId arms; manual-JE service: 422 `account_not_posting` with `lines[i].accountId`; DB trigger `refuse_non_posting_account_line` BEFORE INSERT / UPDATE OF account_id ON `journal_entry_lines` (no owner bypass) | The one exception: a **reversal mirror** (`journal_entries.reversal_of IS NOT NULL`) of a line still on the header — a mirror must name the account it cancels. |
-| Minimum hierarchy | `categories.parent_id` (self FK) | **Only** the bank-leaf → CASH relationship uses it. No depth, no roll-up API, no user-managed parents, no report grouping by parent. Recorded as an architectural limitation (§8). |
+| Minimum hierarchy | `categories.parent_id` (self FK) | The bank-leaf → CASH relationship uses it, and so does the migration commit (Batch 1C): an account it creates sits under its source parent, or under the existing account its chart row names, so a migrated chart can nest. No roll-up API, no user-managed parents, no report grouping by parent. Recorded as an architectural limitation (§8). _(Corrected 2026-12-14: this row said only the bank leaves used it.)_ |
 
 ## 2. Posting behaviour — every cash effect names a bank
 
@@ -105,7 +105,7 @@ Invoices / Bills "Record Payment": a bank-account select, required; pre-selected
 
 ## 8. Architectural limitations recorded
 
-- `parent_id` is a single-purpose relationship, not a chart hierarchy: no roll-up in reports, no depth, no API to manage parents.
+- `parent_id` is not a chart hierarchy: no roll-up in reports, no API to manage parents. It has two writers, the bank leaves (D-3) and the migration commit (Batch 1C), whose created accounts can nest. _(Corrected 2026-12-14: this said "single-purpose" and "no depth".)_
 - The chart is per organization while bank accounts are per company; the header is org-wide non-posting, the cut-over is per company. A multi-company org therefore keeps header history until every company is cut over — visible, not hidden.
 - The dry-run's `candidateBankAccountIds` reads `bank_accounts.created_at`, i.e. when the bank was recorded on the platform, which for seeded/backdated data can be later than the line's date. It is informational.
 - Reversal of a header-era line is the one new write the header accepts (its attribution, if any, is copied to the mirror); D-5 (reversal through the seam, correction routes) is where that path is re-cut.

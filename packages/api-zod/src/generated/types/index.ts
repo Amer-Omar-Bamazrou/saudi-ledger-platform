@@ -556,6 +556,7 @@ export * from './listCustomersParams';
 export * from './listCustomersSort';
 export * from './listEmployees200';
 export * from './listEmployeesParams';
+export * from './listExpensesInputVatState';
 export * from './listExpensesParams';
 export * from './listExpensesStatus';
 export * from './listFindingsParams';

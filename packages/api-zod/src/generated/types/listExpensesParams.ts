@@ -5,11 +5,41 @@
  * Saudi Bookkeeping Engine API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListExpensesInputVatState } from './listExpensesInputVatState';
 import type { ListExpensesStatus } from './listExpensesStatus';
 
 export type ListExpensesParams = {
 status?: ListExpensesStatus;
+/**
+ * Free-text search over the bill number, the supplier's reference and the supplier's name and Arabic name: the
+ * one search rule (Arabic letter variants, diacritics, tatweel and Arabic-Indic digits folded; `%` and `_`
+ * literal).
+ * @maxLength 200
+ */
 q?: string;
+/**
+ * @minimum 1
+ */
+vendor_id?: number;
+/**
+ * The account the expense is charged to (each row's `expenseAccountId`).
+ * @minimum 1
+ */
+expense_account_id?: number;
+/**
+ * Each row's `inputVat.state` — where a POSTED expense's input VAT sits. A draft has no state yet and matches none of them.
+ */
+input_vat_state?: ListExpensesInputVatState;
+/**
+ * Inclusive lower bound on the expense date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_from?: string;
+/**
+ * Inclusive upper bound on the expense date, a real day `YYYY-MM-DD`.
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+date_to?: string;
 /**
  * @minimum 1
  * @maximum 200
