@@ -10,9 +10,11 @@ import { BadRequestError } from "../lib/errors";
 export const vendorsController = {
   /** 19B S2b (v4 D9 (a)): a picker's rows — id, name, Arabic name and VAT number only. */
   async picker(req: Request, res: Response) {
-    const q = ListVendorPickerQueryParams.safeParse(req.query);
-    if (!q.success) throw new BadRequestError(q.error.message);
-    const { is_active, ...rest } = q.data;
+    // 🔴 19C B1 (B4): parsed with `parseListQuery`, so `is_active=false` is the inactive suppliers (the generated
+    // coercion read it as true)
+    const { is_active, ...rest } = parseListQuery(ListVendorPickerQueryParams, req.query, {
+      list: "supplier picker", listAr: "قائمة اختيار الموردين", integers: ["limit", "offset"], booleans: ["is_active"],
+    });
     res.json(await vendorsService.picker({ ...rest, isActive: is_active }));
   },
   /** 19B S2b: the reader role's read level and write ability for each supplier field (never a value). */
