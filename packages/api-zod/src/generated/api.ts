@@ -3639,7 +3639,7 @@ export const ListCategoriesResponseItem = zod.object({
   "type": zod.enum(['income', 'expense', 'asset', 'liability', 'equity']),
   "vatApplicable": zod.boolean(),
   "liquidityClass": zod.union([zod.literal('cash'),zod.literal('quick'),zod.literal('current'),zod.literal('non_current'),zod.literal(null)]).nullish().describe('M18.1 — where a BALANCE-SHEET account sits on the liquidity scale, for the Finance Hub. Current assets are everything but `non_current`; quick assets are `cash` + `quick`. NULL on an asset or liability means UNCLASSIFIED and is surfaced as such, never silently treated as current. Always NULL on income\/expense\/equity accounts, where the distinction is meaningless.\n'),
-  "parentId": zod.number().nullish().describe('D-3: the header this account sits under. Only bank GL leaves carry one today (their parent is \"Cash and Bank\"); every other account is null. Not a general chart hierarchy.\n'),
+  "parentId": zod.number().nullish().describe('The header this account sits under, or null. Set in two places only: a bank GL leaf sits under \"Cash and Bank\" (D-3), and an account created by a data migration sits under its parent in the source chart, or under the existing account its chart row names. Not a general chart hierarchy: no roll-up and no user-managed parents.\n'),
   "bankAccountId": zod.number().nullish().describe('D-3: set on a bank\'s own GL cash account — the explicit, rename-proof relationship to the application bank account.\n'),
   "isPosting": zod.boolean().optional().describe('D-3: false on a HEADER account (\"Cash and Bank\"), which accepts no postings — a cash line names a bank account and posts to that bank\'s leaf. Pickers exclude non-posting accounts.\n'),
   "description": zod.string().nullish()
@@ -3668,7 +3668,7 @@ export const CreateCategoryResponse = zod.object({
   "type": zod.enum(['income', 'expense', 'asset', 'liability', 'equity']),
   "vatApplicable": zod.boolean(),
   "liquidityClass": zod.union([zod.literal('cash'),zod.literal('quick'),zod.literal('current'),zod.literal('non_current'),zod.literal(null)]).nullish().describe('M18.1 — where a BALANCE-SHEET account sits on the liquidity scale, for the Finance Hub. Current assets are everything but `non_current`; quick assets are `cash` + `quick`. NULL on an asset or liability means UNCLASSIFIED and is surfaced as such, never silently treated as current. Always NULL on income\/expense\/equity accounts, where the distinction is meaningless.\n'),
-  "parentId": zod.number().nullish().describe('D-3: the header this account sits under. Only bank GL leaves carry one today (their parent is \"Cash and Bank\"); every other account is null. Not a general chart hierarchy.\n'),
+  "parentId": zod.number().nullish().describe('The header this account sits under, or null. Set in two places only: a bank GL leaf sits under \"Cash and Bank\" (D-3), and an account created by a data migration sits under its parent in the source chart, or under the existing account its chart row names. Not a general chart hierarchy: no roll-up and no user-managed parents.\n'),
   "bankAccountId": zod.number().nullish().describe('D-3: set on a bank\'s own GL cash account — the explicit, rename-proof relationship to the application bank account.\n'),
   "isPosting": zod.boolean().optional().describe('D-3: false on a HEADER account (\"Cash and Bank\"), which accepts no postings — a cash line names a bank account and posts to that bank\'s leaf. Pickers exclude non-posting accounts.\n'),
   "description": zod.string().nullish()
