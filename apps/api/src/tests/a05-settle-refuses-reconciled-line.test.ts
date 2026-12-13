@@ -127,6 +127,9 @@ describeMaybe("A05-G01 — a statement line already reconciled cannot be settled
     expect([r.status, r.code]).toEqual([409, "line_reconciled"]);
     expect(r.error).toContain(`460.00 linked to entry ${r1Entry}`);
     expect(r.errorAr).toContain(`460.00 مربوط بالقيد ${r1Entry}`);
+    // Owner Q1 (2026-12-10): the opening says the line is reconciled in full or in part (this one is partial).
+    expect(r.error).toContain(`Statement line ${lineL} is already reconciled, in full or in part: 460.00 linked to entry ${r1Entry}`);
+    expect(r.errorAr).toContain(`سطر كشف الحساب ${lineL} سُوّي سابقًا، كليًا أو جزئيًا: 460.00 مربوط بالقيد ${r1Entry}`);
     // a LINK is undone in the Workbench (a match would be on Bank Matching): the refusal names the page that has the undo
     expect(r.error).toContain("If that link is wrong, undo it in the Reconciliation Workbench first.");
     expect(r.error).not.toContain("Bank Matching");

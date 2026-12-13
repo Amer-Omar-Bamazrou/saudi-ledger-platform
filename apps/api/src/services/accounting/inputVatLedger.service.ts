@@ -153,6 +153,22 @@ function noteRefusalWords(code: string, original: Bill, vat: number, left: strin
 }
 
 /**
+ * The Arabic of a note refusal, where the owner has approved one (J3, 2026-12-10: `credit_note_exceeds_invoice_vat`).
+ * The other codes have none yet, and the reader sees the generic sentence for the status; a field `errorAr` is set only
+ * when there is one. Art. 54(1) (Arabic, Tenth Edition) ties a credit note to tax charged in excess of the tax due, so
+ * what it reduces cannot exceed what the invoice charged.
+ */
+function noteRefusalWordsAr(code: string, original: Bill, vat: number, left: string, ceiling: string): { errorAr: string } | Record<string, never> {
+  if (code !== "credit_note_exceeds_invoice_vat") return {};
+  return {
+    errorAr:
+      `يخفّض هذا الإشعار الدائن الضريبة بمبلغ ${vat.toFixed(2)}، بينما المتبقي من الضريبة المحمّلة على ${original.billNumber} ` +
+      `بعد إشعاراتها الدائنة الأخرى ${left} من أصل ${ceiling}. ولا يجوز أن يخفّض الإشعار الدائن من الضريبة أكثر مما حمّلته ` +
+      `الفاتورة (المادة 54(1) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة). لم يتغيّر شيء.`,
+  };
+}
+
+/**
  * 🔴 S1 / reconciliation B8 — refused, NOT decided. A note that would settle
  * what an opening payable still owes, while its fully reversed VAT keeps a
  * restorable remainder after this note, leaves that remainder's treatment open
@@ -200,6 +216,7 @@ export const inputVatLedgerService = {
       throw new BusinessRuleError(422, {
         code: r.refusal,
         error: noteRefusalWords(r.refusal, original, vat, Number(r.remaining).toFixed(2), Number(r.ceiling).toFixed(2), Number(r.bucket_amount).toFixed(2)),
+        ...noteRefusalWordsAr(r.refusal, original, vat, Number(r.remaining).toFixed(2), Number(r.ceiling).toFixed(2)),
         field: "vatAmount",
       });
     }
@@ -248,6 +265,7 @@ export const inputVatLedgerService = {
       throw new BusinessRuleError(422, {
         code: r.refusal,
         error: noteRefusalWords(r.refusal, original, vat, Number(r.remaining).toFixed(2), Number(r.ceiling).toFixed(2), Number(r.bucket_amount).toFixed(2)),
+        ...noteRefusalWordsAr(r.refusal, original, vat, Number(r.remaining).toFixed(2), Number(r.ceiling).toFixed(2)),
         field,
       });
     }

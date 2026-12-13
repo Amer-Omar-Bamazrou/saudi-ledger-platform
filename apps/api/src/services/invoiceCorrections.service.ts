@@ -48,10 +48,10 @@ function assertCorrectionNotOfRelievedInvoice(prev: Invoice, nothing: { en: stri
     field: "correctsInvoiceId",
     error:
       `${prev.invoiceNumber} cannot be corrected by a new invoice: ${c.en}. The correction would cancel this invoice's entry and carry the sale again, ` +
-      `reducing its revenue and output VAT a second time; what should happen after bad-debt relief is an open question for the accountant. ${nothing.en}`,
+      `reducing its revenue and output VAT a second time; the platform does not support this after bad-debt relief, until its accounting treatment is confirmed. ${nothing.en}`,
     errorAr:
       `لا يمكن تصحيح الفاتورة ${prev.invoiceNumber} بفاتورة جديدة: ${c.ar}. فالتصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيُخفَّض إيرادها وضريبة مخرجاتها ` +
-      `مرة ثانية؛ والمعالجة الواجبة بعد تخفيض ضريبة الدين المعدوم سؤال مفتوح لدى المحاسب. ${nothing.ar}`,
+      `مرة ثانية؛ ولا تدعم المنصة ذلك بعد تخفيض ضريبة الدين المعدوم إلى أن تُحسم معالجته المحاسبية. ${nothing.ar}`,
   });
 }
 const isIssuedInvoice = (inv: Invoice) =>
@@ -96,9 +96,9 @@ async function assertNoIssuedNote(inv: Invoice, kind: "rejection" | "correction"
   const ar = `فقد صدر مقابلها ${many ? "الإشعارات" : "الإشعار"} ${notes.map((n) => n.invoiceNumber).join("، ")}`;
   const why = {
     en: `A correction cancels this invoice's entry and carries the sale again, so the note would then adjust a sale the books no longer hold (a credit note would cancel it a second time); ` +
-      `how to correct an invoice that already has a note is an open question for the accountant.`,
+      `the platform does not yet support correcting an invoice that already has a note, until its accounting treatment is confirmed.`,
     ar: `فالتصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيعدّل الإشعار عندئذ بيعًا لم يعد في الدفاتر (والإشعار الدائن يلغيه مرة ثانية)؛ ` +
-      `وطريقة تصحيح فاتورة صدر مقابلها إشعار سؤال مفتوح لدى المحاسب.`,
+      `ولا تدعم المنصة بعدُ تصحيح فاتورة صدر مقابلها إشعار إلى أن تُحسم معالجته المحاسبية.`,
   };
   throw new BusinessRuleError(409, kind === "rejection"
     ? { code: "rejected_invoice_has_note", field: "id",
@@ -183,10 +183,10 @@ export const invoiceCorrectionsService = {
         field: "id",
         error:
           `${inv.invoiceNumber} cannot be recorded as rejected: ${c.en}. A rejection leads to a correction that cancels this invoice's entry and carries the sale again, ` +
-          `reducing its revenue and output VAT a second time; what should happen after bad-debt relief is an open question for the accountant. Nothing was recorded.`,
+          `reducing its revenue and output VAT a second time; the platform does not support this after bad-debt relief, until its accounting treatment is confirmed. Nothing was recorded.`,
         errorAr:
           `لا يمكن تسجيل رفض الفاتورة ${inv.invoiceNumber}: ${c.ar}. فتسجيل الرفض يتبعه تصحيح يلغي قيد هذه الفاتورة ويعيد قيد البيع، فيُخفَّض إيرادها وضريبة مخرجاتها ` +
-          `مرة ثانية؛ والمعالجة الواجبة بعد تخفيض ضريبة الدين المعدوم سؤال مفتوح لدى المحاسب. لم يُسجَّل شيء.`,
+          `مرة ثانية؛ ولا تدعم المنصة ذلك بعد تخفيض ضريبة الدين المعدوم إلى أن تُحسم معالجته المحاسبية. لم يُسجَّل شيء.`,
       });
     }
     await assertNoIssuedNote(inv, "rejection", { en: "Nothing was recorded.", ar: "لم يُسجَّل شيء." });

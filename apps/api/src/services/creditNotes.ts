@@ -86,7 +86,7 @@ function assertChargeSubstance(substance: string | null | undefined): void {
 const LABEL_AR: Record<NoteType, string> = {
   credit_note: "الإشعار الدائن",
   debit_note: "الإشعار المدين",
-  advance_credit_note: "الإشعار الدائن عن الدفعة المقدمة",
+  advance_credit_note: "الإشعار الدائن عن فاتورة الدفعة المقدمة",
 };
 
 /**
@@ -132,11 +132,11 @@ export function assertNoCreditNoteAfterBadDebtRelief(documentType: NoteType, ori
     field: "originalInvoiceId",
     error:
       `A ${LABEL[documentType]} cannot be issued against invoice ${original.invoiceNumber}: ${c.en}. A credit note would reduce the revenue and the output VAT ` +
-      `of a debt whose VAT was already relieved, and what should happen in this case is an open question for the accountant. ` +
+      `of a debt whose VAT was already relieved, and the platform does not support this case yet, until its accounting treatment is confirmed. ` +
       `Nothing was changed: the invoice and its relief records stay as they are.`,
     errorAr:
       `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${original.invoiceNumber}: ${c.ar}. فالإشعار الدائن يخفّض الإيراد وضريبة المخرجات ` +
-      `لدَين سبق تخفيض ضريبته، والمعالجة الواجبة في هذه الحالة سؤال مفتوح لدى المحاسب. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.`,
+      `لدَين سبق تخفيض ضريبته، ولا تدعم المنصة هذه الحالة بعد إلى أن تُحسم معالجتها المحاسبية. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.`,
   });
 }
 
@@ -163,7 +163,7 @@ export async function assertNoteOriginalNotRejected(documentType: NoteType, orig
     code: "note_original_rejected",
     field: "originalInvoiceId",
     error:
-      `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA rejected it. A rejected invoice is not a valid tax document; it is corrected ` +
+      `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA rejected it. A rejected invoice is not considered a valid document; it is corrected ` +
       `only by a new invoice that replaces it, never by a note, and once that invoice is issued this one leaves the books, so a note against it ` +
       `would adjust a sale the books no longer hold. ` +
       (correction
@@ -171,7 +171,7 @@ export async function assertNoteOriginalNotRejected(documentType: NoteType, orig
         : `Create its correcting invoice from invoice ${n}; a note, if one is still needed, is issued against that invoice once it is issued. `) +
       `Nothing was changed.`,
     errorAr:
-      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فقد رفضتها الهيئة. والفاتورة المرفوضة ليست مستندًا ضريبيًا صحيحًا، فلا تُصحَّح إلا ` +
+      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فقد رفضتها هيئة الزكاة والضريبة والجمارك. والفاتورة المرفوضة لا تُعتبر مستندًا صحيحًا، فلا تُصحَّح إلا ` +
       `بفاتورة جديدة تحلّ محلها، لا بإشعار؛ وعند إصدار تلك الفاتورة تخرج هذه من الدفاتر، فيعدّل الإشعار المقابل لها بيعًا لم يعد في الدفاتر. ` +
       (correction
         ? `وفاتورة التصحيح الخاصة بها هي ${correction.invoiceNumber}؛ وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. `
@@ -217,11 +217,11 @@ async function assertOriginalEinvoiceResolved(documentType: NoteType, original: 
       code: "note_original_zatca_rejected",
       field: "originalInvoiceId",
       error:
-        `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA's response to its e-invoice says it was not accepted (rejected), so it is not a valid tax document. ` +
+        `A ${LABEL[documentType]} cannot be issued against invoice ${n}: ZATCA's response to its e-invoice says it was not accepted (rejected), so it is not considered a valid document. ` +
         `Resolve the e-invoice first: a rejected invoice is corrected by a new invoice, never by a note — record the rejection on invoice ${n}, then create its correcting invoice; ` +
         `a note, if one is still needed, is issued against that invoice once it is issued. Nothing was changed.`,
       errorAr:
-        `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فردّ الهيئة على فاتورتها الإلكترونية يفيد بأنها لم تُقبل (مرفوضة)، فليست مستندًا ضريبيًا صحيحًا. ` +
+        `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n}: فردّ هيئة الزكاة والضريبة والجمارك على فاتورتها الإلكترونية يفيد بأنها لم تُقبل (مرفوضة)، فلا تُعتبر مستندًا صحيحًا. ` +
         `عالج الفاتورة الإلكترونية أولًا: فالفاتورة المرفوضة لا تُصحَّح إلا بفاتورة جديدة، لا بإشعار؛ سجّل رفضها من الفاتورة ${n} ثم أنشئ فاتورة التصحيح، ` +
         `وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. لم يتغيّر شيء.`,
     });
@@ -234,7 +234,7 @@ async function assertOriginalEinvoiceResolved(documentType: NoteType, original: 
       `and its result must be checked before anything is issued against it. Resolve the e-invoice first: check ZATCA's result for invoice ${n}; ` +
       `if ZATCA rejected it, record the rejection and correct it with a new invoice. Nothing was changed.`,
     errorAr:
-      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n} الآن: ففاتورتها الإلكترونية بانتظار المراجعة؛ إذ لم ينتهِ إرسالها إلى الهيئة بالقبول، ` +
+      `لا يمكن إصدار ${LABEL_AR[documentType]} مقابل الفاتورة ${n} الآن: ففاتورتها الإلكترونية بانتظار المراجعة؛ إذ لم ينتهِ إرسالها إلى هيئة الزكاة والضريبة والجمارك بالقبول، ` +
       `ويجب التحقق من نتيجتها قبل إصدار أي شيء مقابلها. عالج الفاتورة الإلكترونية أولًا: تحقّق من نتيجة الفاتورة ${n} لدى الهيئة؛ ` +
       `فإن كانت الهيئة قد رفضتها فسجّل الرفض وصحّحها بفاتورة جديدة. لم يتغيّر شيء.`,
   });
@@ -275,7 +275,7 @@ export function assertNoteTypeForZatca(
       code: "note_standard_buyer_vat_missing",
       field: "customerId",
       error: `This ${label} cannot be issued: invoice ${n} was a standard tax invoice, so the note must state the buyer's VAT number, and the customer ${who} has none recorded. Add the customer's VAT number, then approve again. Nothing was issued.`,
-      errorAr: `لا يمكن إصدار ${labelAr}: كانت الفاتورة ${n} فاتورة ضريبية، فيجب أن يذكر الإشعار الرقم الضريبي للمشتري، ولا يوجد رقم ضريبي مسجّل للعميل ${who}. أضف الرقم الضريبي للعميل ثم اعتمد مرة أخرى. لم يُصدر شيء.`,
+      errorAr: `لا يمكن إصدار ${labelAr}: كانت الفاتورة ${n} فاتورة ضريبية، فيجب أن يذكر الإشعار الرقم الضريبي للمشتري، ولا يوجد رقم ضريبي مسجّل للعميل ${who}. أضف الرقم الضريبي للعميل ثم أعد الاعتماد. لم يُصدر شيء.`,
     });
   }
 }
@@ -627,11 +627,15 @@ function matchTreatment(
     line: lineNo,
     error:
       `Line ${lineNo}: invoice ${n} has lines in more than one VAT treatment this line could correct (${fits.map((t) => describe(t, "en")).join("; ")}), ` +
-      `and the line's rate does not tell them apart. Name the category the line corrects (through the API: taxCategoryCode; the Credit & debit notes page cannot name it yet). Nothing was changed.`,
+      `and the line's rate does not tell them apart. The Credit & debit notes page cannot name the category yet, so this note cannot be issued ` +
+      `from the page for now. Nothing was changed.`,
     errorAr:
       `البند ${lineNo}: تتضمن الفاتورة ${n} بنودًا بأكثر من معاملة ضريبية يمكن أن يصحّحها هذا البند (${fits.map((t) => describe(t, "ar")).join("؛ ")})، ` +
-      `ولا تميّز نسبة الضريبة في البند بينها. حدّد الفئة التي يصحّحها البند (عبر واجهة البرمجة: taxCategoryCode؛ لا تتيح صفحة الإشعارات ذلك بعد). لم يتغيّر شيء.`,
+      `ولا تميّز نسبة الضريبة في البند بينها. ولا تتيح صفحة الإشعارات بعدُ تحديد الفئة التي يصحّحها البند، لذا لا يمكن إصدار هذا الإشعار من الصفحة ` +
+      `حاليًا. لم يتغيّر شيء.`,
     treatments: fits.map((t) => ({ category: t.category, rate: t.rate, reasonCode: t.reasonCode })),
+    // Owner M2 (2026-12-10): the API field that names the category is structured, never in the sentence.
+    detail: { field: "taxCategoryCode" },
   });
 }
 
@@ -713,13 +717,13 @@ async function assertCreditWithinEachCategory(original: Invoice, lines: Readonly
         field: "items",
         category: c,
         error:
-          `This credit note takes back ${fmt(note.net)} before VAT and ${fmt(note.vat)} VAT in ${w.en} supplies, but invoice ${original.invoiceNumber} charged ` +
-          `${fmt(ch.net)} and ${fmt(ch.vat)} VAT in them, of which ${fmt(left.net)} and ${fmt(left.vat)} VAT are left to credit. A credit note cannot take back ` +
-          `more than the invoice charged in a category. Nothing was changed.`,
+          `This credit note reduces ${fmt(note.net)} before VAT and ${fmt(note.vat)} VAT in the ${w.en} category, but invoice ${original.invoiceNumber} charged ` +
+          `${fmt(ch.net)} before VAT and ${fmt(ch.vat)} VAT in it, of which ${fmt(left.net)} and ${fmt(left.vat)} VAT are left to credit. A credit note cannot ` +
+          `reduce more than the invoice charged in the same category. Nothing was changed.`,
         errorAr:
-          `يسترد هذا الإشعار الدائن ${fmt(note.net)} قبل الضريبة و${fmt(note.vat)} ضريبة في فئة «${w.ar}»، بينما حمّلت الفاتورة ${original.invoiceNumber} في هذه الفئة ` +
-          `${fmt(ch.net)} و${fmt(ch.vat)} ضريبة، والمتبقي منها للإشعار ${fmt(left.net)} و${fmt(left.vat)} ضريبة. لا يسترد الإشعار الدائن أكثر مما حمّلته الفاتورة ` +
-          `في الفئة. لم يتغيّر شيء.`,
+          `يخفّض هذا الإشعار الدائن ${fmt(note.net)} قبل الضريبة وضريبةً قدرها ${fmt(note.vat)} في فئة «${w.ar}»، بينما حمّلت الفاتورة ${original.invoiceNumber} ` +
+          `في هذه الفئة ${fmt(ch.net)} قبل الضريبة وضريبةً قدرها ${fmt(ch.vat)}، والمتبقي منها للإشعارات الدائنة ${fmt(left.net)} قبل الضريبة وضريبةً ` +
+          `قدرها ${fmt(left.vat)}. ولا يخفّض الإشعار الدائن أكثر مما حمّلته الفاتورة في الفئة نفسها. لم يتغيّر شيء.`,
         chargedNet: fmt(ch.net),
         chargedVat: fmt(ch.vat),
         leftNet: fmt(left.net),

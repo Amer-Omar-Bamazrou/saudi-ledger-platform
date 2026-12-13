@@ -168,12 +168,12 @@ describeMaybe("A03-G01 — no note while ZATCA's response on the original is a r
     expect([cn.status, cn.body?.code, dn.status, dn.body?.code]).toEqual([409, REJECTED, 409, REJECTED]);
     const n = inv.rejected.number;
     expect(cn.body.error).toBe(
-      `A credit note cannot be issued against invoice ${n}: ZATCA's response to its e-invoice says it was not accepted (rejected), so it is not a valid tax document. ` +
+      `A credit note cannot be issued against invoice ${n}: ZATCA's response to its e-invoice says it was not accepted (rejected), so it is not considered a valid document. ` +
       `Resolve the e-invoice first: a rejected invoice is corrected by a new invoice, never by a note — record the rejection on invoice ${n}, then create its correcting invoice; ` +
       `a note, if one is still needed, is issued against that invoice once it is issued. Nothing was changed.`,
     );
     expect(cn.body.errorAr).toBe(
-      `لا يمكن إصدار الإشعار الدائن مقابل الفاتورة ${n}: فردّ الهيئة على فاتورتها الإلكترونية يفيد بأنها لم تُقبل (مرفوضة)، فليست مستندًا ضريبيًا صحيحًا. ` +
+      `لا يمكن إصدار الإشعار الدائن مقابل الفاتورة ${n}: فردّ هيئة الزكاة والضريبة والجمارك على فاتورتها الإلكترونية يفيد بأنها لم تُقبل (مرفوضة)، فلا تُعتبر مستندًا صحيحًا. ` +
       `عالج الفاتورة الإلكترونية أولًا: فالفاتورة المرفوضة لا تُصحَّح إلا بفاتورة جديدة، لا بإشعار؛ سجّل رفضها من الفاتورة ${n} ثم أنشئ فاتورة التصحيح، ` +
       `وإن بقيت حاجة إلى إشعار فيُصدَر مقابل تلك الفاتورة بعد إصدارها. لم يتغيّر شيء.`,
     );
@@ -202,7 +202,7 @@ describeMaybe("A03-G01 — no note while ZATCA's response on the original is a r
       `if ZATCA rejected it, record the rejection and correct it with a new invoice. Nothing was changed.`,
     );
     expect(cn.body.errorAr).toBe(
-      `لا يمكن إصدار الإشعار الدائن مقابل الفاتورة ${n} الآن: ففاتورتها الإلكترونية بانتظار المراجعة؛ إذ لم ينتهِ إرسالها إلى الهيئة بالقبول، ` +
+      `لا يمكن إصدار الإشعار الدائن مقابل الفاتورة ${n} الآن: ففاتورتها الإلكترونية بانتظار المراجعة؛ إذ لم ينتهِ إرسالها إلى هيئة الزكاة والضريبة والجمارك بالقبول، ` +
       `ويجب التحقق من نتيجتها قبل إصدار أي شيء مقابلها. عالج الفاتورة الإلكترونية أولًا: تحقّق من نتيجة الفاتورة ${n} لدى الهيئة؛ ` +
       `فإن كانت الهيئة قد رفضتها فسجّل الرفض وصحّحها بفاتورة جديدة. لم يتغيّر شيء.`,
     );

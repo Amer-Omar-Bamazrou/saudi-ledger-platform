@@ -61,11 +61,11 @@ describeMaybe("AR-2 — a sales note takes its VAT treatment from the invoice it
   const next = () => ++n;
   const asX = <T,>(fn: () => Promise<T>) => inTenant(org, co, uid, fn);
 
-  type Caught = { status?: number; code?: unknown; field?: unknown; error: string; errorAr: string };
+  type Caught = { status?: number; code?: unknown; field?: unknown; detail?: unknown; error: string; errorAr: string };
   const caught = async (p: Promise<unknown>): Promise<Caught | null> => {
     try { await p; return null; } catch (e) {
       const err = e as any;
-      return { status: err.statusCode, code: err.payload?.code, field: err.payload?.field, error: String(err.payload?.error ?? err.message ?? ""), errorAr: String(err.payload?.errorAr ?? "") };
+      return { status: err.statusCode, code: err.payload?.code, field: err.payload?.field, detail: err.payload?.detail, error: String(err.payload?.error ?? err.message ?? ""), errorAr: String(err.payload?.errorAr ?? "") };
     }
   };
   const expectRefused = (r: Caught | null, status: number, code: string) => {
@@ -242,6 +242,12 @@ describeMaybe("AR-2 — a sales note takes its VAT treatment from the invoice it
     const r = expectRefused(await caught(createNote(inv.ZE, [{ unitPrice: 100, vatRate: 0 }])), 422, "note_line_treatment_ambiguous");
     expect(r.error).toMatch(/zero-rated/i);
     expect(r.error).toMatch(/exempt/i);
+    // Owner M2 (2026-12-10): the API field that names the category is in the structured error, not in either sentence.
+    expect(r.detail).toEqual({ field: "taxCategoryCode" });
+    expect(r.error).not.toContain("taxCategoryCode");
+    expect(r.errorAr).not.toContain("taxCategoryCode");
+    expect(r.error).toContain("The Credit & debit notes page cannot name the category yet, so this note cannot be issued from the page for now. Nothing was changed.");
+    expect(r.errorAr).toContain("ولا تتيح صفحة الإشعارات بعدُ تحديد الفئة التي يصحّحها البند، لذا لا يمكن إصدار هذا الإشعار من الصفحة حاليًا. لم يتغيّر شيء.");
     const note = await createNote(inv.ZE, [{ unitPrice: 100, taxCategoryCode: "E" }]);
     expect(await linesOf(note.id)).toEqual([{ cat: "E", rate: 0, reason: "VATEX-SA-29", net: 100, vat: 0 }]);
   });
@@ -255,7 +261,14 @@ describeMaybe("AR-2 — a sales note takes its VAT treatment from the invoice it
 
   it("🔴 D2 — a credit note is capped PER CATEGORY: S 900 against S 100 + Z 1,000 is refused though its total (1,035) is under the invoice's (1,115); Z above 1,000 too", async () => {
     const before = await noteCount(inv.SZcap);
-    expectRefused(await caught(createNote(inv.SZcap, [{ unitPrice: 900, vatRate: 15 }])), 409, "note_over_credit_category");
+    const over = expectRefused(await caught(createNote(inv.SZcap, [{ unitPrice: 900, vatRate: 15 }])), 409, "note_over_credit_category");
+    // Owner M3 (2026-12-10): the approved wording, both languages, around the invoice's number.
+    expect(over.error).toContain("This credit note reduces 900.00 before VAT and 135.00 VAT in the standard-rated category, but invoice ");
+    expect(over.error).toContain(
+      " charged 100.00 before VAT and 15.00 VAT in it, of which 100.00 and 15.00 VAT are left to credit. A credit note cannot reduce more than the invoice charged in the same category. Nothing was changed.");
+    expect(over.errorAr).toContain("يخفّض هذا الإشعار الدائن 900.00 قبل الضريبة وضريبةً قدرها 135.00 في فئة «خاضع للنسبة الأساسية»، بينما حمّلت الفاتورة ");
+    expect(over.errorAr).toContain(
+      " في هذه الفئة 100.00 قبل الضريبة وضريبةً قدرها 15.00، والمتبقي منها للإشعارات الدائنة 100.00 قبل الضريبة وضريبةً قدرها 15.00. ولا يخفّض الإشعار الدائن أكثر مما حمّلته الفاتورة في الفئة نفسها. لم يتغيّر شيء.");
     expectRefused(await caught(createNote(inv.SZcap, [{ unitPrice: 1001, vatRate: 0 }])), 409, "note_over_credit_category");
     expect(await noteCount(inv.SZcap)).toBe(before);
     // within each category: accepted; once S is fully credited, a further S credit is refused while Z remains open

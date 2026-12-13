@@ -135,7 +135,9 @@ describeMaybe("A03-G01 — no note against a rejected invoice, and no rejection 
     expect([cn.status, cn.body?.code, dn.status, dn.body?.code]).toEqual([409, CODE, 409, CODE]);
     expect(cn.body.error).toContain(`against invoice ${inv.rejected.number}: ZATCA rejected it`);
     expect(cn.body.error).toContain(`Create its correcting invoice from invoice ${inv.rejected.number}`);
-    expect(cn.body.errorAr).toContain(`مقابل الفاتورة ${inv.rejected.number}: فقد رفضتها الهيئة`);
+    // Owner R1 (2026-12-10): ZATCA's full name at first mention (G1), and ZATCA's own words for a rejected document.
+    expect(cn.body.errorAr).toContain(`مقابل الفاتورة ${inv.rejected.number}: فقد رفضتها هيئة الزكاة والضريبة والجمارك. والفاتورة المرفوضة لا تُعتبر مستندًا صحيحًا، `);
+    expect(cn.body.error).toContain(`: ZATCA rejected it. A rejected invoice is not considered a valid document; `);
     expect(dn.body.error).toContain(`A debit note cannot be issued against invoice ${inv.rejected.number}`);
     expect(await counts(), "nothing was created").toEqual(before);
 
@@ -167,6 +169,11 @@ describeMaybe("A03-G01 — no note against a rejected invoice, and no rejection 
     expect([r.status, r.body?.code]).toEqual([409, "rejected_invoice_has_note"]);
     expect(r.body.error).toContain(`${inv.noted.number} cannot be recorded as rejected: note ${notedDn} was issued against it`);
     expect(r.body.errorAr).toContain(`لا يمكن تسجيل رفض الفاتورة ${inv.noted.number}: فقد صدر مقابلها الإشعار ${notedDn}`);
+    // Owner R2 / G4 (2026-12-10): "the platform does not support it yet", never "an open question for the accountant".
+    expect(r.body.error).toContain("; the platform does not yet support correcting an invoice that already has a note, until its accounting treatment is confirmed. Nothing was recorded.");
+    expect(r.body.errorAr).toContain("؛ ولا تدعم المنصة بعدُ تصحيح فاتورة صدر مقابلها إشعار إلى أن تُحسم معالجته المحاسبية. لم يُسجَّل شيء.");
+    expect(r.body.error).not.toMatch(/accountant/);
+    expect(r.body.errorAr).not.toContain("سؤال مفتوح لدى المحاسب");
     expect(await rejectionsOf(inv.noted.id)).toBe(0);
     // a credit note applied keeps the refusal it already had (credits applied)
     const c = await reject(inv.credited.id);
@@ -180,6 +187,11 @@ describeMaybe("A03-G01 — no note against a rejected invoice, and no rejection 
     expect([created.status, created.body?.code]).toEqual([409, "correction_of_noted_invoice"]);
     expect(created.body.error).toContain(`${inv.legacy.number} cannot be corrected by a new invoice: note ${legacyDn} was issued against it`);
     expect(created.body.errorAr).toContain(`لا يمكن تصحيح الفاتورة ${inv.legacy.number} بفاتورة جديدة: فقد صدر مقابلها الإشعار ${legacyDn}`);
+    // Owner R3 / G4 (2026-12-10)
+    expect(created.body.error).toContain("; the platform does not yet support correcting an invoice that already has a note, until its accounting treatment is confirmed. Nothing was created.");
+    expect(created.body.errorAr).toContain("؛ ولا تدعم المنصة بعدُ تصحيح فاتورة صدر مقابلها إشعار إلى أن تُحسم معالجته المحاسبية. لم يُنشأ شيء.");
+    expect(created.body.error).not.toMatch(/accountant/);
+    expect(created.body.errorAr).not.toContain("سؤال مفتوح لدى المحاسب");
     expect(await counts(), "no correcting invoice was created").toEqual(mid);
     // ... and a correcting invoice the old code drafted is not issued
     const drafted = await draftCorrectionAsTheOldCodeDid(inv.legacy.id);
