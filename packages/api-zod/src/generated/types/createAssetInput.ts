@@ -73,6 +73,7 @@ export interface CreateAssetInput {
      */
   vatInputTaxAmount?: number | null;
   /**
+     * Must be stated: 100 if the input VAT is deductible, 0 if not (VAT IR Art. 50). Never defaulted; an asset without it is refused (422 asset_vat_recovery_required).
      * @minimum 0
      * @maximum 100
      * @nullable

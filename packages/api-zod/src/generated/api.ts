@@ -8595,7 +8595,7 @@ export const CreateAssetBody = zod.object({
   "usefulLifeMonths": zod.number().min(1).max(createAssetBodyUsefulLifeMonthsMax).nullish().describe('Default: the category\'s.'),
   "depreciationMethod": zod.union([zod.literal('straight_line'),zod.literal('declining_balance'),zod.literal('units_of_production'),zod.literal(null)]).nullish(),
   "vatInputTaxAmount": zod.number().min(createAssetBodyVatInputTaxAmountMin).nullish(),
-  "vatInitialRecoveryPct": zod.number().min(createAssetBodyVatInitialRecoveryPctMin).max(createAssetBodyVatInitialRecoveryPctMax).nullish(),
+  "vatInitialRecoveryPct": zod.number().min(createAssetBodyVatInitialRecoveryPctMin).max(createAssetBodyVatInitialRecoveryPctMax).nullish().describe('Must be stated: 100 if the input VAT is deductible, 0 if not (VAT IR Art. 50). Never defaulted; an asset without it is refused (422 asset_vat_recovery_required).'),
   "vatNonDeductibleReason": zod.string().max(createAssetBodyVatNonDeductibleReasonMax).nullish().describe('Required when a capital asset\'s recovery is 0 % (VAT IR Art. 50).'),
   "sourceReference": zod.string().max(createAssetBodySourceReferenceMax).nullish(),
   "notes": zod.string().max(createAssetBodyNotesMax).nullish()

@@ -346,6 +346,7 @@ export async function seedBooks(ctx: APIRequestContext, v: BooksValues): Promise
     cost: m(12000),
     residualValue: 0,
     vatInputTaxAmount: m(1800),
+    vatInitialRecoveryPct: 100, // P-1: stated, never defaulted
   });
 
   // Phase 15: an APPROVED 2026 base budget — so /budgets lists a row, /budgets/:id is crawlable and the

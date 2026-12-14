@@ -276,7 +276,20 @@ export const assetsService = {
     if (residualValue > cost) throw new BusinessRuleError(422, { code: "residual_value_invalid", error: "The residual value cannot exceed the cost (IAS 16.53).", field: "residualValue" });
     const depreciationMethod = body.depreciationMethod == null ? category.defaultMethod : assertMethod(body.depreciationMethod, "depreciationMethod");
     const vatInputTaxAmount = body.vatInputTaxAmount == null ? 0 : assertAmount(body.vatInputTaxAmount, "vatInputTaxAmount", { min: 0, allowZero: true });
-    const vatInitialRecoveryPct = body.vatInitialRecoveryPct == null ? (vatInputTaxAmount > 0 ? 100 : category.vatCapitalAssetClass === "not_capital" ? 100 : 100) : assertPct(body.vatInitialRecoveryPct, "vatInitialRecoveryPct");
+    // 🔴 The recovery is STATED, never defaulted (owner 2026-12-14, Stage 1c P-1; VAT IR Art. 50(1)(d), 50(2)). A bill
+    // that capitalises this asset claims its VAT, or adds it to the cost at 0 % (capitalisation.service), so an assumed
+    // 100 claimed a restricted vehicle's VAT in full. Refused whatever the input VAT: the bill carries the VAT, and the
+    // asset's own field is often blank. An empty string is not a statement (Number("") is 0).
+    const recoveryStated = body.vatInitialRecoveryPct != null && !(typeof body.vatInitialRecoveryPct === "string" && body.vatInitialRecoveryPct.trim() === "");
+    if (!recoveryStated) {
+      throw new BusinessRuleError(422, {
+        code: "asset_vat_recovery_required",
+        error: "State the input-VAT recovery % of this asset: 100 if its input VAT is deductible, 0 if it is not, for example a restricted motor vehicle (VAT IR Art. 50(1)(d) and 50(2)), which then records why. A bill that capitalises the asset claims its VAT or adds it to the cost by this figure, so it is never assumed. Nothing was saved.",
+        errorAr: "حدّد نسبة استرداد ضريبة المدخلات لهذا الأصل: 100 إذا كانت ضريبة مدخلاته قابلة للخصم، و0 إذا لم تكن كذلك، كالمركبة المقيدة (المادة 50(1)(د) و50(2) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة)، ويُسجَّل حينئذٍ سبب عدم الخصم. فالفاتورة التي ترسمل الأصل تخصم ضريبته أو تضيفها إلى تكلفته بحسب هذه النسبة، لذلك لا تُفترض. لم يُحفظ شيء.",
+        field: "vatInitialRecoveryPct",
+      });
+    }
+    const vatInitialRecoveryPct = assertPct(body.vatInitialRecoveryPct, "vatInitialRecoveryPct");
     const vatNonDeductibleReason = typeof body.vatNonDeductibleReason === "string" && body.vatNonDeductibleReason.trim() ? body.vatNonDeductibleReason.trim() : null;
     if (vatInitialRecoveryPct === 0 && vatInputTaxAmount === 0 && !vatNonDeductibleReason && category.vatCapitalAssetClass !== "not_capital") {
       // a capital asset whose input tax was NOT deducted names why (Art. 50: restricted vehicle, private use…) — the fact the Art. 52 regime and a later sale (Art. 50(3)) read

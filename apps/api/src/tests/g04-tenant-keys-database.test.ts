@@ -84,7 +84,7 @@ describeMaybe("G04 — composite tenant keys refuse a cross-tenant reference fro
         vendor: (await api(w, "POST", "/vendors", { name: `G04K vendor ${w}`, residency: "resident" })).body.id,
       };
       fx[w].category = (await api(w, "POST", "/asset-categories", { name: `G04K cat ${w}`, defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" })).body.id;
-      fx[w].asset = (await api(w, "POST", "/assets", { name: `G04K asset ${w}`, categoryId: fx[w].category, acquisitionDate: TODAY, cost: 1000 })).body.id;
+      fx[w].asset = (await api(w, "POST", "/assets", { name: `G04K asset ${w}`, categoryId: fx[w].category, acquisitionDate: TODAY, cost: 1000, vatInitialRecoveryPct: 100 })).body.id;
       const inv = await api(w, "POST", "/invoices", { invoiceNumber: `G04K-${w}`, date: TODAY, customerId: fx[w].customer, items: [{ description: "S", quantity: 1, unitPrice: 10, vatRate: 15 }] });
       expect(inv.status).toBe(201);
       fx[w].invoiceItem = (await pool.query(`SELECT id FROM invoice_items WHERE invoice_id = $1`, [inv.body.id])).rows[0].id;
@@ -95,7 +95,7 @@ describeMaybe("G04 — composite tenant keys refuse a cross-tenant reference fro
     fx.x2 = {
       category: (await inTenant(org.x, co.x2, uid.x, () => assetsService.createCategory({ name: "G04K x2 cat", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, uid.x))).id,
     };
-    fx.x2.asset = (await inTenant(org.x, co.x2, uid.x, () => assetsService.create({ name: "G04K x2 asset", categoryId: fx.x2.category, acquisitionDate: TODAY, cost: 1000 }, uid.x)) as any).id;
+    fx.x2.asset = (await inTenant(org.x, co.x2, uid.x, () => assetsService.create({ vatInitialRecoveryPct: 100, name: "G04K x2 asset", categoryId: fx.x2.category, acquisitionDate: TODAY, cost: 1000 }, uid.x)) as any).id;
     const x2inv: any = await inTenant(org.x, co.x2, uid.x, () => invoicesService.create({ invoiceNumber: "G04K-x2", date: TODAY, customerId: fx.x.customer, items: [{ description: "S", quantity: 1, unitPrice: 10, vatRate: 15 }] }, uid.x));
     fx.x2.invoiceItem = (await pool.query(`SELECT id FROM invoice_items WHERE invoice_id = $1`, [x2inv.id])).rows[0].id;
   }, 120_000);
@@ -156,7 +156,7 @@ describeMaybe("G04 — composite tenant keys refuse a cross-tenant reference fro
   });
 
   it("🔴 API: the refusals surface as ONE controlled 422 reference_not_found — never a raw 500 or a database sentence", async () => {
-    const custodian = (v: number) => api("x", "POST", "/assets", { name: "G04K api", categoryId: fx.x.category, acquisitionDate: TODAY, cost: 100, custodianUserId: v });
+    const custodian = (v: number) => api("x", "POST", "/assets", { name: "G04K api", categoryId: fx.x.category, acquisitionDate: TODAY, cost: 100, custodianUserId: v, vatInitialRecoveryPct: 100 });
     const foreign = await custodian(uid.y);
     const missing = await custodian(MISSING);
     expect(foreign.status, JSON.stringify(foreign.body)).toBe(422);

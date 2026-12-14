@@ -16964,7 +16964,7 @@ components:
         usefulLifeMonths: { type: ["integer", "null"], minimum: 1, maximum: 1200, description: "Default: the category's." }
         depreciationMethod: { type: ["string", "null"], enum: [straight_line, declining_balance, units_of_production, null] }
         vatInputTaxAmount: { type: ["number", "null"], minimum: 0 }
-        vatInitialRecoveryPct: { type: ["number", "null"], minimum: 0, maximum: 100 }
+        vatInitialRecoveryPct: { type: ["number", "null"], minimum: 0, maximum: 100, description: "Must be stated: 100 if the input VAT is deductible, 0 if not (VAT IR Art. 50). Never defaulted; an asset without it is refused (422 asset_vat_recovery_required)." }
         vatNonDeductibleReason: { type: ["string", "null"], maxLength: 500, description: "Required when a capital asset's recovery is 0 % (VAT IR Art. 50)." }
         sourceReference: { type: ["string", "null"], maxLength: 200 }
         notes: { type: ["string", "null"], maxLength: 2000 }
