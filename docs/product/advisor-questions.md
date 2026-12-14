@@ -753,6 +753,15 @@ open there: July 2026 is 20% in total, and each step falls on 1 July. No rate ch
   years already shown. **Status:** open; nothing changes until it is answered.
   **Source status:** VERIFIED: Art. 22, the Bureau of Experts consolidated Arabic text,
   read 2026-12-03.
+- **TX-5. How is a partial recovery split across lines of different categories or rates?
+  (added 2026-12-14, owner).** After the bad-debt relief of VAT IR Art. 40(7), consideration
+  received later is declared on a tax invoice under Art. 40(9). When the original invoice has
+  lines of more than one tax category (for example a standard-rated line and a zero-rated
+  line) or more than one rate, and only part of the consideration is recovered: is the
+  recovered amount split in proportion to the original's lines, allocated to particular
+  lines, or declared some other way? **Until it is answered:** a recovery against such an
+  invoice is refused with an explanation; an invoice of one category and one rate is
+  unaffected. **Status:** open; not sent.
 
 ### For the PDPL adviser
 

@@ -69,6 +69,7 @@ import { splitGross } from "./advanceInvoices.service";
 import { assertTaxPointPeriodOpen } from "./advanceInvoices.service";
 import { isIntegerId } from "../lib/inputGuards";
 import { periodRecordsService } from "./periodRecords.service";
+import { CATEGORY_WORDS, filedCategory, type VatCategory } from "./creditNotes";
 
 const TOL = 0.005;
 const num = (v: unknown) => (v == null ? 0 : Number(v));
@@ -114,6 +115,30 @@ async function recoveryRateOf(recovered: Invoice, lineCategory: string | null, b
     throw new BusinessRuleError(422, { code: "recovery_rate_unknown", error: `${recovered.invoiceNumber} is a migrated opening item whose VAT rate the migration did not record; state the rate the original tax invoice carried (vatRate) to declare the recovery.`, field: "vatRate" });
   }
   return { rate: round2(rate), category };
+}
+
+/**
+ * 🔴 An Art. 40(9) recovery declares the VAT on the consideration recovered at ONE rate under ONE category. How a
+ * partial recovery is split across lines of different categories or rates is an open tax-adviser question
+ * (docs/product/advisor-questions.md), so an original of more than one is REFUSED by name rather than declared at a
+ * blended rate under its first line's category (owner 2026-12-14, Stage 1c P-2). Categories are read as the VAT return
+ * files them (`filedCategory`). A migrated opening item carries no lines: its rate is the migration's record.
+ */
+function assertOneCategoryAndRate(recovered: Invoice, items: { taxCategoryCode: string | null; vatRate: string | null; vatAmount: string | null }[]): void {
+  const treatments = new Map<string, { category: VatCategory; rate: number }>();
+  for (const it of items) {
+    const t = { category: filedCategory(it.taxCategoryCode, num(it.vatAmount)), rate: round2(num(it.vatRate)) };
+    treatments.set(`${t.category}|${t.rate}`, t);
+  }
+  const all = [...treatments.values()];
+  if (new Set(all.map((t) => t.category)).size <= 1 && new Set(all.map((t) => t.rate)).size <= 1) return;
+  const list = (lang: "en" | "ar") => all.map((t) => `${CATEGORY_WORDS[t.category][lang]} ${t.rate}%`).join(lang === "ar" ? "، " : ", ");
+  throw new BusinessRuleError(422, {
+    code: "recovery_mixed_tax_lines",
+    error: `${recovered.invoiceNumber} has lines of more than one VAT category or rate (${list("en")}). A tax invoice under Art. 40(9) declares the VAT on the amount recovered at the original's rate, and how a partial recovery is split between categories or rates has not been decided, so this recovery is not declared at one blended rate. Nothing was saved; ask your tax adviser how to declare it.`,
+    errorAr: `تتضمن ${recovered.invoiceNumber} بنودًا بأكثر من فئة أو نسبة ضريبية (${list("ar")}). وفاتورة الاسترداد بموجب المادة 40(9) من اللائحة تُقرّ ضريبة المبلغ المسترد بنسبة الفاتورة الأصلية، ولم يُحسم بعدُ كيف يُوزَّع الاسترداد الجزئي بين الفئات أو النسب، لذلك لا يُقرّ هذا الاسترداد بنسبة مختلطة واحدة. لم يُحفظ شيء؛ استشر مستشارك الضريبي في كيفية إقراره.`,
+    field: "id",
+  });
 }
 
 export const badDebtService = {
@@ -308,7 +333,9 @@ export const badDebtService = {
     const date = payment.paidAt;
     await assertTaxPointPeriodOpen({ id: payment.id, paidAt: payment.paidAt });
 
-    const [line] = await invoicesRepository.itemsByInvoice(recovered.id);
+    const originalItems = await invoicesRepository.itemsByInvoice(recovered.id);
+    assertOneCategoryAndRate(recovered, originalItems);
+    const [line] = originalItems;
     const { rate, category } = await recoveryRateOf(recovered, line?.taxCategoryCode ?? null, body.vatRate);
     const split = splitGross(gross, rate);
     const [cust] = await customersRepository.findById(recovered.customerId!);

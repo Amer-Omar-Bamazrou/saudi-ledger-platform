@@ -508,7 +508,7 @@ export async function assertNoteIsValid(input: {
 // CATEGORY (its amount before VAT as well as its VAT) is the owner's decision D2, not a text of the Regulations; the
 // words of that refusal therefore cite no article. Evidence and sources: the AR-2 PR record.
 
-type VatCategory = "S" | "Z" | "E" | "O";
+export type VatCategory = "S" | "Z" | "E" | "O";
 
 /** One VAT treatment of the ORIGINAL — what a note line may take. `rate` null: a migration record that stated none. */
 export interface NoteTreatment {
@@ -527,7 +527,7 @@ export interface NoteLineFacts {
   total?: unknown;
 }
 
-const CATEGORY_WORDS: Record<VatCategory, { en: string; ar: string }> = {
+export const CATEGORY_WORDS: Record<VatCategory, { en: string; ar: string }> = {
   S: { en: "standard-rated", ar: "خاضع للنسبة الأساسية" },
   Z: { en: "zero-rated", ar: "خاضع لنسبة الصفر" },
   E: { en: "exempt", ar: "معفى من الضريبة" },
@@ -541,7 +541,7 @@ const rateOf = (v: unknown): number | null => (v == null || v === "" || !Number.
 const fmtRate = (r: number): string => (Number.isInteger(r) ? String(r) : r.toFixed(2));
 
 /** The category a line is FILED under — the VAT return's own reading (reports.service): no recorded category files as S when the line carries VAT, else Z. */
-function filedCategory(code: string | null | undefined, vat: number): VatCategory {
+export function filedCategory(code: string | null | undefined, vat: number): VatCategory {
   const c = textOf(code)?.toUpperCase();
   return c === "S" || c === "Z" || c === "E" || c === "O" ? c : vat > 0 ? "S" : "Z";
 }
