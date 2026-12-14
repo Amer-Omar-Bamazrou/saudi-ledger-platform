@@ -69,7 +69,7 @@ test.beforeAll(async () => {
     // category the tenant happens to have: the assertion below is about Art.
     // 52(2) capping a 10-year asset at six years, and a category default of 48
     // months would turn it into an assertion about the category instead.
-    cost: 100000, vatInputTaxAmount: 15000, usefulLifeMonths: 120,
+    cost: 100000, vatInputTaxAmount: 15000, vatInitialRecoveryPct: 100, usefulLifeMonths: 120,
   });
   assetId = asset.id;
   assetNumber = asset.assetNumber;

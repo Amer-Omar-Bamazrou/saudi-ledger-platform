@@ -139,7 +139,7 @@ describeMaybe("G60 — the month-end runs, each item in its own savepoint (real 
   const count = async (q: string, p: unknown[]) => Number((await one(q, p)).n);
 
   async function capitalised(orgId: string, companyId: string, userId: number, vendorId: number, categoryId: number, n: string, cost: number): Promise<Asset> {
-    const asset = await h.inTenant(orgId, companyId, userId, () => assetsService.create({ name: `G60 asset ${n}`, categoryId, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost, residualValue: 0, vatInputTaxAmount: cost * 0.15 }, userId));
+    const asset = await h.inTenant(orgId, companyId, userId, () => assetsService.create({ vatInitialRecoveryPct: 100, name: `G60 asset ${n}`, categoryId, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost, residualValue: 0, vatInputTaxAmount: cost * 0.15 }, userId));
     const bill = await h.inTenant(orgId, companyId, userId, () => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: `G60FIX-SUP-${n}`, billNumber: `G60FIX-BILL-${n}`, date: "2026-07-01", vendorId, subtotal: cost, vatAmount: cost * 0.15, total: cost * 1.15, capitalisesAssetId: asset.id, items: [{ description: "Asset purchase", quantity: 1, unitPrice: cost }] }, userId));
     await h.inTenant(orgId, companyId, userId, () => billsService.approve(bill.id, {}, userId));
     const number = (await one(`SELECT asset_number FROM fixed_assets WHERE id = $1`, [asset.id])).asset_number as string;

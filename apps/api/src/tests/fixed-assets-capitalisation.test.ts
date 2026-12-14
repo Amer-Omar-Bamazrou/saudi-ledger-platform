@@ -105,7 +105,7 @@ describeMaybe("FA-B — capitalisation, the monthly run, the estimate change (re
   afterAll(cleanup);
 
   it("🔴 row 2 — a bill that buys an asset posts Dr asset cost 100,000 · Dr VAT_INPUT 15,000 / Cr AP 115,000; the asset is IN SERVICE on that entry with its 48-row schedule stored; NO expense account moves", async () => {
-    const draft = await inTenant(() => assetsService.create({ name: "Laptop fleet", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 100_000, residualValue: 10_000, vatInputTaxAmount: 15_000 }, userId));
+    const draft = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Laptop fleet", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 100_000, residualValue: 10_000, vatInputTaxAmount: 15_000 }, userId));
     laptopId = draft.id;
     expect(draft.status).toBe("draft");
     const expenseBefore = await gl("DEPRECIATION_EXPENSE");
@@ -126,9 +126,9 @@ describeMaybe("FA-B — capitalisation, the monthly run, the estimate change (re
     expect(a.events.map((e) => e.kind)).toEqual(["created", "capitalised"]);
     // a second bill cannot capitalise it again, and the refusals are named
     await expectRefusal(buyAsset(laptopId, "BILL-FA-DUP", "2026-03-11", 100_000, 15_000), 409, "asset_not_draft");
-    const noDate = await inTenant(() => assetsService.create({ name: "Not ready", categoryId: catId, acquisitionDate: "2026-03-10", cost: 500 }, userId));
+    const noDate = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Not ready", categoryId: catId, acquisitionDate: "2026-03-10", cost: 500 }, userId));
     await expectRefusal(buyAsset(noDate.id, "BILL-FA-ND", "2026-03-11", 500, 75), 422, "available_for_use_date_required");
-    const mismatch = await inTenant(() => assetsService.create({ name: "Wrong cost", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-10", cost: 900 }, userId));
+    const mismatch = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Wrong cost", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-10", cost: 900 }, userId));
     await expectRefusal(buyAsset(mismatch.id, "BILL-FA-MM", "2026-03-11", 1000, 150), 422, "asset_cost_mismatch");
     // nothing partial: the refused bills did not post
     expect((await pool.query(`SELECT count(*)::int n FROM journal_entries WHERE organization_id = $1 AND entry_number LIKE 'BILL-BILL-FA-%'`, [orgId])).rows[0].n).toBe(1);
@@ -252,7 +252,7 @@ describeMaybe("FA-B — capitalisation, the monthly run, the estimate change (re
   }, 120_000);
 
   it("🔴 row 9 — the last period leaves carrying = residual, the asset reads fully depreciated (still on the balance sheet) and a further run is refused by name", async () => {
-    const short = await inTenant(() => assetsService.create({ name: "Printer", categoryId: catId, acquisitionDate: "2026-06-01", availableForUseDate: "2026-06-01", cost: 1_000, residualValue: 100, usefulLifeMonths: 2 }, userId));
+    const short = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Printer", categoryId: catId, acquisitionDate: "2026-06-01", availableForUseDate: "2026-06-01", cost: 1_000, residualValue: 100, usefulLifeMonths: 2 }, userId));
     await buyAsset(short.id, "BILL-FA-PR", "2026-06-01", 1_000, 150);
     for (const period of ["2026-06", "2026-07"]) await inTenant(() => assetCapitalisationService.depreciate(short.id, { period }, userId));
     const a = await inTenant(() => assetsService.getById(short.id));

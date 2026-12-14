@@ -96,7 +96,7 @@ describeMaybe("13B-2 D-3/D-7 — supplier notes against a bill that capitalised 
     await pool.query(`INSERT INTO organization_memberships (user_id, organization_id, role, status) VALUES ($1,$2,'admin','active')`, [userId, orgId]);
     vendorId = (await pool.query(`INSERT INTO vendors (organization_id, name, tax_number) VALUES ($1,'Equipment Supplier','300000000000003') RETURNING id`, [orgId])).rows[0].id;
     const cat = await inTenant(() => assetsService.createCategory({ name: "Computers", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, userId));
-    const asset = await inTenant(() => assetsService.create({ name: "Laptop fleet", categoryId: cat.id, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 10_000, residualValue: 1_000, vatInputTaxAmount: 1_500 }, userId));
+    const asset = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Laptop fleet", categoryId: cat.id, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 10_000, residualValue: 1_000, vatInputTaxAmount: 1_500 }, userId));
     assetId = asset.id;
     // the capitalising bill and an ordinary bill, entered and approved through the product's own paths
     const cap = await inTenant(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: "NCAP-INV-1", billNumber: "NCAP-B1", date: "2026-03-10", vendorId, subtotal: 10_000, vatAmount: 1_500, total: 11_500, capitalisesAssetId: assetId } as never, userId) as Promise<{ id: number }>);

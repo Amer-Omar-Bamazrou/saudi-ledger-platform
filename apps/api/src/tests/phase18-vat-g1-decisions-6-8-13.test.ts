@@ -73,7 +73,7 @@ describeMaybe("Phase 18 G1 — VAT invoices: decisions 6, 8 and 13", () => {
   /** An asset bought and capitalised through the product's own paths (fixed-assets-disposal's set-up). */
   const assetInService = async (name: string, cost: number, lifeMonths: number, available: string) => {
     const draft = await h.inTenant(orgId, companyId, userId, () => assetsService.create({
-      name, categoryId: catId, acquisitionDate: available, availableForUseDate: available, cost, usefulLifeMonths: lifeMonths, vatInputTaxAmount: Math.round(cost * 15) / 100,
+      name, categoryId: catId, acquisitionDate: available, availableForUseDate: available, cost, usefulLifeMonths: lifeMonths, vatInputTaxAmount: Math.round(cost * 15) / 100, vatInitialRecoveryPct: 100,
     }, userId));
     const b = await h.inTenant(orgId, companyId, userId, () => billsService.create({
       supplierDocumentKind: "tax_invoice", vendorReference: `SUP-${name}`, date: available, vendorId,

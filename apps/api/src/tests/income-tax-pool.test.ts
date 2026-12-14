@@ -157,7 +157,7 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
     // 🔴 BOUGHT 2025-12-20, IN SERVICE 2026-01-05. Art. 17(e) counts assets IN
     // USE, so this is a 2026 addition — and a register keying on the purchase
     // date would put it in 2025. The two dates are a year apart on purpose.
-    const press = await inTenant(() => assetsService.create({ name: "Hydraulic press", categoryId: machineryCat, acquisitionDate: "2025-12-20", availableForUseDate: "2026-01-05", cost: 200_000 }, userId));
+    const press = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Hydraulic press", categoryId: machineryCat, acquisitionDate: "2025-12-20", availableForUseDate: "2026-01-05", cost: 200_000 }, userId));
     pressId = press.id;
 
     // Before the bill it is a DRAFT — not in use, not in the pool. The absence
@@ -192,7 +192,7 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
 
   it("🔴 a disposal takes 50 % of its COMPENSATION out of the pool in each of two years, and the group's own assets decide whether Art. 17(i) is even available", async () => {
     // A desk in group 5, in service 2026-03, scrapped 2026-09 for nothing.
-    const desk = await inTenant(() => assetsService.create({ name: "Reception desk", categoryId: furnitureCat, acquisitionDate: "2026-03-01", availableForUseDate: "2026-03-01", cost: 12_000 }, userId));
+    const desk = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Reception desk", categoryId: furnitureCat, acquisitionDate: "2026-03-01", availableForUseDate: "2026-03-01", cost: 12_000 }, userId));
     deskId = desk.id;
     await buyAsset(deskId, "BILL-FA-E-2", "2026-03-01", 12_000);
 
@@ -281,7 +281,7 @@ describeMaybe("FA-E — the Income Tax Law Art. 17 pool (real rows)", () => {
     try {
       const otherVendor = (await pool.query(`INSERT INTO vendors (organization_id, name, tax_number) VALUES ($1,'Other Supplier','300000000000003') RETURNING id`, [otherOrg])).rows[0].id;
       const cat = await inOther(() => assetsService.createCategory({ name: "Other machinery", defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, userId));
-      const a = await inOther(() => assetsService.create({ name: "Other lathe", categoryId: cat.id, acquisitionDate: "2026-02-01", availableForUseDate: "2026-02-01", cost: 500_000 }, userId));
+      const a = await inOther(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Other lathe", categoryId: cat.id, acquisitionDate: "2026-02-01", availableForUseDate: "2026-02-01", cost: 500_000 }, userId));
       await inOther(() => incomeTaxPoolService.declare({ incomeTaxGroup: 3, taxYear: 2024, closingBalanceDeclared: 0, additionsDeclared: 0, disposalsDeclared: 0 }, userId));
 
       const g3Of = (r: Awaited<ReturnType<typeof incomeTaxPoolService.report>>) =>

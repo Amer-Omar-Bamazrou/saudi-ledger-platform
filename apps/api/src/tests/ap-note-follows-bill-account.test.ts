@@ -200,7 +200,7 @@ describeMaybe("AP-1 — a supplier note posts to the account its bill posted to"
 
   it("🔴 a fixed-asset bill: a credit or debit note against it stays REFUSED, and posts nothing", async () => {
     const cat = await inTenant(() => assetsService.createCategory({ name: "Computers", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, userId));
-    const asset = await inTenant(() => assetsService.create({ name: "Laptop fleet", categoryId: cat.id, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 10_000, residualValue: 1_000, vatInputTaxAmount: 1_500 }, userId));
+    const asset = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Laptop fleet", categoryId: cat.id, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 10_000, residualValue: 1_000, vatInputTaxAmount: 1_500 }, userId));
     const cap = await inTenant(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: "NFA-CAP-1", billNumber: "NFA-CAP", date: "2026-03-10", vendorId, subtotal: 10_000, vatAmount: 1_500, total: 11_500, capitalisesAssetId: asset.id } as never, userId) as Promise<{ id: number }>);
     await inTenant(() => billsService.approve(cap.id, {}, userId));
     const before = await balances();

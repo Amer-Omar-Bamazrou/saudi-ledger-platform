@@ -77,7 +77,7 @@ describeMaybe("FA-G — the fixed-asset report and its reconciliation (real rows
     catId = (await inTenant(() => assetsService.createCategory({ name: "Plant", defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, userId))).id;
 
     // KEPT: in service 2026-01-31, two months depreciated.
-    const kept = await inTenant(() => assetsService.create({ name: "Lathe", categoryId: catId, acquisitionDate: "2026-01-31", availableForUseDate: "2026-01-31", cost: 60_000 }, userId));
+    const kept = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Lathe", categoryId: catId, acquisitionDate: "2026-01-31", availableForUseDate: "2026-01-31", cost: 60_000 }, userId));
     keptId = kept.id;
     await buyAsset(keptId, "BILL-FA-G-1", "2026-01-31", 60_000);
     await inTenant(() => assetCapitalisationService.depreciate(keptId, { period: "2026-01" }, userId));
@@ -85,7 +85,7 @@ describeMaybe("FA-G — the fixed-asset report and its reconciliation (real rows
 
     // 🔴 BOUGHT AND SCRAPPED INSIDE THE SAME WINDOW — invisible to any
     // roll-forward assembled from two balance snapshots.
-    const sold = await inTenant(() => assetsService.create({ name: "Test rig", categoryId: catId, acquisitionDate: "2026-02-28", availableForUseDate: "2026-02-28", cost: 12_000 }, userId));
+    const sold = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Test rig", categoryId: catId, acquisitionDate: "2026-02-28", availableForUseDate: "2026-02-28", cost: 12_000 }, userId));
     soldId = sold.id;
     await buyAsset(soldId, "BILL-FA-G-2", "2026-02-28", 12_000);
     await inTenant(() => assetDisposalService.dispose(soldId, { kind: "scrapped", date: "2026-03-31", reason: "Failed acceptance" }, userId));

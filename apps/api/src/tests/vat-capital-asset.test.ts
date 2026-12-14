@@ -114,7 +114,7 @@ describeMaybe("FA-F — the VAT IR Art. 52 capital-asset adjustment (real rows)"
     await pool.query(`UPDATE companies SET vat_tax_period = 'quarterly' WHERE id = $1`, [companyId]);
 
     // 100,000 + 15,000 VAT, recovered in full, available 2025-05-20.
-    const machine = await inTenant(() => assetsService.create({ name: "Press line", categoryId: catId, acquisitionDate: "2025-05-20", availableForUseDate: "2025-05-20", cost: 100_000, vatInputTaxAmount: 15_000 }, userId));
+    const machine = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Press line", categoryId: catId, acquisitionDate: "2025-05-20", availableForUseDate: "2025-05-20", cost: 100_000, vatInputTaxAmount: 15_000 }, userId));
     machineId = machine.id;
     await buyAsset(machineId, "BILL-FA-F-1", "2025-05-20", 100_000, 15_000);
 

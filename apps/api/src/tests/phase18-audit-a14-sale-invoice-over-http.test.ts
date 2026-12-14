@@ -37,7 +37,7 @@ describeMaybe("Phase 18 audit A14 — a sale invoice keeps the asset it sells, o
   };
   const inService = async (name: string) => {
     const categoryId = (await ok("POST", "/asset-categories", { name: `${name} category`, defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" })).id;
-    const asset = await ok("POST", "/assets", { name, categoryId, acquisitionDate: "2026-01-05", availableForUseDate: "2026-01-05", cost: 1000 });
+    const asset = await ok("POST", "/assets", { name, categoryId, acquisitionDate: "2026-01-05", availableForUseDate: "2026-01-05", cost: 1000, vatInitialRecoveryPct: 100 });
     const bill = await ok("POST", "/bills", {
       vendorId, billNumber: `A14-CAP-${name}`, supplierDocumentKind: "tax_invoice", vendorReference: `A14-SUP-${name}`,
       date: "2026-01-05", dueDate: "2026-02-05", subtotal: 1000, vatAmount: 150, total: 1150, items: [], capitalisesAssetId: asset.id,

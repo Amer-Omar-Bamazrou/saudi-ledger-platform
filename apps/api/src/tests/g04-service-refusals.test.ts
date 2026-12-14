@@ -78,10 +78,10 @@ describeMaybe("G04 — the service layer refuses before the database is asked", 
         income: await sys(org[w], "OTHER_INCOME"),
       };
       const cat: any = await run(() => assetsService.createCategory({ name: `G04V cat ${w}`, defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, uid[w]));
-      fx[w].asset = ((await run(() => assetsService.create({ name: `G04V asset ${w}`, categoryId: cat.id, acquisitionDate: TODAY, cost: 1000 }, uid[w]))) as any).id;
+      fx[w].asset = ((await run(() => assetsService.create({ vatInitialRecoveryPct: 100, name: `G04V asset ${w}`, categoryId: cat.id, acquisitionDate: TODAY, cost: 1000 }, uid[w]))) as any).id;
     }
     const cat2: any = await inX2(() => assetsService.createCategory({ name: "G04V cat x2", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, uid.x));
-    fx.x2 = { asset: ((await inX2(() => assetsService.create({ name: "G04V asset x2", categoryId: cat2.id, acquisitionDate: TODAY, cost: 1000 }, uid.x))) as any).id };
+    fx.x2 = { asset: ((await inX2(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "G04V asset x2", categoryId: cat2.id, acquisitionDate: TODAY, cost: 1000 }, uid.x))) as any).id };
   }, 120_000);
 
   afterEach(() => { vi.restoreAllMocks(); });

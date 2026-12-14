@@ -125,7 +125,7 @@ describeMaybe("Phase 18 S1 · G60 proof — a run that answers 2xx for work that
     // Two assets, capitalised through the product's own path (a bill that buys each), both due from 2026-07.
     const cat = await inCo(() => assetsService.createCategory({ name: "S1 G60 Computers", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, adminId));
     for (const n of [1, 2]) {
-      const asset = await inCo(() => assetsService.create({ name: `S1 G60 asset ${n}`, categoryId: cat.id, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost: 12_000, residualValue: 0, vatInputTaxAmount: 1_800 }, adminId));
+      const asset = await inCo(() => assetsService.create({ vatInitialRecoveryPct: 100, name: `S1 G60 asset ${n}`, categoryId: cat.id, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost: 12_000, residualValue: 0, vatInputTaxAmount: 1_800 }, adminId));
       const bill = await inCo(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: `S1G60-SUP-${n}`, billNumber: `S1G60-BILL-${n}`, date: "2026-07-01", vendorId, subtotal: 12_000, vatAmount: 1_800, total: 13_800, capitalisesAssetId: asset.id, items: [{ description: "Asset purchase", quantity: 1, unitPrice: 12_000 }] }, adminId));
       await inCo(() => billsService.approve(bill.id, {}, adminId));
     }
