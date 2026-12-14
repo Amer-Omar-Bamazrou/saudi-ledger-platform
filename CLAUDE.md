@@ -58,7 +58,7 @@ When in doubt, favor evolving the existing system over replacing it.
 [`docs/history/milestone-as-built-records.md`](docs/history/milestone-as-built-records.md).
 
 **2026-09-20** — 🔴 **BATCH 1B (D-4) + 1C MERGED**; A4/A5 as invariants (§4); follow-ups built ([`1C pack`](docs/product/batch-1c-migration-opening-balances-decision-pack.md) §17). Open: the partly-settled item (§16.12.5), the PIH question (ZATCA).
-**2026-09-22** — 🔴 **FIXED ASSETS FA-A…FA-H BUILT**; its four invariants are in the [`pack`](docs/product/fixed-assets-decision-pack.md) §20–§27. 🔴 THREE CLOCKS (fiscal year · tax period · accounting life) — none stands in for another.
+**2026-09-22** — 🔴 **FIXED ASSETS FA-A…FA-H BUILT**; its four invariants are in the [`pack`](docs/product/fixed-assets-decision-pack.md) §20–§27.
 **2026-09-22** — 🔴 **PHASE 11 BUILT: A1–A4, and AP AS A SUBLEDGER (B3–B7 + B8’s foundation)** ([`pack`](docs/product/phase-11-deep-accounting-ap-decision-pack.md) §16–§17). Its invariants are §4. 🔴 **IAS 37.11: an ACCRUAL credits ACCRUED_LIABILITIES, NEVER AP**; refused by name. `spreadOverPeriods` (`lib/money.ts`) is the ONE split convention.
 **2026-09-27** — 🔴 **PHASE 13 13A/13C/13E BUILT, accountant X1–X5 APPLIED** ([`pack`](docs/product/phase-13-expenses-decision-pack.md) §9); 13D waits on P13-N1.
 **2026-10-03 → 11-19** — 🔴 **MERGED: PHASES 14+15 (#189), 16+17 (#190), RATE LIMITING (#191); PHASE 18 #192–#306, CLOSED 11-06; CARRY-OVER #309–#318; AUDIT ROUND #319–#337; OWNER DECISIONS #339–#347**. Record: [`standing check`](docs/history/phase-18-standing-check.md).
@@ -535,6 +535,7 @@ advisor · mail provider · R1 design · deployment + Groq.
 | **A2 bank feeds** | Same blocker (a SAMA-licensed provider needs a Saudi CR). | Conversations stay useful without the entity; **signatures do not.** |
 | **L1** | Invoice "send". | Once B1's mail provider is wired. |
 | **L3** | **VERIFICATION-GATE SLA — an owner-process question no code closes.** Signup lands in `pending_review`; business routes 403 until an operator approves. Deliberate KYC, but the WAIT is undefined. | Owner decides the turnaround, who staffs it, and what the pending screen promises. |
+| **P-4** (Gate T: before the first tenant) | 🔴 **No tenant with VAT-exempt sales**: input VAT is claimed in full, with no VAT IR Art. 51 apportionment. | Art. 51 built. |
 
 
 ### Deployment-time — cannot be closed from code
@@ -560,7 +561,7 @@ advisor · mail provider · R1 design · deployment + Groq.
 | **Official identity documents** | PDPL adviser: destroy verification copies after approval, or only limit access? |
 | **GOSI enquiry** | Two open questions: `owner-actions.md` 6. |
 | **QR tags 1, 3** | Q-J, Q-K: tax adviser. |
-| **C10** (Block C) | 🔴 Zakat base content — M17.3/M17.4 HELD on it. Ask C1 (the minimum-base rule) FIRST: the one answer that changes architecture, not arithmetic. |
+| **C10** (Block C) | Zakat base: the M17.3/M17.4 hold was lifted 2026-10-04 (built in Phase 16). Open: Z-1…Z-8, tax adviser. |
 | **C12 leftovers** (Block D) | D1 audit practice vs number gaps; D2 the Arabic prevails and our reading rests on متسلسل. |
 | **Invoice dating** (Block F) | 🔴 The closed-period policy is REASONED-NOT-VERIFIED (known-issues file, "INVOICE DATING INTO CLOSED MONTHS"); the question is whether Saudi practice permits ANY exception. |
 

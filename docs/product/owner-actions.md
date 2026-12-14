@@ -52,10 +52,10 @@ shortens it; only the owner can start it.
 closed-month exception question (whether Saudi practice permits any grace
 window or audited override on backdating into a closed period).
 
-- **Gates:** C10 — the Zakat tax content, on which **M17.3 and M17.4 are
-  held**; C7/C8 — inbound-capture retention and PDPL; the training-on-tenant-
-  data question; downstream, the AI (b)-citation widening and the opinion
-  register.
+- **Gates:** C10 — the Zakat tax content (the M17.3/M17.4 hold was lifted
+  2026-10-04; Z-1…Z-8 stay open for the tax adviser); C7/C8 — inbound-capture
+  retention and PDPL; the training-on-tenant-data question; downstream, the AI
+  (b)-citation widening and the opinion register.
 - **Ask C10's minimum-base question first** — it is the only one that changes
   architecture rather than arithmetic.
 - **Done when:** every block has a written answer, attributed and dated, and
