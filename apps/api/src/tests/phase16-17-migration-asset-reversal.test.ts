@@ -211,7 +211,7 @@ describeMaybe("Q3 — a reversed migration takes its fixed assets and every open
   };
   /** The UNRELATED activity, identical in A and C: a press brake bought on a bill on 2026-07-01 (24,000 + VAT 3,600), in service that day. */
   const buyPressBrake = async (run: Run, catId: number, tag: string) => {
-    const draft = await run(() => assetsService.create({ name: "Press brake", categoryId: catId, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost: 24_000, vatInputTaxAmount: 3_600 }, userId));
+    const draft = await run(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Press brake", categoryId: catId, acquisitionDate: "2026-07-01", availableForUseDate: "2026-07-01", cost: 24_000, vatInputTaxAmount: 3_600 }, userId));
     const bill = await run(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: `SUP-PB-${tag}`, billNumber: `Q3-NB-${tag}`, date: "2026-07-01", vendorId, subtotal: 24_000, vatAmount: 3_600, total: 27_600, capitalisesAssetId: draft.id, items: [{ description: "Press brake", quantity: 1, unitPrice: 24_000 }] }, userId));
     await run(() => billsService.approve(bill.id, {}, userId));
     return draft.id;

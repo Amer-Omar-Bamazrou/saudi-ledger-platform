@@ -81,7 +81,7 @@ describeMaybe("Phase 18 H-3 — DR-37: a note against an asset sale mirrors the 
     customerId = (await pool.query(`INSERT INTO customers (organization_id, name) VALUES ($1,'Buyer Co') RETURNING id`, [orgId])).rows[0].id;
     catId = (await inTenant(() => assetsService.createCategory({ name: "Machines", defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, userId))).id;
     // a lathe bought and capitalised, then SOLD by invoice (the disposal credits ASSET_DISPOSAL_GAIN_LOSS, not Sales)
-    const draft = await inTenant(() => assetsService.create({ name: "Lathe", categoryId: catId, acquisitionDate: "2026-01-01", availableForUseDate: "2026-01-01", cost: 100_000, usefulLifeMonths: 50, vatInputTaxAmount: 15_000 }, userId));
+    const draft = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Lathe", categoryId: catId, acquisitionDate: "2026-01-01", availableForUseDate: "2026-01-01", cost: 100_000, usefulLifeMonths: 50, vatInputTaxAmount: 15_000 }, userId));
     const bill = await inTenant(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: "SUP-H3", billNumber: `B-H3-${Date.now()}`, date: "2026-01-01", vendorId, subtotal: 100_000, vatAmount: 15_000, total: 115_000, capitalisesAssetId: draft.id, items: [] }, userId));
     await inTenant(() => billsService.approve(bill.id, {}, userId));
     const sale = await inTenant(() => invoicesService.create({ invoiceNumber: "H3-SELL-LATHE", date: "2026-05-20", customerId, disposesAssetId: draft.id, items: [{ description: "Lathe, used", quantity: 1, unitPrice: 95_000, vatRate: 15 }] }, userId));

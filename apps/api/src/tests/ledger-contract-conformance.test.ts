@@ -248,7 +248,7 @@ describeMaybe("ledger contract conformance — journal entries, payroll, employe
     const cats = await inTenant(() => assetsService.listCategories());
     conforms(ListAssetCategoriesResponse, cats, "listAssetCategories");
     expect(CreateAssetBody.safeParse({ name: "x", categoryId: cat.id, acquisitionDate: DATE, cost: -1 }).success).toBe(false);
-    const a = await inTenant(() => assetsService.create(CreateAssetBody.parse({ assetNumber: "FA-1", name: "Laptop", categoryId: cat.id, acquisitionDate: DATE, availableForUseDate: DATE, cost: 12000, residualValue: 0 }), userId));
+    const a = await inTenant(() => assetsService.create(CreateAssetBody.parse({ vatInitialRecoveryPct: 100, assetNumber: "FA-1", name: "Laptop", categoryId: cat.id, acquisitionDate: DATE, availableForUseDate: DATE, cost: 12000, residualValue: 0 }), userId));
     assetId = a.id;
     expect(a.status).toBe("draft");
     expect(a.carryingAmount).toBe(12000);

@@ -78,6 +78,12 @@ test.describe.serial("fixed assets, end to end", () => {
     await dlg.getByTestId("asset-cost").fill("24000");
     await dlg.getByTestId("asset-life").fill("24");
     await expect(dlg.getByTestId("asset-preview")).toContainText("1,000.00"); // 24,000 over 24 months
+    // 🔴 P-1 (2026-12-14): the input-VAT recovery is STATED, never assumed — the form does not register the asset until
+    // it is chosen. A compressor's VAT is deductible: 100 %.
+    await expect(dlg.getByTestId("asset-submit")).toBeDisabled();
+    await dlg.getByTestId("asset-vat-recovery").click();
+    await pickOption(page, /^100 % — the input VAT is deductible/);
+    await expect(dlg.getByTestId("asset-vat-reason")).toHaveCount(0); // the Art. 50 reason is asked only at 0 %
     await dlg.getByTestId("asset-submit").click();
     await expect(dlg).toBeHidden();
 
@@ -85,6 +91,7 @@ test.describe.serial("fixed assets, end to end", () => {
     const created = list.items.find((a) => a.name === "Compressor")!;
     assetId = created.id; assetNumber = created.assetNumber;
     expect(created.status).toBe("draft");
+    expect((await (await api.get(`/api/assets/${assetId}`)).json()).vatInitialRecoveryPct, "the recovery the user chose").toBe(100);
     // a draft moves NOTHING
     expect((await (await api.get("/api/journal-entries?limit=1")).json()).page.total).toBe(jeBefore);
     const full = await asset(assetId);

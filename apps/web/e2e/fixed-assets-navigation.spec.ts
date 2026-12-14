@@ -119,7 +119,7 @@ test.describe.serial("the fixed-asset area, reached by clicking", () => {
       categoryId = (await made.json()).id;
     }
     const created = await request.post("/api/assets", {
-      data: { name: "Nav walk asset", categoryId, acquisitionDate: "2026-01-05", cost: 1000 },
+      data: { name: "Nav walk asset", categoryId, acquisitionDate: "2026-01-05", cost: 1000, vatInitialRecoveryPct: 100 },
     });
     expect(created.ok(), await created.text()).toBe(true);
     const number = (await created.json()).assetNumber as string;

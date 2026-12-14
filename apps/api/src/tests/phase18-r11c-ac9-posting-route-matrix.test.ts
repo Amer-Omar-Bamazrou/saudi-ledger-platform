@@ -277,7 +277,7 @@ describeMaybe("R-11c (AC-9) — every posting route a bookkeeper may call, posti
 
   const asset = async (o: Org) => {
     const cat = await run(o)(() => assetsService.createCategory({ name: `R11c PCs ${++seq}`, defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" } as never, o.admin)) as { id: number };
-    const a = await run(o)(() => assetsService.create({ name: `R11c asset ${seq}`, categoryId: cat.id, acquisitionDate: "2026-10-01", availableForUseDate: "2026-10-01", cost: 12000, residualValue: 0, vatInputTaxAmount: 1800 } as never, o.admin)) as { id: number };
+    const a = await run(o)(() => assetsService.create({ vatInitialRecoveryPct: 100, name: `R11c asset ${seq}`, categoryId: cat.id, acquisitionDate: "2026-10-01", availableForUseDate: "2026-10-01", cost: 12000, residualValue: 0, vatInputTaxAmount: 1800 } as never, o.admin)) as { id: number };
     const bl = await run(o)(() => billsService.create({ supplierDocumentKind: "tax_invoice", vendorReference: `R11C-S-${seq}`, billNumber: `R11C-B-${seq}`, date: "2026-10-01", vendorId: o.vendor,
       subtotal: 12000, vatAmount: 1800, total: 13800, capitalisesAssetId: a.id, items: [{ description: "Asset", quantity: 1, unitPrice: 12000 }] } as never, o.admin)) as { id: number };
     await run(o)(() => billsService.approve(bl.id, {}, o.admin));

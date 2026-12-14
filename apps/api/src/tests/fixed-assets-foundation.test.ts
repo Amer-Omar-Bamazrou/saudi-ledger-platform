@@ -154,7 +154,7 @@ describeMaybe("FA-A foundation — the register on real rows", () => {
   it("🔴 a DRAFT moves nothing: trial balance and income statement unchanged, totals count it as a draft (not cost on the balance sheet), the preview is the 48-row schedule, the events and audit rows exist", async () => {
     const tbBefore = await inTenant(() => reportsService.trialBalance());
     const isBefore = await inTenant(() => reportsService.incomeStatement());
-    const a = await inTenant(() => assetsService.create({ name: "Laptop", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 100_000, residualValue: 10_000, vatInputTaxAmount: 15_000 }, userId));
+    const a = await inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Laptop", categoryId: catId, acquisitionDate: "2026-03-10", availableForUseDate: "2026-03-15", cost: 100_000, residualValue: 10_000, vatInputTaxAmount: 15_000 }, userId));
     draftId = a.id;
     expect(a.status).toBe("draft");
     expect(a.assetNumber).toBe("FA-00001");
@@ -174,9 +174,9 @@ describeMaybe("FA-A foundation — the register on real rows", () => {
     // a second draft takes the next number; a taken number is refused by name; a recovery of 0 % on a capital asset needs its Art. 50 reason
     const b = await inTenant(() => assetsService.create({ name: "Van", categoryId: catId, acquisitionDate: "2026-04-01", cost: 80_000, vatInitialRecoveryPct: 0, vatNonDeductibleReason: "Restricted motor vehicle — Art. 50(1)(c)" }, userId));
     expect(b.assetNumber).toBe("FA-00002");
-    await expectRefusal(inTenant(() => assetsService.create({ name: "Dup", assetNumber: "FA-00001", categoryId: catId, acquisitionDate: "2026-04-01", cost: 1 }, userId)), 409, "asset_number_taken");
+    await expectRefusal(inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Dup", assetNumber: "FA-00001", categoryId: catId, acquisitionDate: "2026-04-01", cost: 1 }, userId)), 409, "asset_number_taken");
     await expectRefusal(inTenant(() => assetsService.create({ name: "Car", categoryId: catId, acquisitionDate: "2026-04-01", cost: 1, vatInitialRecoveryPct: 0 }, userId)), 422, "vat_non_deductible_reason_required");
-    await expectRefusal(inTenant(() => assetsService.create({ name: "X", categoryId: catId, acquisitionDate: "2026-04-01", cost: 100, residualValue: 200 }, userId)), 422, "residual_value_invalid");
+    await expectRefusal(inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "X", categoryId: catId, acquisitionDate: "2026-04-01", cost: 100, residualValue: 200 }, userId)), 422, "residual_value_invalid");
     // the category's identity is frozen while assets are under it
     await expectRefusal(inTenant(() => assetsService.updateCategory(catId, { incomeTaxGroup: 5 }, userId)), 409, "asset_category_in_use");
     const renamed = await inTenant(() => assetsService.updateCategory(catId, { name: "Computers & equipment" }, userId));
@@ -261,7 +261,7 @@ describeMaybe("FA-A foundation — the register on real rows", () => {
     expect(cancelled.status).toBe("cancelled");
     expect(cancelled.events.map((e) => e.kind)).toEqual(["created", "cancelled"]);
     expect((await asApp(`UPDATE fixed_assets SET name = 'x' WHERE id = $1`, [van.id])).ok).toBe(false);
-    await expectRefusal(inTenant(() => assetsService.create({ name: "Dup", assetNumber: "FA-00002", categoryId: catId, acquisitionDate: "2026-04-01", cost: 1 }, userId)), 409, "asset_number_taken");
+    await expectRefusal(inTenant(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "Dup", assetNumber: "FA-00002", categoryId: catId, acquisitionDate: "2026-04-01", cost: 1 }, userId)), 409, "asset_number_taken");
     expect((await inTenant(() => assetsService.list())).items.map((a) => a.assetNumber)).toEqual(["FA-00001"]); // the cancelled draft leaves the register's list and totals
     expect((await inTenant(() => assetsService.list())).totals).toMatchObject({ drafts: 0, inService: 1, cost: 100_000, accumulatedDepreciation: 1875, carryingAmount: 98_125 });
   });

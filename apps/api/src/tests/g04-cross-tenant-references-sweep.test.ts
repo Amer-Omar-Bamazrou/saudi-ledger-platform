@@ -126,7 +126,7 @@ describeMaybe("G04 sweep — ids from the request body never reach across tenant
   const mkAssetCategory = async (who: Who) =>
     ok(await api(who, "POST", "/asset-categories", { name: `AC${next()}`, defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }), "asset category").id as number;
   const mkAsset = async (who: Who, categoryId: number) =>
-    ok(await api(who, "POST", "/assets", { name: `A${next()}`, categoryId, acquisitionDate: TODAY, cost: 1000 }), "asset").id as number;
+    ok(await api(who, "POST", "/assets", { name: `A${next()}`, categoryId, acquisitionDate: TODAY, cost: 1000, vatInitialRecoveryPct: 100 }), "asset").id as number;
   const mkTxn = async (who: Who, type: "debit" | "credit", amount: number, extra: Record<string, unknown> = {}) =>
     ok(await api(who, "POST", "/transactions", { date: TODAY, description: `T${next()}`, amount, currency: "SAR", type, bankAccountId: fx[who].bank, ...extra }), "txn").id as number;
   /**
@@ -258,11 +258,11 @@ describeMaybe("G04 sweep — ids from the request body never reach across tenant
   // ── assets ─────────────────────────────────────────────────────────────────
   add({ name: "asset's category", endpoint: "POST /assets", field: "categoryId", scope: "tenant+company",
     own: async () => fx.x.assetCategory, foreign: async () => fx.y.assetCategory, otherCompany: async () => fx.x2.assetCategory,
-    send: (v) => api("x", "POST", "/assets", { name: `A${next()}`, categoryId: v, acquisitionDate: TODAY, cost: 100 }) });
+    send: (v) => api("x", "POST", "/assets", { name: `A${next()}`, categoryId: v, acquisitionDate: TODAY, cost: 100, vatInitialRecoveryPct: 100 }) });
   const custodianStored = async (v: Id) => (await pool.query(`SELECT 1 FROM fixed_assets WHERE organization_id = $1 AND custodian_user_id = $2`, [org.x, v])).rowCount! > 0;
   add({ name: "asset custodian (a USER — must hold a membership in the asset's organization)", endpoint: "POST /assets", field: "custodianUserId", scope: "tenant", fixed: true,
     own: async () => uid.x, foreign: async () => uid.y,
-    send: (v) => api("x", "POST", "/assets", { name: `A${next()}`, categoryId: fx.x.assetCategory, acquisitionDate: TODAY, cost: 100, custodianUserId: v }),
+    send: (v) => api("x", "POST", "/assets", { name: `A${next()}`, categoryId: fx.x.assetCategory, acquisitionDate: TODAY, cost: 100, custodianUserId: v, vatInitialRecoveryPct: 100 }),
     stored: custodianStored });
   add({ name: "asset custodian (edit)", endpoint: "PUT /assets/{id}", field: "custodianUserId", scope: "tenant", fixed: true,
     own: async () => uid.x, foreign: async () => uid.y,
@@ -384,7 +384,7 @@ describeMaybe("G04 sweep — ids from the request body never reach across tenant
       bank: (await inX2(() => bankAccountsService.create({ name: "X2 Bank", bankName: "Bank", currency: "SAR" }))).id,
       assetCategory: (await inX2(() => assetsService.createCategory({ name: "X2 Cat", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" }, uid.x))).id,
     };
-    fx.x2.asset = (await inX2(() => assetsService.create({ name: "X2 Asset", categoryId: fx.x2.assetCategory, acquisitionDate: TODAY, cost: 1000 }, uid.x)) as any).id;
+    fx.x2.asset = (await inX2(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "X2 Asset", categoryId: fx.x2.assetCategory, acquisitionDate: TODAY, cost: 1000 }, uid.x)) as any).id;
     fx.x2.invoice = await inX2(async () => {
       const inv: any = await invoicesService.create({ invoiceNumber: `X2-${next()}`, date: TODAY, customerId: fx.x.customer, items: [{ description: "S", quantity: 1, unitPrice: 1000, vatRate: 15 }] }, uid.x);
       await invoicesService.approve(inv.id, uid.x);
@@ -420,7 +420,7 @@ describeMaybe("G04 sweep — ids from the request body never reach across tenant
   });
 
   it("CONTROL (sharing): a member of the organization is a valid custodian of its OTHER company's asset", async () => {
-    const a: any = await inX2(() => assetsService.create({ name: "X2 custodied", categoryId: fx.x2.assetCategory, acquisitionDate: TODAY, cost: 100, custodianUserId: uid.x2member }, uid.x));
+    const a: any = await inX2(() => assetsService.create({ vatInitialRecoveryPct: 100, name: "X2 custodied", categoryId: fx.x2.assetCategory, acquisitionDate: TODAY, cost: 100, custodianUserId: uid.x2member }, uid.x));
     expect(a.custodianUserId).toBe(uid.x2member);
   });
 

@@ -30,7 +30,7 @@ import type { Asset, AssetTotals, AssetCategory, IncomeTaxGroup, CreateAssetInpu
 
 type Categories = { items: AssetCategory[]; incomeTaxGroups: IncomeTaxGroup[] };
 
-const emptyAsset = { assetNumber: "", name: "", nameAr: "", categoryId: "", acquisitionDate: businessToday(), availableForUseDate: "", cost: "", residualValue: "", usefulLifeMonths: "", serialNumber: "", location: "", vatInputTaxAmount: "", notes: "" };
+const emptyAsset = { assetNumber: "", name: "", nameAr: "", categoryId: "", acquisitionDate: businessToday(), availableForUseDate: "", cost: "", residualValue: "", usefulLifeMonths: "", serialNumber: "", location: "", vatInputTaxAmount: "", vatInitialRecoveryPct: "" as "" | "100" | "0", vatNonDeductibleReason: "", notes: "" };
 const emptyCategory = { name: "", nameAr: "", defaultUsefulLifeMonths: "60", incomeTaxGroup: "3", vatCapitalAssetClass: "movable", defaultResidualPct: "0" };
 
 export function useAssetCategories() {
@@ -72,7 +72,10 @@ export default function Assets() {
         assetNumber: form.assetNumber.trim() || null, name: form.name.trim(), nameAr: form.nameAr.trim() || null, categoryId: Number(form.categoryId),
         acquisitionDate: form.acquisitionDate, availableForUseDate: form.availableForUseDate || null, cost: Number(form.cost),
         residualValue: form.residualValue === "" ? null : Number(form.residualValue), usefulLifeMonths: form.usefulLifeMonths === "" ? null : Number(form.usefulLifeMonths),
-        serialNumber: form.serialNumber.trim() || null, location: form.location.trim() || null, vatInputTaxAmount: form.vatInputTaxAmount === "" ? null : Number(form.vatInputTaxAmount), notes: form.notes.trim() || null,
+        serialNumber: form.serialNumber.trim() || null, location: form.location.trim() || null, vatInputTaxAmount: form.vatInputTaxAmount === "" ? null : Number(form.vatInputTaxAmount),
+        // P-1: the recovery is stated by the user, never assumed; at 0 % the Art. 50 reason goes with it
+        vatInitialRecoveryPct: Number(form.vatInitialRecoveryPct), vatNonDeductibleReason: form.vatInitialRecoveryPct === "0" ? form.vatNonDeductibleReason.trim() : null,
+        notes: form.notes.trim() || null,
       };
       return apiFetch<Asset>("/assets", { method: "POST", body: JSON.stringify(body) });
     },
@@ -156,6 +159,19 @@ export default function Assets() {
                 <div><Label className="text-xs text-muted-foreground">{t("Available for use", "جاهز للاستخدام")}</Label><Input type="date" value={form.availableForUseDate} onChange={(e) => setForm((p) => ({ ...p, availableForUseDate: e.target.value }))} className="mt-1 h-9" data-testid="asset-available" /></div>
                 <div><Label className="text-xs text-muted-foreground">{t("Cost (SAR, net of deductible VAT) *", "التكلفة (ر.س، بدون الضريبة القابلة للخصم) *")}</Label><Input type="number" min={0} step="0.01" value={form.cost} onChange={(e) => setForm((p) => ({ ...p, cost: e.target.value }))} className="mt-1 h-9 font-mono" dir="ltr" data-testid="asset-cost" /></div>
                 <div><Label className="text-xs text-muted-foreground">{t("Input VAT deducted", "ضريبة المدخلات المخصومة")}</Label><Input type="number" min={0} step="0.01" value={form.vatInputTaxAmount} onChange={(e) => setForm((p) => ({ ...p, vatInputTaxAmount: e.target.value }))} className="mt-1 h-9 font-mono" dir="ltr" /></div>
+                <div className="col-span-2"><Label className="text-xs text-muted-foreground">{t("Input VAT recovery *", "استرداد ضريبة المدخلات *")}</Label>
+                  <Select value={form.vatInitialRecoveryPct} onValueChange={(v) => setForm((p) => ({ ...p, vatInitialRecoveryPct: v as "100" | "0" }))}>
+                    <SelectTrigger className="mt-1 h-9" data-testid="asset-vat-recovery"><SelectValue placeholder={t("Choose the recovery", "اختر نسبة الاسترداد")} /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="100">{t("100 % — the input VAT is deductible", "100٪ — ضريبة المدخلات قابلة للخصم")}</SelectItem>
+                      <SelectItem value="0">{t("0 % — not deductible (VAT IR Art. 50), e.g. a restricted motor vehicle", "0٪ — غير قابلة للخصم (المادة 50 من اللائحة التنفيذية)، كالمركبة المقيدة")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground mt-1">{t("A bill that capitalises this asset claims its VAT at 100 %, or adds the VAT to the cost at 0 %.", "الفاتورة التي ترسمل هذا الأصل تخصم ضريبته عند 100٪، أو تضيف الضريبة إلى التكلفة عند 0٪.")}</p>
+                </div>
+                {form.vatInitialRecoveryPct === "0" && (
+                  <div className="col-span-2"><Label className="text-xs text-muted-foreground">{t("Why the input VAT is not deductible (VAT IR Art. 50) *", "سبب عدم خصم ضريبة المدخلات (المادة 50) *")}</Label><Input value={form.vatNonDeductibleReason} onChange={(e) => setForm((p) => ({ ...p, vatNonDeductibleReason: e.target.value }))} placeholder={t("e.g. a restricted motor vehicle, Art. 50(1)(d)", "مثلًا: مركبة مقيدة، المادة 50(1)(د)")} className="mt-1 h-9" data-testid="asset-vat-reason" /></div>
+                )}
                 <div><Label className="text-xs text-muted-foreground">{t("Residual value", "القيمة المتبقية")}</Label><Input type="number" min={0} step="0.01" value={form.residualValue} onChange={(e) => setForm((p) => ({ ...p, residualValue: e.target.value }))} placeholder={category ? fmtNum((cost * category.defaultResidualPct) / 100) : ""} className="mt-1 h-9 font-mono" dir="ltr" /></div>
                 <div><Label className="text-xs text-muted-foreground">{t("Useful life (months)", "العمر الإنتاجي (أشهر)")}</Label><Input type="number" min={1} value={form.usefulLifeMonths} onChange={(e) => setForm((p) => ({ ...p, usefulLifeMonths: e.target.value }))} placeholder={category ? String(category.defaultUsefulLifeMonths) : ""} className="mt-1 h-9 font-mono" dir="ltr" data-testid="asset-life" /></div>
                 <div><Label className="text-xs text-muted-foreground">{t("Location", "الموقع")}</Label><Input value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} className="mt-1 h-9" /></div>
@@ -167,7 +183,7 @@ export default function Assets() {
                   </div>
                 )}
               </div>
-              <Button className="w-full mt-2" onClick={() => createMut.mutate()} disabled={!form.name.trim() || !form.categoryId || form.cost === "" || createMut.isPending} data-testid="asset-submit">{createMut.isPending ? t("Registering…", "جارٍ التسجيل…") : t("Register as a draft", "تسجيل كمسودة")}</Button>
+              <Button className="w-full mt-2" onClick={() => createMut.mutate()} disabled={!form.name.trim() || !form.categoryId || form.cost === "" || form.vatInitialRecoveryPct === "" || (form.vatInitialRecoveryPct === "0" && !form.vatNonDeductibleReason.trim()) || createMut.isPending} data-testid="asset-submit">{createMut.isPending ? t("Registering…", "جارٍ التسجيل…") : t("Register as a draft", "تسجيل كمسودة")}</Button>
             </DialogContent>
           </Dialog>
         </div>

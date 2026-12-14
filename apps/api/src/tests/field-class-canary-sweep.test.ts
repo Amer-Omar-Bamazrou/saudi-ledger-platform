@@ -140,7 +140,7 @@ describeDb("19B — the canary sweep: no protected value reaches a role that may
     const bankOf = async (name: string) => (await ok("admin", "POST", "/bank-accounts", { name, bankName: "SNB", currency: "SAR" })).id as number;
     // group A — assets, banking, budgets, capture, period locks, orders, schedules, tax, products, invitations, operator
     const assetCategory = await ok("admin", "POST", "/asset-categories", { name: "Canary class", defaultUsefulLifeMonths: 48, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" });
-    ids.asset = (await ok("admin", "POST", "/assets", { name: "Canary asset", categoryId: assetCategory.id, acquisitionDate: "2026-10-01", cost: 1000 })).id;
+    ids.asset = (await ok("admin", "POST", "/assets", { name: "Canary asset", categoryId: assetCategory.id, acquisitionDate: "2026-10-01", cost: 1000, vatInitialRecoveryPct: 100 })).id;
     const statementBank = await bankOf("Canary Statements");
     const uploaded = await ok("admin", "POST", "/transactions/upload", { rows: [{ date: "2026-10-20", description: "SWEEP STATEMENT LINE", amount: 400, type: "credit", currency: "SAR" }], bankAccountId: statementBank, autoCategrize: false, statement: { fileName: "sweep.csv", fileSha256: "c".repeat(64) } });
     ids.statement = uploaded.statement.id;

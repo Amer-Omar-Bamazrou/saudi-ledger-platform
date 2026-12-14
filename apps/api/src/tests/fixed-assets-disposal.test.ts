@@ -102,7 +102,7 @@ describeMaybe("FA-C — disposal (real rows)", () => {
     const draft = await inTenant(() => assetsService.create({
       name, categoryId: catId, acquisitionDate: opts.available, availableForUseDate: opts.available,
       cost, usefulLifeMonths: life, vatInputTaxAmount: vat,
-      ...(opts.vatRecovery === 0 ? { vatInitialRecoveryPct: 0, vatNonDeductibleReason: opts.reason ?? "Restricted motor vehicle — Art. 50(1)(c)" } : {}),
+      ...(opts.vatRecovery === 0 ? { vatInitialRecoveryPct: 0, vatNonDeductibleReason: opts.reason ?? "Restricted motor vehicle — Art. 50(1)(c)" } : { vatInitialRecoveryPct: 100 }),
     }, userId));
     const net = opts.vatRecovery === 0 ? Math.round((cost / 1.15) * 100) / 100 : cost;
     const billVat = opts.vatRecovery === 0 ? Math.round((cost - net) * 100) / 100 : Math.round(cost * 0.15 * 100) / 100;
