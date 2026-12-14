@@ -33,7 +33,12 @@ test("🔴 a restricted car registered through the form at 0 % sends its recover
   const stamp = Date.now();
   const today = businessToday();
   const categoryName = `E2E restricted vehicles ${stamp}`;
-  await json(request.post("/api/asset-categories", { data: { name: categoryName, defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable" } }), "category");
+  // 🔴 Its OWN cost account. The fixed-asset report compares each category's register with its WHOLE cost account, so a
+  // category on the default FIXED_ASSETS account would put this car's cost into what another category's control reads
+  // (fixed-asset-report.spec.ts breaks that control on purpose and expects a known difference).
+  const costAccountName = `E2E restricted vehicles cost ${stamp}`;
+  const costAccount = await json<{ id: number }>(request.post("/api/categories", { data: { name: costAccountName, nameAr: "تكلفة المركبات المقيدة (اختبار)", type: "asset", vatApplicable: false, liquidityClass: "non_current" } }), "cost account");
+  await json(request.post("/api/asset-categories", { data: { name: categoryName, defaultUsefulLifeMonths: 60, incomeTaxGroup: 3, vatCapitalAssetClass: "movable", costAccountId: costAccount.id } }), "category");
 
   const sent: Array<Record<string, unknown>> = [];
   const statuses: number[] = [];
@@ -89,6 +94,7 @@ test("🔴 a restricted car registered through the form at 0 % sends its recover
   const lines = await entryLines(request, after.capitalisationJournalEntryId!);
   expect(lines, "two lines: the cost, VAT included, and the payable").toHaveLength(2);
   expect(lines.filter(([, d]) => d === 115000), "the cost carries the VAT").toHaveLength(1);
+  expect(lines.find(([n]) => n === costAccountName), "on the category's own cost account").toEqual([costAccountName, 115000, 0]);
   expect(lines.find(([n]) => n === "Accounts Payable"), "the payable").toEqual(["Accounts Payable", 0, 115000]);
   expect(lines.some(([n]) => /Input VAT/.test(n)), "no input VAT is claimed").toBe(false);
 });
