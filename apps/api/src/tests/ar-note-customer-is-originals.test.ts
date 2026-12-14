@@ -21,6 +21,18 @@ import { sql } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
 import { g04Harness, type Res } from "./helpers/g04Harness";
 import { invoicesService } from "../services/invoices.service";
+import { assertNoteCustomerIsOriginals } from "../services/creditNotes";
+
+describe("AR-1 — the advance note's Arabic label (owner L, 2026-12-10)", () => {
+  it("an advance credit note is «الإشعار الدائن عن فاتورة الدفعة المقدمة» in the refusal; the English is unchanged", () => {
+    let err: { payload?: { error?: string; errorAr?: string } } | undefined;
+    try { assertNoteCustomerIsOriginals("advance_credit_note", 7, { invoiceNumber: "ADV-1", customerId: 8 }); } catch (e) { err = e as typeof err; }
+    expect(err?.payload?.errorAr).toBe(
+      "يجب أن يُصدَر الإشعار الدائن عن فاتورة الدفعة المقدمة المقابل للفاتورة ADV-1 للعميل نفسه الذي صدرت له الفاتورة، لأنه يصحّح عملية البيع تلك: " +
+      "يُسوّى مبلغه على تلك الفاتورة ويُقيَّد في حساب ذلك العميل. اختر عميل الفاتورة. لم يتغيّر شيء.");
+    expect(err?.payload?.error).toContain("A credit note against an advance tax invoice against invoice ADV-1 must name the customer");
+  });
+});
 
 const url = process.env.DATABASE_URL;
 const REAL_DB = !!url && !url.includes("placeholder");

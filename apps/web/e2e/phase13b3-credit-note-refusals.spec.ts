@@ -79,8 +79,15 @@ test.describe.serial("Phase 13B-3 — the ledger's refusals reach the user", () 
       await page.getByTestId(`approve-note-${overId}`).click();
       const toast = page.getByRole("status").filter({ hasText: lang === "ar" ? "مرفوض" : "Refused" });
       await expect(toast, `${label}: the refusal is shown`).toBeVisible();
-      await expect(toast).toContainText(/cannot credit more VAT than the invoice charged/);
-      await expect(toast).toContainText(/only 150\.00 of the 150\.00 VAT charged on/);
+      if (lang === "ar") {
+        // Owner J3 (2026-12-10): the refusal has its own Arabic now; before, the Arabic page showed the English.
+        await expect(toast).toContainText(/ولا يجوز أن يخفّض الإشعار الدائن من الضريبة أكثر مما حمّلته الفاتورة/);
+        await expect(toast).toContainText(/بعد إشعاراتها الدائنة الأخرى 150\.00 من أصل 150\.00/);
+        await expect(toast).not.toContainText(/cannot credit more VAT/);
+      } else {
+        await expect(toast).toContainText(/cannot credit more VAT than the invoice charged/);
+        await expect(toast).toContainText(/only 150\.00 of the 150\.00 VAT charged on/);
+      }
       await noSidewaysScroll(page, viewport.width, `${label} with the refusal in view`);
       expect(await statusOf(overId), "nothing posted").toBe("draft");
       await expect(page.getByTestId(`note-status-${overId}`)).toHaveText(/Draft|مسودة/);

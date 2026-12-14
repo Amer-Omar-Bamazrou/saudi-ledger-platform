@@ -86,7 +86,7 @@ async function lineAlreadySettled(tx: Tx) {
     const [bill] = await billsRepository.findById(tx.settlesBillId!);
     const n = bill?.billNumber ?? `#${tx.settlesBillId}`;
     doc = { en: `bill ${n}`, ar: `فاتورة المورد ${n}` };
-    if (paid) by = { en: `bill payment, entry ${paid.entry_number}`, ar: `دفعة فاتورة المورد، القيد ${paid.entry_number}` };
+    if (paid) by = { en: `bill payment, entry ${paid.entry_number}`, ar: `سند صرف، القيد ${paid.entry_number}` };
   }
   return new BusinessRuleError(409, {
     code: "line_already_settled",
@@ -116,11 +116,11 @@ function lineAlreadyReconciled(tx: Tx, rows: Array<{ source: string; amount: str
   return new BusinessRuleError(409, {
     code: "line_reconciled",
     error:
-      `Statement line ${tx.id} is already reconciled: ${listEn}. Settling it would record its full amount (${amount}) again. ` +
+      `Statement line ${tx.id} is already reconciled, in full or in part: ${listEn}. Settling it would record its full amount (${amount}) again. ` +
       undo.map((u) => `${u.en} `).join("") +
       `To record the rest of the line, record the payment from the invoice or bill, then link it to this line in the Reconciliation Workbench.`,
     errorAr:
-      `سطر كشف الحساب ${tx.id} مسوّى مسبقًا: ${listAr}. وتسويته من هنا تسجّل مبلغه كاملًا (${amount}) مرة ثانية. ` +
+      `سطر كشف الحساب ${tx.id} سُوّي سابقًا، كليًا أو جزئيًا: ${listAr}. وتسويته من هنا تسجّل مبلغه كاملًا (${amount}) مرة ثانية. ` +
       undo.map((u) => `${u.ar} `).join("") +
       `ولتسجيل باقي السطر سجّل الدفعة من الفاتورة أو فاتورة المورد، ثم اربطها بهذا السطر في منضدة التسوية البنكية.`,
     field: "transactionId",

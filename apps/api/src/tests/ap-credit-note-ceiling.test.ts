@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginTenantConnection, pool } from "@workspace/db";
 import { auditContext } from "../lib/auditContext";
 import { billsService } from "../services/bills.service";
+import { assertCreditNoteTotalWithinBill } from "../services/accounting/purchaseNotePolicy";
 import { purgeInputVatLedger } from "./helpers/purgeInputVatLedger";
 import { releasePostedJournalsForTeardown } from "./helpers/journalFixtures";
 import { deleterFor } from "./helpers/replica";
@@ -115,6 +116,13 @@ describeMaybe("A04-G01 — a supplier credit note never credits more than its bi
     expect(r.error).toContain("before VAT");
     expect(r.errorAr).toMatch(/[؀-ۿ]/);
     expect(r.errorAr).toContain("400.00");
+    // Owner J1 (2026-12-10): the approved wording, both languages, exactly.
+    expect(r.error).toBe(
+      "Bill CNC-B1 was charged 1000.00 before VAT, and 400.00 of it is left to credit; this note credits 600.00 before VAT, which is more than what is left. " +
+      "Reduce the note to 400.00 or less. Nothing was changed.");
+    expect(r.errorAr).toBe(
+      "مبلغ فاتورة المورد CNC-B1 قبل الضريبة 1000.00، والمتبقي منه للإشعارات الدائنة 400.00؛ أما هذا الإشعار فمبلغه قبل الضريبة 600.00، وهو أكثر من المتبقي. " +
+      "خفّض مبلغ الإشعار إلى 400.00 أو أقل. لم يتغيّر شيء.");
     expect((await row(second.id)).status, "the refused note stays a draft").toBe("draft");
     expect(await apLine("CNC-1B"), "the refused note posts nothing").toEqual([]);
     expect(await apLine("CNC-1A")).toEqual([["600.00", "0.00"]]);
@@ -162,7 +170,28 @@ describeMaybe("A04-G01 — a supplier credit note never credits more than its bi
     expect([r.status, r.code, r.field]).toEqual([422, "credit_note_exceeds_invoice_vat", "vatAmount"]);
     expect(r.error).toContain("75.00");
     expect(r.error).toContain("CNC-B4");
+    // Owner J3 (2026-12-10): the refusal gains its Arabic (its English is kept); Art. 54(1) read against the Arabic text.
+    expect(r.errorAr).toBe(
+      "يخفّض هذا الإشعار الدائن الضريبة بمبلغ 90.00، بينما المتبقي من الضريبة المحمّلة على CNC-B4 بعد إشعاراتها الدائنة الأخرى 75.00 من أصل 75.00. " +
+      "ولا يجوز أن يخفّض الإشعار الدائن من الضريبة أكثر مما حمّلته الفاتورة (المادة 54(1) من اللائحة التنفيذية لنظام ضريبة القيمة المضافة). لم يتغيّر شيء.");
     expect(await row(d.id)).toEqual({ status: "draft", subtotal: "500.00", vat: "75.00", total: "575.00" });
+  });
+
+  it("🔴 J2 — the total backstop's refusal names what is left of the total, in English and Arabic (owner wording 2026-12-10)", async () => {
+    // The backstop fires only when the amount before VAT and the VAT both fit and the total does not, which the product's
+    // own bills do not produce; its words are held here by calling the part directly against a real approved bill.
+    const b = await bill("CNC-B6", [[1_000, 15]]); // 1,000 + 150 = 1,150
+    const original = { id: b, billNumber: "CNC-B6", subtotal: "1000.00", total: "1150.00" } as unknown as Parameters<typeof assertCreditNoteTotalWithinBill>[0];
+    const r = await refusal(inTenant(() => assertCreditNoteTotalWithinBill(original, { subtotal: 1_000, vatAmount: 150, total: 1150.01 })));
+    expect([r.status, r.code, r.field]).toEqual([409, "credit_exceeds_bill", "total"]);
+    expect(r.error).toBe(
+      "Bill CNC-B6 was charged 1150.00 in total (with VAT), and 1150.00 of it is left to credit; this note's total is 1150.01, which is more than what is left. " +
+      "Reduce the note's total to 1150.00 or less. Nothing was changed.");
+    expect(r.errorAr).toBe(
+      "إجمالي فاتورة المورد CNC-B6 شاملاً الضريبة 1150.00، والمتبقي منه للإشعارات الدائنة 1150.00؛ أما إجمالي هذا الإشعار فهو 1150.01، وهو أكثر من المتبقي. " +
+      "خفّض إجمالي الإشعار إلى 1150.00 أو أقل. لم يتغيّر شيء.");
+    // movement: the total exactly is admitted
+    await inTenant(() => assertCreditNoteTotalWithinBill(original, { subtotal: 1_000, vatAmount: 150, total: 1150 }));
   });
 
   it("🔴 FORCED RACE: two approvals queued behind a lock on the bill, only one fits — exactly one succeeds, the other is refused and posts nothing", async () => {

@@ -54,7 +54,7 @@ async function settlement(txId: number) {
        FROM bill_payments bp JOIN bills b ON b.id = bp.bill_id JOIN journal_entries e ON e.id = bp.journal_entry_id
       WHERE bp.bill_id = $1`, [line.settles_bill_id])).rows;
   expect(r.length, "one payment of the bill").toBe(1);
-  return { en: `bill ${r[0].doc} (bill payment, entry ${r[0].entry})`, ar: `فاتورة المورد ${r[0].doc} (دفعة فاتورة المورد، القيد ${r[0].entry})` };
+  return { en: `bill ${r[0].doc} (bill payment, entry ${r[0].entry})`, ar: `فاتورة المورد ${r[0].doc} (سند صرف، القيد ${r[0].entry})` };
 }
 const REFUSAL = async (txId: number) =>
   `Statement line ${txId} is already settled: it paid ${(await settlement(txId)).en}. A statement line settles one document, once. Nothing was recorded.`;
@@ -197,6 +197,8 @@ describeMaybe("G64 — one statement line settles one document, once", () => {
     console.warn("[G64 REG] forced bill", JSON.stringify({ statuses: rs.map((r) => [r.status, r.body?.error ?? null]), moved, payments: payments.length, paidSum, billPaid: bill.paid_amount }));
     expect(outcome(rs)).toEqual([200, 409]);
     expect(rs.find((r) => r.status === 409)?.body?.error).toBe(await REFUSAL(txId));
+    // Owner S3b (2026-12-10): the bill's payment is named «سند صرف», paired with the receipt's «سند قبض».
+    expect(rs.find((r) => r.status === 409)?.body?.errorAr).toBe(await REFUSAL_AR(txId));
     expect([payments.length, paidSum]).toEqual([1, 400]);
     expect(Number(bill.paid_amount), "the bill's paid amount equals its payments").toBe(paidSum);
     expect(moved, "the bank's GL cash moved by the line's amount, once").toBe(-paidSum);

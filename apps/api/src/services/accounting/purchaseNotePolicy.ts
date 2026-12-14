@@ -167,10 +167,12 @@ export async function assertCreditNoteNetWithinBill(original: BillRow, note: Not
       field: "subtotal",
       error:
         `Bill ${original.billNumber} was charged ${netCharged.toFixed(2)} before VAT, and ${netLeft.toFixed(2)} of it is left to ` +
-        `credit; this note credits ${note.subtotal.toFixed(2)} before VAT. The amount before VAT is what exceeds the bill.`,
+        `credit; this note credits ${note.subtotal.toFixed(2)} before VAT, which is more than what is left. ` +
+        `Reduce the note to ${netLeft.toFixed(2)} or less. Nothing was changed.`,
       errorAr:
-        `مبلغ فاتورة المورد ${original.billNumber} قبل الضريبة ${netCharged.toFixed(2)}، والمتبقي منه لإشعارات الدائن ${netLeft.toFixed(2)}؛ ` +
-        `وهذا الإشعار بمبلغ ${note.subtotal.toFixed(2)} قبل الضريبة. المبلغ قبل الضريبة هو ما يتجاوز الفاتورة.`,
+        `مبلغ فاتورة المورد ${original.billNumber} قبل الضريبة ${netCharged.toFixed(2)}، والمتبقي منه للإشعارات الدائنة ${netLeft.toFixed(2)}؛ ` +
+        `أما هذا الإشعار فمبلغه قبل الضريبة ${note.subtotal.toFixed(2)}، وهو أكثر من المتبقي. ` +
+        `خفّض مبلغ الإشعار إلى ${netLeft.toFixed(2)} أو أقل. لم يتغيّر شيء.`,
     });
   }
 }
@@ -185,10 +187,12 @@ export async function assertCreditNoteTotalWithinBill(original: BillRow, note: N
       field: "total",
       error:
         `Bill ${original.billNumber} was charged ${Number(original.total).toFixed(2)} in total (with VAT), and ${totalLeft.toFixed(2)} of it is left to ` +
-        `credit; this note credits ${note.total.toFixed(2)} in total. The total is what exceeds the bill.`,
+        `credit; this note's total is ${note.total.toFixed(2)}, which is more than what is left. ` +
+        `Reduce the note's total to ${totalLeft.toFixed(2)} or less. Nothing was changed.`,
       errorAr:
-        `إجمالي فاتورة المورد ${original.billNumber} شاملاً الضريبة ${Number(original.total).toFixed(2)}، والمتبقي منه لإشعارات الدائن ${totalLeft.toFixed(2)}؛ ` +
-        `وإجمالي هذا الإشعار ${note.total.toFixed(2)}. الإجمالي شاملاً الضريبة هو ما يتجاوز الفاتورة.`,
+        `إجمالي فاتورة المورد ${original.billNumber} شاملاً الضريبة ${Number(original.total).toFixed(2)}، والمتبقي منه للإشعارات الدائنة ${totalLeft.toFixed(2)}؛ ` +
+        `أما إجمالي هذا الإشعار فهو ${note.total.toFixed(2)}، وهو أكثر من المتبقي. ` +
+        `خفّض إجمالي الإشعار إلى ${totalLeft.toFixed(2)} أو أقل. لم يتغيّر شيء.`,
     });
   }
 }

@@ -185,6 +185,11 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     expect(r.body.error).toMatch(/written off as a bad debt on 2026-06-01 \(1150\.00 written off; output VAT relief 150\.00/);
     expect(r.body.errorAr).toContain(inv.relieved.number);
     expect(r.body.errorAr).toContain("شُطبت دينًا معدومًا");
+    // Owner O1 / G4 (2026-12-10): a tenant is told the platform does not support it yet, never "an open question for the accountant".
+    expect(r.body.error).toContain(", and the platform does not support this case yet, until its accounting treatment is confirmed. Nothing was changed: the invoice and its relief records stay as they are.");
+    expect(r.body.errorAr).toContain("، ولا تدعم المنصة هذه الحالة بعد إلى أن تُحسم معالجتها المحاسبية. لم يتغيّر شيء: تبقى الفاتورة وسجلات تخفيض ضريبتها كما هي.");
+    expect(r.body.error).not.toMatch(/accountant/);
+    expect(r.body.errorAr).not.toContain("سؤال مفتوح لدى المحاسب");
     expect({ row: await frozen(inv.relieved.id), counts: await counts() }).toEqual(before);
     expect(await rowOf(inv.relieved.id)).toMatchObject({ written_off: 1150, source: "recorded" });
   });
@@ -247,6 +252,11 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     expect([r.status, r.body.code], r.text).toEqual([409, "rejected_invoice_written_off"]);
     expect(r.body.error).toContain(inv.rejectAfter.number);
     expect(r.body.errorAr).toContain(inv.rejectAfter.number);
+    // Owner O2 / G4 (2026-12-10)
+    expect(r.body.error).toContain("; the platform does not support this after bad-debt relief, until its accounting treatment is confirmed. Nothing was recorded.");
+    expect(r.body.errorAr).toContain("؛ ولا تدعم المنصة ذلك بعد تخفيض ضريبة الدين المعدوم إلى أن تُحسم معالجته المحاسبية. لم يُسجَّل شيء.");
+    expect(r.body.error).not.toMatch(/accountant/);
+    expect(r.body.errorAr).not.toContain("سؤال مفتوح لدى المحاسب");
     expect(await counts()).toEqual(before);
   });
 
@@ -255,6 +265,11 @@ describeMaybe("AR-5 — no credit note, and no other route to the same reduction
     const r = await api("admin", "POST", `/invoices/${inv.rejectBefore.id}/correction`, {});
     expect([r.status, r.body.code], r.text).toEqual([409, "correction_of_written_off_invoice"]);
     expect(r.body.errorAr).toContain(inv.rejectBefore.number);
+    // Owner O3 / G4 (2026-12-10)
+    expect(r.body.error).toContain("; the platform does not support this after bad-debt relief, until its accounting treatment is confirmed. Nothing was created.");
+    expect(r.body.errorAr).toContain("؛ ولا تدعم المنصة ذلك بعد تخفيض ضريبة الدين المعدوم إلى أن تُحسم معالجته المحاسبية. لم يُنشأ شيء.");
+    expect(r.body.error).not.toMatch(/accountant/);
+    expect(r.body.errorAr).not.toContain("سؤال مفتوح لدى المحاسب");
     expect({ row: await frozen(inv.rejectBefore.id), counts: await counts() }).toEqual(before);
   });
 

@@ -292,6 +292,9 @@ describeMaybe("AR-4 — a sales note is of its original's issued type and states
     expect([r?.status, r?.code], r?.error).toEqual([422, "note_standard_buyer_vat_missing"]);
     expect(r!.error).toMatch(/OLD-CN/);
     expect(r!.errorAr, "the refusal is in Arabic too").toMatch(/الرقم الضريبي/);
+    // Owner N3 / G2 (2026-12-10): "approve again" is always «ثم أعد الاعتماد».
+    expect(r!.errorAr).toContain("أضف الرقم الضريبي للعميل ثم أعد الاعتماد. لم يُصدر شيء.");
+    expect(r!.errorAr).not.toContain("اعتمد مرة أخرى");
     await expectNothingIssued(note.id, coZ, before);
   });
 
