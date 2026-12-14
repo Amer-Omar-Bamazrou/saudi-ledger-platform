@@ -26,6 +26,7 @@ because it was already wrong once (it read "not four" while carrying five).
 | **M** | Owner, 2026-11-21: Art. 40(10) is never applied (CLAUDE.md §5) | 🔴 The accountant: how the 40(10) reversal posts, and how the VAT is re-claimed when the bill is later paid |
 | **N** | Owner, 2026-11-23: a leaver's final part-month is never paid (CLAUDE.md §5) | 🔴 The accountant: how a final part-month is paid, and its GOSI |
 | **O** | Owner, 2026-11-30: the report datasets compared with Odoo and ERPNext (P13-N1's VAT batch) | O1 settled for salaries, reasoned for GOSI (owner's research, 2026-12-01). O2 for the tax adviser: does a no-VAT purchase that is neither zero-rated nor exempt go in box 11 or off the return (default box 11) |
+| **P** | Owner, 2026-12-14 (D-1c-1): the December 2026 accounting audits | The accountant, the tax adviser, and the VAT-return batch to send with P13-N1. None sent yet |
 
 ## 🔴 If one firm cannot cover both specialisms — SEQUENCE, do not split
 
@@ -352,7 +353,7 @@ statutory deadline.
 
 ---
 
-## Block C — the Zakat base itself (design doc §4) 🔴 M17.4 IS HELD ON THIS
+## Block C — the Zakat base itself (design doc §4): the hold was lifted 2026-10-04; Z-1…Z-8 stay open
 
 **Status (2026-10-04): the hold was re-checked against its REASON and lifted —
 Phase 16 read the 1445H Regulations in Arabic: C1 (Arts 27/28) and C4 (nisab:
@@ -502,7 +503,7 @@ from another platform.
 **Why we are not answering these ourselves.** They are questions about Saudi
 accounting practice and about the Zakat regulations, and this project has a
 standing rule against reasoning tax content from general knowledge — the same
-rule that holds M17.3/M17.4 pending Block C.
+rule that held M17.3/M17.4 pending Block C until the hold was lifted on 2026-10-04.
 
 ### E1. Is a standard Saudi chart of accounts expected — or do firms build their own?
 
@@ -1073,6 +1074,200 @@ public-authority service). Does it go in **box 11 (exempt purchases)**, or
 - ZATCA, simplified VAT filing guidelines: https://zatca.gov.sa/ar/HelpCenter/guidelines/Documents/Simplified_VAT_Filing_Guidelines.pdf
 - Alweeam's report, 2026-06-11, of the ZATCA statement on X («اسأل الزكاة والضريبة والجمارك»)
 - The General Secretariat's 2023 committee decisions (VAT), PDF on gstc.gov.sa
+
+---
+
+## Block P — the open questions from the December 2026 accounting audits (added 2026-12-14)
+
+**Why.** The Stage 1a, 1b and 1c accounting audits (Phase 19C, 2026-12-05 to
+2026-12-14) raised or restated questions for the accountant and the tax
+adviser. The owner decided on 2026-12-14 (D-1c-1) that they are gathered here,
+so this file stays the one list.
+
+**How to read it.**
+- Each entry keeps its original ID. One asked in several places carries every
+  ID, joined by "·".
+- **On 2026-12-14 none of them has been sent.** Each says *not sent*. When one
+  is sent or answered, its marker becomes *sent YYYY-MM-DD* or *answered
+  YYYY-MM-DD*, with where the answer is recorded.
+- A question already in this file, or held in another list, is not restated:
+  P.5 names it and where it lives.
+- GOSI and PDPL: the audits raised no new question. Their open ones are in
+  Blocks H and I.
+
+### P.1 For the accountant
+
+**Cash and the chart of accounts**
+
+- **A01 Q2 · D-3 §13 (2)** · *not sent* — How should cash held outside a bank, such as cash on hand or a petty-cash float, be accounted for? Should each such holding be its own cash account, and how should it be presented next to bank balances?
+- **D-3 §13 (1)** · *not sent* — Should each bank account be its own account under “Cash and cash equivalents”, with its own line on the trial balance and the balance sheet?
+- **D-3 §13 (3)** · *not sent* — When cash history is reclassified to the right bank accounts in a one-time clean-up, may the reclassification entry be dated on the clean-up day, in the open period, including for a company that has closed months?
+- **D-3 §13 (4)** · *not sent* — Is it acceptable audit presentation for historical lines to keep their original “Cash and Bank” account and be annotated with the bank, rather than moved to the bank's own account?
+- **D-3 §13 (5) · A01 E2** · *not sent* — When historical cash entries cannot be attributed to a specific bank account, what evidence should be required before they are assigned to a bank account in a one-time clean-up? Is a free-text statement by an administrator enough, or should a reference such as a statement line or a cheque number be required?
+- **A01 Q7** · *not sent* — Is it sound practice for a company to set a default VAT treatment, and a block on input VAT deduction under Article 50 of the VAT Implementing Regulations, on its own expense accounts, rather than deciding each document on its own? What should each such account-level tax setting mean in accounting terms?
+  *The owner decides who may set such account-level settings.*
+
+**Manual journals and corrections**
+
+- **A02 Q2 · B2 accountant question 1** · *not sent* — May a manual journal entry post directly to trade receivables, trade payables, customer deposits, customer credit balances, supplier advances, security deposits paid, unidentified supplier payments, or fixed-asset cost and accumulated-depreciation accounts? If yes, must each such line name the customer or supplier, and must a manual receivable or payable line name the document it relates to?
+- **A01 Q3 · B2 accountant question 2** · *not sent* — Which system-controlled accounts may receive postings from free-form routes (a manual journal, a bank-line categorisation, or a bill or expense line), and which should be written only by their own dedicated process? The accounts in question include supplier advances and deposits, accumulated depreciation, prepaid expenses, accrued liabilities, VAT adjustment accounts, suspense and transfer clearing accounts, Zakat and income tax payable, the equity account for external transfers, and system expense accounts such as salaries and GOSI contributions, depreciation, gains and losses on asset disposal, Zakat, income tax, withholding tax borne, bad debts and tax penalties.
+- **B2 accountant question 3** · *not sent* — If prepaid expenses can only be recorded through a manual journal or a bank-line categorisation, and never from a supplier bill, is that acceptable practice?
+- **B2 accountant question 4** · *not sent* — When opening balances are migrated from a previous accounting system, how should balances of customer credits, unidentified receipts and security deposits held be tied to the individual customer or other party they belong to?
+- **A02 Q1** · *not sent* — When one of the following was recorded in error, what entries should its correction produce: a customer receipt, a customer refund, a bill payment, a supplier payment without withholding tax, a supplier refund, a depreciation charge, an asset disposal, or a revenue or expense recognition entry? Should the correction always be a separate record that reverses the original, and should the original document then show that it was corrected?
+- **A02 Q4** · *not sent* — May a single journal line carry both a debit amount and a credit amount, or must one side of every line be zero?
+
+**Periods and the year end**
+
+- **A13 Q5** · *not sent* — For a company whose fiscal year follows the Hijri calendar, should accounting periods be closed by Gregorian month (the VAT filing rhythm) or by Hijri month? How should the Gregorian month that straddles the fiscal year end be treated at year end?
+- **A13 Q6(a)** · *not sent* — After the financial statements for a year have been authorised, how should a payroll run for a month of that year be recorded if it was not posted before the authorisation?
+  *Part (b) is for the tax adviser (P.3).*
+- **A13 Q7** · *not sent* — If a month is closed before the accrual or prepayment amount scheduled for it was recognised, should the missed amount be recognised as a catch-up in the next open month, as is done for depreciation, or handled another way?
+- **A13 Q12** · *not sent* — When the Zakat or income tax for a year is approved after the last month of that year has been closed, is it right to record the accrual as a change in accounting estimate dated on the day it is recorded (IAS 8), rather than as a prior-period error?
+- **A13-A01 Q6** · *not sent* — For a first fiscal year longer than twelve months (up to eighteen months, as Article 16 of the Companies Law allows), what should a single set of annual financial statements cover: the split between prior-year and current-year results, the point at which income and expense accounts restart, and the period covered when the statements are authorised? Is IAS 1.36 the right reference for a reporting period other than one year?
+
+**Sales: credit and debit notes, and bad debts**
+
+- **A03-Q1** · *not sent* — Is a credit note or debit note issued against a tax invoice that ZATCA rejected (neither cleared nor reported) ever a valid document? If one was issued before the rejected invoice was corrected, what should the correcting invoice carry?
+- **AR-2-Q1** · *not sent* — A sales credit or debit note may be issued against an invoice whose VAT treatment is not recorded line by line. Examples: an invoice issued by a previous system before migration, for which only a total or no VAT detail is known; or an older line with no recorded VAT category. What VAT treatment does the note take, and what evidence settles it? Should the VAT on such a note be capped at the VAT the original invoice charged, and if so, from which figure?
+- **AR-4-Q1** · *not sent* — A credit or debit note may be issued against an invoice that a previous system issued before e-invoicing began, where no record says whether it was a standard tax invoice or a simplified tax invoice. Under ZATCA’s e-invoicing rules, must the note follow the original invoice’s type at all? If it must, how should that type be established?
+- **AR-5-Q1 · AR-5b** · *not sent* — A supplier has claimed bad-debt relief on an invoice under VAT IR Art. 40(7). May, or must, a credit note still be issued for a later return or price reduction on that supply?
+  - If so, does it adjust output VAT again, reduce the relief already claimed, or carry no VAT; and in which return period and box?
+  - What is the accounting entry?
+  - Does the answer change if a previous system claimed the relief?
+  - Separately: is a later debit note (a price increase) on the same invoice an ordinary new charge with its own output VAT, or does it interact with the relief, for example under Art. 40(9)?
+  - Please cite the text that settles each point.
+- **AR-5-O1** · *not sent* — Should bad-debt relief ever be claimed on a sales invoice that ZATCA rejected?
+- **AR-6** · *not sent* — When an invoice for the sale of a fixed asset is rejected by ZATCA and replaced by a corrected invoice, how should the correction treat the asset disposal and the sale proceeds?
+- **U-1** · *not sent* — May a credit or debit note be issued in a currency different from that of the original invoice or bill it adjusts? If so, how should it be converted and booked?
+  *The owner first decides whether the product allows it.*
+
+**Purchases: supplier notes, payments and expenses**
+
+- **A07-Q1 · A04-A2 · AP-D1** · *not sent* — A supplier issues a credit note (a price reduction or a return) or a debit note (an extra charge) against a purchase invoice that bought a fixed asset. How should the buyer account for it under IFRS and IFRS for SMEs?
+  - Should the asset’s cost be adjusted, or the amount taken to profit or loss?
+  - How is depreciation already charged treated, including when the asset is fully depreciated or already disposed of?
+  - How are partial and full returns treated?
+  - How is the VAT on the note treated, including any capital-asset adjustment under VAT IR Art. 52?
+  - In which period is it recorded?
+- **AP-1-Q1** · *not sent* — A supplier’s credit or debit note relates to a payable carried over from a previous system at migration. No expense account was charged for the original purchase in the new books. To which expense or other account should the note be booked?
+- **AP-2** · *not sent* — A supplier’s debit note relates to a purchase whose input VAT was deductible. Can the debit note’s VAT ever be blocked under VAT IR Art. 50 because of how the note itself is coded? Or does the Art. 50 treatment always follow the original purchase?
+- **AP-3** · *not sent* — A supplier issues a debit note against a bill for a statutory or government fee that falls outside the scope of VAT under VAT IR Art. 9(5). Can such a debit note carry VAT at all? And if it shows VAT, may the buyer deduct it?
+- **AP-4** · *not sent* — A supplier issues a debit note against a payable carried over from a previous system at migration. Should the note’s VAT treatment follow the original purchase’s historical VAT position? Examples: a purchase whose VAT was blocked under VAT IR Art. 50, a supply made before VAT was introduced, or a purchase whose opening balance was later reversed.
+- **A04-A1 · A06-G05** · *not sent* — When a supplier refunds in cash the unused balance of a credit note, is the correct entry a debit to the bank and a credit to the payable of that supplier? Does the refund have any VAT effect, given that the credit note has already reduced the input VAT?
+- **A05 AQ1** · *not sent* — A customer pays an invoice in full, but the bank or payment gateway credits the company net of its charge. Should this be recorded as one receipt for the full invoice amount plus a separate bank-charge expense against the same bank line, or in another way? Is input VAT on such a charge deductible only on the basis of the tax invoice of the bank or gateway, as for any other purchase?
+- **G13/DR-35 · A06-G01** · *not sent* — When the total printed on a supplier invoice differs from the sum of its net amount and VAT, should anyone be allowed to override the difference and post the document anyway? If an override is allowed, which total should the payable and the payment use, and how should the difference be recorded?
+- **A06-G04** · *not sent* — When a company finds its own error in a posted expense (for example a wrong amount, account, supplier, bank or payment date) and the supplier has issued no credit note, what document and entries should correct it? How should the correction treat the VAT on the expense, whether that VAT was held pending evidence, claimed, or blocked from deduction?
+- **A06-G07** · *not sent* — If a payment is made before the date of the supplier tax invoice it settles, should it be recorded as a payment of the payable, or as an advance to the supplier until the invoice date?
+- **A06-G02** · *not sent* — When an employee pays a business expense personally and is later reimbursed, which accounts should record the claim, for example an employee-claims payable? How should the claim be settled when the reimbursement is paid through payroll rather than by bank transfer?
+  *The owner first decides whether the product records reimbursements; the VAT half is in P.3.*
+- **A06-G08** · *not sent* — When the total typed from a supplier receipt differs from its net amount plus VAT by one or two halalas, should the difference be posted, and if so to which account, or should the document be refused until the figures agree?
+
+**Fixed assets**
+
+- **Q-1c-A07-2** · *not sent* — Our fixed-asset register does not yet support impairment or revaluation. Until it does, how should a company record an impairment loss on a fixed asset under IAS 36 (or Section 27 of IFRS for SMEs)? Does the answer differ between the two frameworks?
+- **Q-1c-A07-3** · *not sent* — For the capital-asset adjustment under VAT IR Art. 52, which figure is "the input tax deducted" on the asset? Is it only the VAT actually deducted on the purchase, or does it also include VAT held back until a valid tax invoice arrives and not yet deducted?
+- **13B G1 R2** · *not sent* — A later VAT adjustment (for example a reversal or re-claim under VAT IR Art. 40(10)–(11), or a correction under Art. 50) changes the cost of a fixed asset. How should it be treated if the asset has already been disposed of? And what if the adjustment would take the asset’s carrying amount below zero?
+  *The owner decides the product side.*
+- **The fixed-asset VAT-return wiring (no ID)** · *not sent* — A capital-asset VAT adjustment can arise under VAT IR Art. 52: the annual adjustment under Art. 52(4), or a sale or deemed supply under Art. 52(7) and (8). How should it be booked in the accounts? Which box and column of ZATCA’s VAT return carry it?
+  *Its box goes with the P13-N1 batch (P.4).*
+
+**VAT: booking and evidence**
+
+- **Q-1c-A08-3** · *not sent* — A buyer self-assesses VAT under VAT IR Art. 47(1) on a purchase from a non-resident supplier. How should the self-assessed output VAT and the matching input VAT be booked: which accounts, and on which date? And how is partial recovery booked when the purchase is only partly used for taxable supplies?
+- **Q-1c-A08-4** · *not sent* — For purchases used for both taxable and exempt supplies, VAT IR Art. 51 sets a default apportionment with a year-end true-up. Three questions follow. Should input VAT be attributed directly, purchase by purchase, where the use is known, with the company-wide fraction applied only to shared costs? Which year’s fraction applies during the year? And how should the year-end true-up be booked?
+  *Asked together with U-5 (P.3).*
+- **Q-1c-A08-5** · *not sent* — Some purchases are blocked from input-VAT deduction under VAT IR Art. 50 only because of how they are used, for example a vehicle or an item for private use. How should a business record that use so the block is applied correctly, for example in a vehicle register or with an indicator on each purchase? And who in the business should be allowed to set it?
+- **Q-1c-A08b-6** · *not sent* — Under VAT IR Art. 40(4), which VAT return carries the extra output VAT from a debit note when the month of the event and the month the note is issued differ? For a price increase, what is the "event" («الواقعة»)? And what happens if that month’s return has already been filed?
+- **Q-1c-A08b-7** · *not sent* — Bad-debt relief under VAT IR Art. 40(7)(a) requires that the supplier has paid the tax due on the original supply («وسدد الضريبة المستحقة»). What evidence shows that the tax was paid? Should that evidence be checked before the relief is claimed?
+- **Q-1c-A08b-8** · *not sent* — Suppose a filed VAT return overstated the tax due by an amount at or above the Art. 63 threshold, so the error was against the taxpayer. May it be corrected in any later return under VAT IR Art. 63(2) («أي إقرار ضريبي لاحق»)? Or must the original return be amended and ZATCA notified?
+- **A5(c)** · *not sent* — When a VAT return is filed, is it right to record one clearing entry, dated on the filing date, that moves the output VAT and input VAT balances of the period into a VAT payable or receivable account?
+  *Decided by the owner on 2026-10-27 from research, not a professional opinion; to be reviewed before go-live.*
+
+### P.2 For the accountant and the tax adviser together
+
+- **B2 row 23** · *not sent* — May a company record sales revenue for which no tax invoice was issued, for example by categorising a bank receipt as revenue or through a manual journal? If so, what are the VAT and e-invoicing consequences?
+  *The owner then decides the product rule.*
+- **A02 Q3** · *not sent* — When a computed amount falls exactly halfway between two halalas, which rounding rule should apply, for example rounding half up? This concerns computed amounts in general; the VAT rounding rules for e-invoices are outside this question.
+- **AR-3** · *not sent* — Sales of capital assets are left out of the input-VAT apportionment fraction under Article 51(5)(a) of the VAT Implementing Regulations. Should a credit or debit note against such an asset sale also be left out of the fraction?
+
+### P.3 For the tax adviser
+
+**VAT**
+
+- **Q-1c-1 · R-1** · *not sent* — VAT IR Art. 40(10) requires a buyer to reverse input VAT on a purchase still unpaid twelve months after the month following the supply. The only exception the regulation states concerns goods under financing contracts, and there the absence of a judicial dispute is a condition. ZATCA’s Input Tax Deduction guideline, however, gives a worked example in which the deduction is not reversed while a judicial dispute over the purchase is pending. Is a pending dispute an exception to the Art. 40(10) reversal? And does the reversal also reach consideration not yet due, such as amounts under extended payment terms, as the same guideline says?
+- **A13 Q6(b)** · *not sent* — If an advance payment was received in a month of a year whose financial statements are already authorised, and the tax invoice for the advance was not issued at the time, how should the tax invoice and its VAT be handled now, including any correction under Article 63 of the VAT Implementing Regulations?
+- **A13 Q13** · *not sent* — Must the period of each VAT return that a company records match its assigned VAT tax period (monthly or quarterly) and the quarter alignment that ZATCA assigns to it under Article 58 of the VAT Implementing Regulations?
+- **A06-G02 (its VAT half)** · *not sent* — Does a tax invoice addressed to an employee rather than to the company, or a simplified tax invoice that shows no buyer details, support the input VAT deduction of the company under Article 49(7) of the VAT Implementing Regulations?
+- **U-3** · *not sent* — For bad-debt relief under VAT IR Art. 40(7)(c) on an amount added by a debit note, does the twelve-month period run from the date of the original supply or from the date of the debit note?
+- **U-4** · *not sent* — Under VAT IR Art. 49(8), input VAT may be deducted later, within a five-year window. Suppose the input VAT on a supplier’s debit note was held back until valid evidence arrived. Does that window run from the year of the debit note, or from the year of the original supply?
+- **U-5** · *not sent* — Where a credit or debit note adjusts a supply made in an earlier year, does it count in the VAT IR Art. 51 apportionment fraction of the year the note is issued, or of the year of the original supply?
+  *Asked together with Q-1c-A08-4 (P.1).*
+- **X4** · *not sent* — Is the value limit for using a simplified tax invoice as evidence for input VAT measured before VAT or including VAT?
+- **Q-1c-A07-4** · *not sent* — Suppose the input VAT on a capital asset was not deducted for a reason other than the asset being a restricted vehicle, for example private use under VAT IR Art. 50(1)(ز) or use for exempt supplies under Art. 51(2). Is the later sale of that asset a taxable, exempt or out-of-scope supply? Art. 50(3) deals with the sale of restricted vehicles only.
+- **Q-1c-A07-5** · *not sent* — Suppose a capital asset is scrapped while still usable, before the end of its adjustment period under VAT IR Art. 52. Does that fall under the last clause of Art. 52(7) (no adjustment), or under Art. 52(8) (taxable use ceases, treated as a deemed supply)?
+- **The decision-13 purchase-cost route (no ID)** · *not sent* — VAT IR Art. 52(8) treats a capital asset taken for private use or given away as a deemed supply. What is the value of that deemed supply? Is it the asset’s purchase cost (or market value where cost is unknown), as one reading of ZATCA’s Capital Assets guideline suggests, or the Art. 52(8) formula based on the remaining adjustment period? Please cite the guideline passage that applies.
+- **P13-N3 (the restricted-vehicle boundary)** · *not sent* — VAT IR Art. 50, as amended in 2024, defines a restricted vehicle as one designed to carry ten persons or fewer, with listed exceptions. Where exactly does the boundary of that definition lie?
+
+**E-invoicing (the tax adviser, or ZATCA)**
+
+- **A03-G01-R1c** · *not sent* — Under ZATCA’s e-invoicing rules, a standard tax invoice must be cleared before it is shared with the buyer, and credit and debit notes go through the same clearance. May a seller issue a credit or debit note against a standard tax invoice whose clearance is still pending, or whose clearance attempt failed and is being retried?
+- **A08-IN01** · *not sent* — ZATCA’s resolution on e-invoicing controls and procedures, Clause First, paragraph 3, makes a buyer’s right to deduct input VAT on an electronic invoice or note depend on the document having been cleared or reported to ZATCA. That condition applies from a date to be set by a later decision. Has that decision been issued? If so, from what date must a buyer confirm that a supplier’s document was cleared or reported before deducting its VAT?
+
+**Zakat and income tax**
+
+- **A13-A01 Q7** · *not sent* — For a first Zakat year shorter or longer than twelve months: if the company uses a Gregorian year, is the day count under Article 15(2) of the Zakat Implementing Regulations the actual number of days in that year? If it uses a Hijri year, is the 2.5% rate applied flat to a year that is not 354 or 355 days long?
+- **A13-A01 Q8** · *not sent* — Article 18(2) of the Income Tax Implementing Regulations requires, for a long first year, a return for the first twelve months and then one for the whole year. In a short or long first year, does the depreciation-pool deduction under Article 17 of the Income Tax Law apply a full year rate, or is it adjusted to the length of the year?
+- **A13-A01 Q9** · *not sent* — For a long first fiscal year, is the annual withholding-tax information under Article 63(9)(b) of the Income Tax Implementing Regulations filed as one statement for the whole period, or as two?
+- **Q-1c-A09-05** · *not sent* — Zakat IR Art. 29(2)(ج) provides for a current liability to be treated as non-current when the Zakat base is computed. Must a company apply this itself, on the Zakat base working paper it prepares? Or is it applied only by ZATCA on assessment?
+- **13B G1 R1** · *not sent* — A later VAT adjustment changes the cost of a depreciable asset, for example a reversal under VAT IR Art. 40(10) or a re-claim under Art. 40(11). How does it affect the asset’s depreciation group (pool) under Income Tax Law Art. 17, and in which tax year?
+
+### P.4 Return placement: to the tax adviser, together with P13-N1
+
+These presuppose ZATCA's official VAT-return layout, which ours does not yet use (P13-N1), so they go as one batch. The owner routed RC-5 and A5-1 here on 2026-12-14. Q1 is O2 (Block O), already in this file.
+
+- **P13-N1** · *not sent* — How should each kind of sale and purchase be mapped to the boxes of the ZATCA VAT return, and which tax category must each purchase line carry for that purpose?
+- **Q2** · *not sent* — A VAT-registered supplier invoiced a standard-rated supply without charging VAT. Until a corrected tax invoice arrives, where, if anywhere, should the buyer report the purchase on its VAT return? No input VAT can be deducted until the VAT is correctly charged (VAT IR Art. 49(8)).
+- **Q3 · P13-N1 (Art. 50) · A5-1** · *not sent* — Some VAT cannot be deducted: VAT on purchases blocked under VAT IR Art. 50, and VAT attributable to exempt or non-economic activity. It is excluded from the input-VAT box of the return.
+  - Is it reported anywhere else on ZATCA’s return form, for example in the Adjustment column?
+  - For a purchase with a blocked line, where does the purchase amount go?
+  - Or is it not reported at all?
+- **Q4** · *not sent* — Shared costs are apportioned under VAT IR Art. 51. How should the non-deductible part be shown on the VAT returns during the year? And on which line of the return does the year-end true-up go?
+- **Q5 · P13-N1 (late claim)** · *not sent* — A purchase is sometimes received before the buyer holds a valid tax invoice, so its input VAT cannot yet be deducted (VAT IR Art. 49). Is the purchase amount reported on the return in the meantime, and if so where? When the input VAT is deducted later, after the invoice arrives, which box of the later return carries it: the ordinary input-VAT box, or the box for corrections of earlier periods?
+- **Q6** · *not sent* — Contributions to the General Organization for Social Insurance (GOSI) are compulsory, employment-linked payments. Please confirm that they are outside the scope of VAT and stay off the VAT return. Our reading rests on VAT IR Art. 9(5)–(6); no official text names these contributions.
+  *O1 (Block O) reasons this; the adviser confirms it.*
+- **Q7** · *not sent* — A business may account for import VAT through its VAT return under VAT IR Art. 44 rather than paying it at customs. Which box of the return then carries the import: box 8 (imports with VAT paid at customs), or box 9 (imports under the reverse charge)?
+- **RC-5** · *not sent* — A buyer self-assesses VAT under VAT IR Art. 47(1) on goods or services bought from a non-resident supplier. Which box and column of ZATCA’s VAT return carry the purchase and the self-assessed VAT, on both the output and the input side (for example box 9, imports subject to the reverse charge)? And how is any non-deductible share shown?
+- **Q-1c-A08b-9** · *not sent* — Where on ZATCA’s VAT return form should each of these be reported?
+  - the reduction of output VAT for bad-debt relief under VAT IR Art. 40(7);
+  - the output VAT declared when that debt is later recovered, under Art. 40(9);
+  - a sale outside the scope of VAT.
+  For each one: the Adjustment column of the standard-rated sales line, the Amount column, or no box at all?
+- **U-2** · *not sent* — Should a supplier’s credit or debit note be reported in the same VAT-return box as the original purchase it adjusts? Or should it go in a box chosen by the note’s own VAT, for example a note without VAT against a standard-rated purchase?
+
+### P.5 Already in this file, or held in another list (not restated)
+
+| The audits' item | Where it lives |
+| --- | --- |
+| Q-1c-A08b-5 (the Art. 40(9) split) | TX-5, Block I |
+| Q1 (a no-VAT purchase that is neither zero-rated nor exempt) | O2, Block O |
+| Invoice dating into closed periods | Block F |
+| The Zakat base, C1–C5 (Z-1, Z-2, Z-4 and Z-5 are their residues) | Block C |
+| Invoice-number gaps; the reading of متسلسل | D1, D2, Block D |
+| Retention: Art. 66 or M/61 | Block A |
+| Deleting records after retention | TX-1, Block I |
+| Controller or processor; identity-document copies | PD-1, PD-2, Block I |
+| Operator access to verification documents | B5, Block B |
+| GOSI | GQ-1 to GQ-3, Block H |
+| QR tags 1 and 3 | TX-2 (Q-J), TX-3 (Q-K), Block I |
+| The Art. 17 groups with no declared fiscal year | TX-4, Block I |
+| A leaver's final part-month | Block N |
+| The Art. 40(10) reversal and 40(11) re-claim | Block M (M1) |
+| The seeded chart of accounts | E1, E2, Block E |
+| Correcting a posted payroll run; untraceable entries; the framework | K1, K3, K2, Block K |
+| The Commercial Transactions Law | Block I, "To watch" |
+| Z-1 to Z-8, I-1, Q-d, Q-e; W-1, W-3 to W-6, W-8, W-8b, W-9 to W-12, W-13b, W-15 to W-20 | The Phase 16–17 decision pack, §11 (34 open rows in all) |
+| The partly settled opening item (§16.12.5); the first PIH after a change of e-invoicing solution | The Batch 1C decision pack, §16.14.9: Q1, Q3, Q4 for the accountant; ZATCA items 1 to 3 |
+| FIN-ACC-1 to FIN-ACC-3, FIN-ADV-4 | The 13B discovery, §31: all four answered 2026-09-28. Its "M1" is not Block M's M1 |
 
 ---
 
